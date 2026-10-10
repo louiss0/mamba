@@ -88,8 +88,11 @@ Mamba provides these reusable declarations:
 | `MambaBuiltInFlags.dryRun` | `--dry-run` | `bool` |
 | `MambaBuiltInFlags.verbose` | `--verbose`, `-V` | `int` |
 
-The executor supplies verbose globally. Register `MambaBuiltInFlags.dryRun`
-through `Executor.flags` when the application supports dry-run behavior.
+The executor registers no ordinary flags by default. Register
+`MambaBuiltInFlags.verbose` or `.dryRun` through `Executor.flags` when the
+application supports verbosity or dry-run behavior, respectively. Register
+them on a command or as propagated group flags when narrower scope is needed.
+Always register the declaration before reading it through `valueOf`.
 
 Help (`--help`, `-h`) and version (`--version`, `-v`) are intrinsic parser
 controls, not declarations. Read `ParsedArguments.help` and `.version` rather

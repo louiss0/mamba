@@ -63,6 +63,10 @@ abstract interface class MambaExecutor<T> {
   Future<T> execute(List<String> args);
 }
 
+/// Configures commands and explicitly registered global inputs.
+///
+/// No ordinary flags are registered by default. Help and version are intrinsic
+/// [Parser] controls; other flags must be supplied by the application.
 final class Executor {
   new(
     this.name,

@@ -272,8 +272,8 @@ exactly one.
 
 Long options accept `--name value` and `--name=value`; short options accept
 `-n value` and `-n=value`. A flag-only prefix may precede a final value-taking
-short with equals supply, for example `-Vo=file`. No-equals attachments and
-separate-value mixed bundles remain unsupported. Unconstrained strings accept
+short with equals supply, for example `-Vo=file` when `V` and `o` are explicitly
+registered. No-equals attachments and separate-value mixed bundles remain unsupported. Unconstrained strings accept
 empty and whitespace-containing argv values; explicit validators constrain
 content, and literal option-looking text requires inline supply.
 
@@ -467,10 +467,12 @@ Every parser recognizes `--help`/`-h` and `--version`/`-v` without registering
 flag declarations. These controls are reported by `ParsedArguments.help` and
 `ParsedArguments.version`; their spellings are reserved by the registry.
 Help and shell completion consumers advertise them using `Parser.controlFlags`.
-The executor supplies `--verbose`/`-V`. Register `MambaBuiltInFlags.dryRun` through the executor's
-`flags` parameter when the application supports `--dry-run`. Application code
-decides what dry-run and verbosity mean; `--version` prints the semantic
-version supplied to `Executor`.
+The executor registers no ordinary flags by default. Register
+`MambaBuiltInFlags.verbose` through `flags` to support `--verbose`/`-V`, and
+`MambaBuiltInFlags.dryRun` to support `--dry-run`. Command-local and propagated
+flag declarations are also supported. Application code decides what dry-run
+and verbosity mean; `--version` prints the semantic version supplied to
+`Executor`.
 
 ## Examples
 

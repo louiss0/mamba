@@ -143,13 +143,14 @@ running command behavior or requiring the command's ordinary inputs.
 ## Built-in flags
 
 Help (`--help` / `-h`) and version (`--version` / `-v`) are intrinsic parser
-controls at every command scope, not registered flags. The executor supplies
-`--verbose` / `-V` as an ordinary count flag.
+controls at every command scope, not registered flags. The executor registers
+no ordinary flags by default.
 
-Mamba parses `--verbose`, but application behavior decides what it means. Read
-it with `MambaBuiltInFlags.verbose` through `valueOf`. To support
-`--dry-run`, add `MambaBuiltInFlags.dryRun` to the executor's `flags` list and
-read it through the same API.
+To support `--verbose` / `-V`, add `MambaBuiltInFlags.verbose` to the executor's
+`flags` list, then read that same declaration through `valueOf`. To support
+`--dry-run`, register `MambaBuiltInFlags.dryRun` likewise. Command-local and
+propagated registrations are also supported. Application behavior decides
+what these ordinary flags mean.
 
 ## Configuration
 

@@ -7,15 +7,14 @@ Flags are named inputs that do not take values. Register them in
 `Command.flags` for one command, in `Executor.flags` for the entire command
 tree, or in `GroupCommand.propagatedFlags` for the declaring group and all its
 descendants. Local declarations apply only when their declaring command is
-selected, regardless of token placement. The executor registers `--verbose` / `-V`
-globally. Every parser recognizes `--help` / `-h` and `--version` / `-v`, without
+selected, regardless of token placement. The executor registers no ordinary
+flags by default. Every parser recognizes `--help` / `-h` and `--version` / `-v`, without
 registering declarations. Read these controls through `ParsedArguments.help`
 and `.version`, not `valueOf`. The registry rejects declarations claiming
 `--help`, `-h`, `--version`, or `-v`. Help and completion consumers advertise
 these controls using `Parser.controlFlags`; registry records contain only
-declared inputs. Register
-`MambaBuiltInFlags.dryRun` explicitly when an application supports
-`--dry-run`.
+declared inputs. Register `MambaBuiltInFlags.verbose` explicitly to support
+`--verbose` / `-V`, and `MambaBuiltInFlags.dryRun` to support `--dry-run`.
 
 The examples below show help without its ANSI colors.
 

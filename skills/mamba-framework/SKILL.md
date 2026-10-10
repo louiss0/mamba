@@ -77,8 +77,10 @@ Future<void> main(List<String> args) => Executor(
 
 Every parser recognizes help (`-h`, `--help`) and version (`-v`, `--version`)
 without registering declarations. Their spellings are reserved by the registry.
-The executor supplies verbosity (`-V`, `--verbose`). Dry-run is reusable but
-opt-in. Use `flags`,
+The executor registers no ordinary flags by default. Verbosity (`-V`,
+`--verbose`) and dry-run are reusable but opt-in: register
+`MambaBuiltInFlags.verbose` or `.dryRun` in the appropriate `flags` list.
+Use `flags`,
 `options`, and `accessors` for root inputs, `defaultCommandPath` to select a
 command for an empty invocation, `context` for hook state, and `helpFormatter`
 to replace help rendering.

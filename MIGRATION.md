@@ -1,5 +1,20 @@
 # Migration
 
+## Unreleased: explicit ordinary flag registration
+
+The executor no longer registers ordinary flags by default. To retain
+`--verbose` / `-V`, explicitly register `MambaBuiltInFlags.verbose`, for example
+with `flags: [MambaBuiltInFlags.verbose]` on the executor. Register dry-run
+explicitly as before. Command-local and propagated group registrations also
+remain available.
+
+Register a declaration before reading it through `valueOf`. Without
+registration, `--verbose` and `-V` fail parsing, and the verbose declaration
+is not a valid reader handle. Verbose-prefixed bundles such as `-Vo=file`
+require an explicit `V` flag declaration as well as the `o` option.
+Help (`--help`, `-h`) and version (`--version`, `-v`) remain intrinsic parser
+controls and need no registration.
+
 ## Unreleased: parser-owned help/version controls
 
 Help (`--help`, `-h`) and version (`--version`, `-v`) are recognized by every

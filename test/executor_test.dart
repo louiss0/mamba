@@ -824,9 +824,15 @@ void main() {
         short: 'o',
         regex: RegExp(r'[\s\S]*'),
       );
-      final executor = _probeExecutor(
-        _ValueProbe(options: [label], action: (valueOf, _) => valueOf(label)),
-      );
+      final executor = Executor(
+        'app',
+        'Application.',
+        '1.0.0',
+        [
+          _ValueProbe(options: [label], action: (valueOf, _) => valueOf(label)),
+        ],
+        flags: [MambaBuiltInFlags.verbose],
+      ).fake();
       expect(
         await executor.execute(['run', '--label', '--help']),
         isA<MambaFailureResult>(),
@@ -1187,7 +1193,7 @@ void main() {
     expect(result.output, 'output');
   });
 
-  test('does not register dry-run automatically', () async {
+  test('does not register ordinary built-in flags automatically', () async {
     final result = await Executor(
       'tool',
       'Tool.',
@@ -1200,10 +1206,61 @@ void main() {
       isA<MambaSuccessResult>().having(
         (value) => stripAnsi(value.output!),
         'output',
-        allOf(isNot(contains('--dry-run')), contains('--version')),
+        allOf(
+          isNot(contains('--dry-run')),
+          isNot(contains('--verbose')),
+          contains('--help'),
+          contains('--version'),
+        ),
       ),
     );
   });
+
+  test(
+    'rejects unregistered ordinary built-in flags before running a command',
+    () async {
+      final executor = Executor('tool', 'Tool.', '1.0.0', [
+        _ValueProbe(action: (_, _) => fail('The command must not run.')),
+      ]).fake();
+      for (final spelling in ['--verbose', '-V', '--dry-run']) {
+        final result = await executor.execute(['run', spelling]);
+        expect(result, isA<MambaFailureResult>());
+        expect(
+          (result as MambaFailureResult).error.phase,
+          MambaExecutionPhase.parse,
+        );
+      }
+    },
+  );
+
+  test(
+    'makes an explicitly registered verbose flag available to commands',
+    () async {
+      final executor = Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        [
+          _ValueProbe(
+            action: (valueOf, _) => '${valueOf(MambaBuiltInFlags.verbose)}',
+          ),
+        ],
+        flags: [MambaBuiltInFlags.verbose],
+      ).fake();
+      expect(
+        (await executor.execute(['run']) as MambaSuccessResult).output,
+        '0',
+      );
+      expect(
+        (await executor.execute([
+          '-VV',
+          'run',
+          '--verbose',
+        ]) as MambaSuccessResult).output,
+        '3',
+      );
+    },
+  );
 
   test('makes a registered dry-run flag available to commands', () async {
     final result = await Executor(
