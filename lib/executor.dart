@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:io';
 
 import 'package:mamba/built_in_flags.dart';
@@ -91,33 +90,10 @@ final class Executor {
        defaultCommandPath = defaultCommandPath == null
            ? null
            : List.unmodifiable(defaultCommandPath) {
-    final placements = HashSet<Command>.identity();
-    void visit(Iterable<Command> children) {
-      for (final command in children) {
-        if (!placements.add(command)) {
-          throw MambaRegistryError(
-            'Command instance ${command.name} occupies more than one path.',
-          );
-        }
-        if (_owners[command] != null) {
-          throw MambaRegistryError(
-            'Command instance ${command.name} already belongs to a configured Executor.',
-          );
-        }
-        if (command is GroupCommand) visit(command.commands);
-      }
-    }
-
-    visit(this.commands);
-    // Validate everything before claiming any identity or binding metadata.
     _execution = _Execution(this);
-    for (final command in placements) {
-      _owners[command] = this;
-    }
     _execution.bindMetadata();
   }
 
-  static final _owners = Expando<Executor>('configured command owner');
   late final _Execution _execution;
   final String name;
   final String shortDescription;

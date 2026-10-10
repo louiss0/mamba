@@ -95,7 +95,7 @@ Keeping parsing independent has an important consequence: command code never nee
 
 ## Production execution: `Executor`
 
-`Executor` is Mamba's composition root. It owns the application name, description, semantic version, root command list, optional default command path, and help formatter. Configured construction eagerly validates the entire tree/defaults, atomically claims each command instance one owner/path, and builds one reusable execution object. Fake/process adapters share that object and its retained scalar context. Overlapping and reentrant executions are permitted; applications coordinate shared command state and effects or use separate executors for isolation.
+`Executor` is Mamba's composition root. It owns the application name, description, semantic version, root command list, optional default command path, and help formatter. Configured construction eagerly validates the entire tree/defaults and builds one reusable execution object. Command instances may be shared across configurations and tree paths; their mutable state and framework-injected metadata remain shared. Fake/process adapters share that object and its retained scalar context. Overlapping and reentrant executions are permitted; applications coordinate shared command state and effects or use separate executors with fresh command instances and contexts for isolation.
 
 For each call to `execute`, the production path is:
 
@@ -124,7 +124,7 @@ The completion converters consume this record to produce Bash, Zsh, Fish, PowerS
 
 Records preserve effective conflicts, canonical default paths, exact choice spellings, accessor requiredness, and inherited visibility. Shell-side enforcement remains best-effort. Manual root records now include `conflicts` and nullable `defaultCommandPath`; command constructors add optional equivalents, and accessor value constructors add `required` (default false).
 
-A `CompletionCommand` receives the complete root registry record once its configured owner is validated and constructed. This gives completion behavior a snapshot of the same command surface used by production parsing and help generation, including nested commands and inherited declarations.
+A `CompletionCommand` receives the complete root registry record after the executor's whole-tree validation. Reusing that command in another configured executor replaces its record, so independent completion metadata requires fresh command instances. This gives completion behavior a snapshot of the same command surface used by production parsing and help generation, including nested commands and inherited declarations.
 
 ## Errors and the process boundary
 

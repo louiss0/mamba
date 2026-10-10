@@ -62,10 +62,12 @@ an invocation.
 ## Access the registry record
 
 Extend `CompletionCommand` when a command needs the complete application
-registry. The executor assigns `registryRecord` while it builds the execution
-owner after whole-tree validation, before the completion command can run.
-One command instance has one configured owner; create fresh instances for other
-applications. Multiple adapters from the same owner remain supported.
+registry. The executor assigns `registryRecord` after whole-tree validation,
+before the completion command can run. Sharing one `CompletionCommand` across
+configured executors is allowed, but each construction replaces its record
+with that executor's root registry. Use fresh instances for independent
+application metadata. Multiple adapters from the same configuration share
+its execution state.
 
 The shell and path inputs belong to `CompletionCommand` and cannot be
 replaced through its constructor. This example reads those retained positional

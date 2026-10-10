@@ -226,13 +226,18 @@ root help rather than implicitly selecting a group's default. Default chains
 are resolved before parsing the selected command. Help describes the explicit
 scope, not its implicit default.
 
-## Ownership and reuse
+## Configuration and reuse
 
-Construction validates every descendant and default path before atomically
-claiming command instances. Each command object has one configured owner and
-one canonical path. Use fresh instances for different configurations or tree
-placements; aliases and shared immutable input declarations remain valid.
-A failed construction claims nothing and cannot rebind another owner's metadata.
+Construction validates every descendant and default path. Command instances
+may be shared across configured executors and registered at multiple paths
+within a tree. Normal declaration rules still apply, including valid names and
+unambiguous sibling spellings; instance identity adds no restriction.
+
+Shared instances also share mutable command state and framework-injected
+metadata. Constructing another executor with a shared `CompletionCommand`
+replaces that command's `registryRecord`; group help is assigned for the
+selected placement during execution. Use fresh command instances when
+independent state and metadata are required.
 
 One configured `Executor` may create multiple fake/process adapters. All share
 one retained scalar hook context; an injected context preserves its identity.
@@ -240,8 +245,8 @@ Overlapping and reentrant calls are allowed, including through different
 adapters. Each invocation awaits its own persistent post-hook batch until
 success or the first observed failure.
 Command instances and context remain shared, so applications must coordinate
-mutable state and effects. Use separate configured executors when invocations
-need isolated command and context state.
+mutable state and effects. Use separate configured executors with fresh
+command instances and contexts when invocations need isolated state.
 
 Fake execution does not intercept application-owned effects or their mocks.
 Nonzero statuses remain exception-driven. Execution catches `Exception`, not

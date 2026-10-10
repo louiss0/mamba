@@ -386,13 +386,15 @@ post-hooks receive: it exposes `get` and nothing else, so a subclass of
 `MambaContext` adds members those hooks cannot reach. Environment variables and configuration files remain application
 responsibilities.
 
-Construction validates the whole tree before atomically assigning each command
-instance one configured owner and canonical path. Use fresh command objects for
-different configurations or paths; aliases and immutable declaration sharing
-remain valid. Multiple adapters from one owner share the retained scalar context.
+Construction validates the whole tree and default paths. Command instances may
+be shared across configured executors and at multiple tree paths, subject to
+normal declaration rules. Shared instances retain mutable command state and
+framework-injected metadata; use fresh instances when isolation is required.
+Multiple adapters from one configured executor share the retained scalar context.
 Overlapping and reentrant executions are allowed, including through different
 adapters. They share command instances and context; applications must coordinate
-mutable state and effects, or use separate configured executors for isolation.
+mutable state and effects, or use separate configured executors with fresh
+command instances and contexts for isolation.
 Recoverable failures remain Exception-only and nonzero statuses are
 exception-driven. Post-hooks are not guaranteed failure cleanup; applications
 must handle resource cleanup themselves.

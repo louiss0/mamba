@@ -56,8 +56,8 @@ A positional input accepting at most its finite maximum (`times`), with tokens r
 **Command name**:
 The shared spelling of a command, an alias, or a named input. Letter-led words of letters and digits, separated by a single hyphen or underscore, so `max-workers2` is legal and `dry__run`, `2fast`, and `verbose!` are not. `foo-bar` and `foo_bar` are two different names, never one name.
 
-**Command instance ownership**:
-A command instance belongs to one configured executor, which may create multiple execution adapters. Different configured executors use different command instances; each command object occupies one canonical path, while aliases and shared immutable input declarations remain valid.
+**Command placement**:
+A command instance registered at a particular path in a configured command tree. An instance may be shared across placements and configured executors, so its mutable state is shared as well.
 
 **Fake execution**:
 An invocation executed without connecting the executor's process-delivery boundary. It neither replaces nor intercepts command-owned effects, whose services and mocks remain application-owned.

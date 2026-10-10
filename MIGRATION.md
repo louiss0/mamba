@@ -1,5 +1,19 @@
 # Migration
 
+## Unreleased: command instance reuse
+
+Command instances are no longer claimed by one configured executor or limited
+to one placement. Reuse across configured executors and different tree paths
+is allowed; normal name, alias, input, and default-path validation remains.
+The 0.16.0 ownership restrictions described below no longer apply.
+
+Reused instances share mutable command state and framework-injected metadata.
+Constructing an executor with a shared `CompletionCommand` replaces that
+command's `registryRecord`; group help is assigned for the selected placement
+during execution. Use fresh instances when independent state and metadata are
+required. Scalar hook context remains scoped to the configured executor,
+unless the same context is explicitly injected into several configurations.
+
 ## Unreleased: overlapping and reentrant execution
 
 The executor no longer rejects overlapping or reentrant calls, including calls

@@ -468,40 +468,43 @@ void main() {
     );
     expect(runs, 2);
   });
-  test('required overrides invalidate inherited conflicts before ownership is claimed', () async {
-    for (final reverse in [false, true]) {
-      final output = StringOption.withDefault('output', defaultValue: 'text');
-      final requiredOutput = StringOption.required('output');
-      final command = _ValueProbe(options: [requiredOutput]);
-      final scope = _InputScope(
-        [command],
-        propagatedOptions: [output],
-        propagatedFlags: [BooleanFlag('replace')],
-        conflicts: reverse
-            ? {
-                'replace': ['output'],
-              }
-            : {
-                'output': ['replace'],
-              },
-      );
-      expect(
-        () => Executor('app', 'App.', '1.0.0', [scope]),
-        throwsA(
-          isA<MambaRegistryError>().having(
-            (error) => error.message,
-            'message',
-            contains('conflicts with required input --output'),
+  test(
+    'required overrides invalidate inherited conflicts at construction',
+    () async {
+      for (final reverse in [false, true]) {
+        final output = StringOption.withDefault('output', defaultValue: 'text');
+        final requiredOutput = StringOption.required('output');
+        final command = _ValueProbe(options: [requiredOutput]);
+        final scope = _InputScope(
+          [command],
+          propagatedOptions: [output],
+          propagatedFlags: [BooleanFlag('replace')],
+          conflicts: reverse
+              ? {
+                  'replace': ['output'],
+                }
+              : {
+                  'output': ['replace'],
+                },
+        );
+        expect(
+          () => Executor('app', 'App.', '1.0.0', [scope]),
+          throwsA(
+            isA<MambaRegistryError>().having(
+              (error) => error.message,
+              'message',
+              contains('conflicts with required input --output'),
+            ),
           ),
-        ),
-      );
-      // Failed composition must leave every command reusable by a valid owner.
-      expect(
-        await _probeExecutor(command).execute(['run', '--output=text']),
-        isA<MambaSuccessResult>(),
-      );
-    }
-  });
+        );
+        // Failed composition must leave every command reusable in a valid tree.
+        expect(
+          await _probeExecutor(command).execute(['run', '--output=text']),
+          isA<MambaSuccessResult>(),
+        );
+      }
+    },
+  );
 
   test('required accessor leaf overrides invalidate inherited conflicts', () {
     final oldRoot = AccessorListOption('config', [
@@ -904,61 +907,106 @@ void main() {
       );
     },
   );
-  test(
-    'duplicate command placement fails before claiming either path',
-    () async {
-      final command = ResultCommand([]);
+  test('a shared group receives help for its selected placement', () async {
+    final shared = BareGroup([_ValueProbe()]);
+    final executor = Executor('app', 'Application.', '1.0.0', [
+      shared,
+      _DefaultingNamedGroup([], [shared], 'outer'),
+    ]).fake();
+    for (final path in [
+      ['git'],
+      ['outer', 'git'],
+    ]) {
+      final result = await executor.execute(path);
+      expect(result, isA<MambaSuccessResult>());
       expect(
-        () => Executor('app', 'App.', '1.0.0', [
-          command,
-          BareGroup([command]),
+        stripAnsi((result as MambaSuccessResult).output!),
+        contains('app ${path.join(' ')}'),
+      );
+    }
+  });
+  test('command instances can be shared across configured executors', () async {
+    final label = StringOption.required('label');
+    final shared = _ValueProbe(
+      options: [label],
+      action: (valueOf, _) => valueOf(label),
+    );
+    final first = Executor('first', 'First.', '1.0.0', [shared]).fake();
+    final second = Executor('second', 'Second.', '1.0.0', [
+      BareGroup([shared]),
+    ]).fake();
+    expect(
+      (await first.execute([
+        'run',
+        '--label',
+        'first',
+      ]) as MambaSuccessResult).output,
+      'first',
+    );
+    expect(
+      (await second.execute([
+        'git',
+        'run',
+        '--label',
+        'second',
+      ]) as MambaSuccessResult).output,
+      'second',
+    );
+  });
+
+  test('one command instance can occupy multiple paths in a tree', () async {
+    final label = StringOption.required('label');
+    final shared = _ValueProbe(
+      options: [label],
+      action: (valueOf, _) => valueOf(label),
+    );
+    final executor = Executor('app', 'Application.', '1.0.0', [
+      shared,
+      BareGroup([shared]),
+    ]).fake();
+    expect(
+      (await executor.execute([
+        'run',
+        '--label',
+        'root',
+      ]) as MambaSuccessResult).output,
+      'root',
+    );
+    expect(
+      (await executor.execute([
+        'git',
+        'run',
+        '--label',
+        'nested',
+      ]) as MambaSuccessResult).output,
+      'nested',
+    );
+  });
+
+  test(
+    'invalid descendants are rejected and command instances remain reusable',
+    () async {
+      final invalidTree = ResultCommand([]);
+      expect(
+        () => Executor('bad', 'Bad.', '1.0.0', [
+          BareGroup([
+            invalidTree,
+            TestCommand(
+              'bad',
+              'Bad.',
+              options: [DoubleOption('ratio', step: 0.1)],
+            ),
+          ]),
         ]),
         throwsA(isA<MambaRegistryError>()),
       );
-      final result = await Executor('valid', 'Valid.', '1.0.0', [
-        command,
-      ]).fake().execute(['run']);
-      expect((result as MambaSuccessResult).output, 'output');
+      final valid = Executor('valid', 'Valid.', '1.0.0', [invalidTree]).fake();
+      expect(
+        (await valid.execute(['run']) as MambaSuccessResult).output,
+        'output',
+      );
     },
   );
-  test('configured ownership is eager and failed claims are atomic', () async {
-    final owned = ResultCommand([]);
-    final owner = Executor('first', 'First.', '1.0.0', [owned]);
-    final reusable = ResultCommand([]);
-    expect(
-      () => Executor('second', 'Second.', '1.0.0', [
-        BareGroup([reusable]),
-        owned,
-      ]),
-      throwsA(isA<MambaRegistryError>()),
-    );
-    expect(
-      (await owner.fake().execute(['run']) as MambaSuccessResult).output,
-      'output',
-    );
-    expect(
-      () => Executor('third', 'Third.', '1.0.0', [reusable]),
-      returnsNormally,
-    );
-    final invalidTree = ResultCommand([]);
-    expect(
-      () => Executor('bad', 'Bad.', '1.0.0', [
-        BareGroup([
-          invalidTree,
-          TestCommand(
-            'bad',
-            'Bad.',
-            options: [DoubleOption('ratio', step: 0.1)],
-          ),
-        ]),
-      ]),
-      throwsA(isA<MambaRegistryError>()),
-    );
-    expect(
-      () => Executor('valid', 'Valid.', '1.0.0', [invalidTree]),
-      returnsNormally,
-    );
-  });
 
   test(
     'owner allows cross-adapter overlap while another invocation is paused',
@@ -1638,6 +1686,23 @@ void main() {
       );
     }
   });
+
+  test(
+    'a shared completion command uses its latest configured registry',
+    () async {
+      var script = '';
+      final completion = CompletionCommand(
+        createFile: (_, contents) => script = contents,
+      );
+      Executor('first', 'First.', '1.0.0', [completion]);
+      final second = Executor('second', 'Second.', '1.0.0', [
+        completion,
+      ]).fake();
+      final result = await second.execute(['completion', 'powershell']);
+      expect(result, isA<MambaSuccessResult>());
+      expect(script, contains("-CommandName 'second'"));
+    },
+  );
 
   test('assigns completion commands their root registry', () {
     final completion = CompletionCommand(createFile: (_, _) {});
