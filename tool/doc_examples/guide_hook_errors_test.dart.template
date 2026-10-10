@@ -1,0 +1,40 @@
+import 'package:mamba/mamba.dart';
+import 'package:test/test.dart';
+
+final class CleanupGroup(@override final String name, super.commands)
+    extends GroupCommand with PersistentHookRunner {
+  @override
+  String get shortDescription => 'Groups deployment commands.';
+  @override
+  void prePersistentRun(ValueOf valueOf, MambaContext context) {}
+  @override
+  void postPersistentRun(ValueOf valueOf, MambaContext context) {
+    throw MambaException('$name cleanup failed', exitCode: 8);
+  }
+}
+
+final class CleanupDeploy extends Command with HookRunner {
+  @override
+  String get name => 'deploy';
+  @override
+  String get shortDescription => 'Deploys the application.';
+  @override
+  void preRun(ValueOf valueOf, MambaReadContext context, ProcessedStandardInput? input) {}
+  @override
+  String run(ValueOf valueOf, List<String> args) => 'Deployed.';
+  @override
+  void postRun(ValueOf valueOf, MambaReadContext context) {
+    throw MambaException('deploy cleanup failed', exitCode: 9);
+  }
+}
+
+void main() {
+  test('documented multiple hook failures retain phase, path and order', () async {
+    final executor = Executor('tool', 'Tool.', '1.0.0', [
+      CleanupGroup('outer', [CleanupGroup('inner', [CleanupDeploy()])]),
+    ]);
+    {{docs/src/content/docs/guides/testing.md#4}}
+    expect(failure.output, 'Deployed.');
+    expect(failure.exitCode, 9);
+  });
+}

@@ -89,6 +89,53 @@ final result = await Executor(
 The invocation fails before `run` is called. The fake executor returns a
 `MambaFailureResult` whose `exitCode` and `errors` describe the parse failure.
 
+## Test hook failures
+
+Invoke a hooked command through `Executor.fake().execute(...)` so the test runs
+its real lifecycle. Throw `MambaException` from the hook to report a recoverable
+failure. To test multiple failures, make more than one eligible post-hook throw
+and assert the entire `errors` list rather than `message`, which exposes only
+the first failure:
+
+```dart
+final result = await executor.fake().execute(['outer', 'inner', 'deploy']);
+expect(result, isA<MambaFailureResult>());
+final failure = result as MambaFailureResult;
+
+// In this example, deploy.postRun and both group post-hooks throw.
+expect(failure.errors.map((error) => error.phase).toList(), [
+  MambaExecutionPhase.postRun,
+  MambaExecutionPhase.postPersistentRun,
+  MambaExecutionPhase.postPersistentRun,
+]);
+expect(failure.errors.map((error) => error.commandPath).toList(), [
+  ['tool', 'outer', 'inner', 'deploy'],
+  ['tool', 'outer'],
+  ['tool', 'outer', 'inner'],
+]);
+expect(failure.errors.map((error) => error.exception.message).toList(), [
+  'deploy cleanup failed',
+  'outer cleanup failed',
+  'inner cleanup failed',
+]);
+expect(failure.exitCode, failure.errors.first.exception.exitCode);
+```
+
+Use expected callbacks for hooks that must run and callbacks that fail the test
+for hooks that must be skipped. Assert failure order through the returned
+`errors` list. Persistent pre- and post-hooks run outer-to-inner; the command's
+post-hook runs before persistent post-hooks.
+
+For a pre-hook failure, assert that later setup and command execution were
+skipped. Only previously completed pre-hooks receive their post-hooks. Those
+post-hooks can also fail, adding errors after the original setup failure while
+preserving its exit code. A successful command's output is retained if cleanup
+subsequently fails.
+
+Plain `Exception`s are wrapped in `MambaException` with exit code 1 and their
+original stack trace. Dart `Error`s escape instead of producing a failure
+result; test those with `await expectLater(execution, throwsA(...))`.
+
 ## Test standard input
 
 Pass a `ProcessedStandardInput` to `fake()` when the selected command reads

@@ -308,20 +308,21 @@ final class _Execution {
     final valueOf = parsed.$2;
     final readContext = MambaReadContext(_context);
     final errors = <MambaExecutionError>[];
-    final persistent = <PersistentHookRunner>[];
+    final persistent = <(PersistentHookRunner, List<String>)>[];
     HookRunner? ordinary;
-    for (final candidate in commandPath) {
+    for (final (index, candidate) in commandPath.indexed) {
       if (candidate is PersistentHookRunner) {
+        final hookPath = errorPath.take(index + 2).toList();
         try {
           await candidate.prePersistentRun(valueOf, _context);
-          persistent.add(candidate);
+          persistent.add((candidate, hookPath));
         } on Exception catch (error, trace) {
           errors.add(
             _error(
               MambaExecutionPhase.prePersistentRun,
               error,
               trace,
-              errorPath,
+              hookPath,
             ),
           );
           break;
@@ -353,17 +354,12 @@ final class _Execution {
         );
       }
     }
-    for (final hook in persistent.reversed) {
+    for (final (hook, hookPath) in persistent) {
       try {
         await hook.postPersistentRun(valueOf, _context);
       } on Exception catch (error, trace) {
         errors.add(
-          _error(
-            MambaExecutionPhase.postPersistentRun,
-            error,
-            trace,
-            errorPath,
-          ),
+          _error(MambaExecutionPhase.postPersistentRun, error, trace, hookPath),
         );
       }
     }

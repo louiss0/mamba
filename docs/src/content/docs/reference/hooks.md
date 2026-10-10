@@ -79,9 +79,10 @@ Persistent hooks receive the mutable `MambaContext`. Every
 `PersistentHookRunner` on the resolved command path participates, nested child
 groups included, so `tool a b c` runs the hooks of both `a` and `b`. Persistent
 pre-hooks run from the outermost group inward. Their matching post-hooks run in
-reverse order, so nested groups behave like wrappers. A group that is not on
-the resolved path contributes nothing, so a sibling group is never set up for
-an unrelated command.
+the same outer-to-inner order, after the selected command's post-hook. Each
+hook is awaited before the next begins; hooks do not run in parallel. A group
+that is not on the resolved path contributes nothing, so a sibling group is
+never set up for an unrelated command.
 
 ## Context
 
@@ -124,7 +125,24 @@ reading environment variables or configuration files.
 
 ## Failures
 
-Mamba records hook failures as `MambaExecutionError` values tagged with their
-execution phase and command path. One failing cleanup hook does not prevent
-remaining eligible cleanup hooks from running. The first failure determines
-the execution result's exit code.
+Mamba catches `Exception` failures and records them as `MambaExecutionError`
+values with their execution phase, exception, stack trace, and command path.
+Persistent hook errors identify the group that owns the hook, including the
+application name (for example, `['tool', 'outer', 'inner']`). Ordinary hook
+errors identify the selected command. Paths use canonical names even when an
+invocation uses aliases or defaults.
+
+The first pre-hook failure stops further setup and skips the command. Only
+pre-hooks that completed successfully earn their matching post-hooks: a failed
+pre-hook does not receive a post-hook, even if it partially completed setup.
+Such a pre-hook must undo its own partial setup before throwing.
+
+One failing cleanup hook does not prevent remaining eligible cleanup hooks
+from running. `MambaFailureResult.errors` contains all recorded failures in
+execution order; the first failure determines the result's exit code and
+`message`. Output produced by a successful command is retained even when
+cleanup fails. Non-Mamba exceptions are wrapped in `MambaException` with exit
+code 1, preserving the original stack trace.
+
+Dart `Error`s are not caught or collected. They escape execution without a
+guarantee that remaining post-hooks will run.

@@ -44,7 +44,7 @@ flowchart TD
     G -->|No| I["Run the selected command"]
     H --> I
     I --> J["Run the command post-hook<br/>when its pre-hook completed"]
-    J --> K["Run eligible persistent post-hooks<br/>from inner group to outer group"]
+    J --> K["Run eligible persistent post-hooks<br/>from outer group to inner group"]
 
     C -. "Parse failure" .-> M
     F -. "Hook failure" .-> L["Record the phased failure"]
@@ -89,7 +89,9 @@ supplies `null` to the selected command's pre-hook.
 produce no output. `MambaFailureResult` exposes `exitCode`, any output produced
 before cleanup failed, and an ordered `errors` list. Each
 `MambaExecutionError` records its execution phase, exception, stack trace, and
-command path. The `message` getter returns the first exception message.
+command path, including the application name. Persistent hook failures identify
+the owning group; ordinary hook and run failures identify the selected command.
+The `message` getter returns the first exception message.
 
 ```mermaid
 flowchart TD
@@ -121,8 +123,13 @@ For a normal command invocation, Mamba performs these steps:
 3. Read standard input and run the selected command's pre-hook, when present.
 4. Run the selected command.
 5. Run its post-hook when its pre-hook completed.
-6. Run eligible persistent post-hooks in reverse order.
+6. Run eligible persistent post-hooks from the outermost selected group inward.
 7. Return the success or failure result.
+
+Hooks run sequentially, not in parallel. A pre-hook failure stops further setup
+and skips the command. Only successfully completed pre-hooks earn their
+matching post-hooks; a cleanup failure is recorded without stopping other
+eligible cleanup hooks. The first recorded failure determines the exit code.
 
 Help and version are control paths. They return framework output without
 running command behavior or requiring the command's ordinary inputs.
