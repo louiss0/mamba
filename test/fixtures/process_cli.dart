@@ -86,12 +86,12 @@ final class UnicodeCommand extends Command {
   String run(ValueOf valueOf, List<String> args) => 'héllo — ünïcode ☃';
 }
 
-final class TwiceFailingCommand extends Command with HookRunner {
+final class RunFailureCommand extends Command with HookRunner {
   @override
-  String get name => 'fails-twice';
+  String get name => 'run-fails';
 
   @override
-  String get shortDescription => 'Fail in run and in the post hook.';
+  String get shortDescription => 'Skip the post-hook after a run failure.';
 
   @override
   void preRun(
@@ -111,6 +111,47 @@ final class TwiceFailingCommand extends Command with HookRunner {
   }
 }
 
+final class PostFailureCommand extends Command with HookRunner {
+  @override
+  String get name => 'post-fails';
+
+  @override
+  String get shortDescription => 'Succeed in run and fail in the post-hook.';
+
+  @override
+  void preRun(
+    ValueOf valueOf,
+    MambaReadContext context,
+    ProcessedStandardInput? input,
+  ) {}
+
+  @override
+  String run(ValueOf valueOf, List<String> args) => 'output';
+
+  @override
+  void postRun(ValueOf valueOf, MambaReadContext context) {
+    throw MambaException('command post failed', exitCode: 5);
+  }
+}
+
+final class PostFailureGroup extends GroupCommand with PersistentHookRunner {
+  new() : super([PostFailureCommand()]);
+
+  @override
+  String get name => 'post-group';
+
+  @override
+  String get shortDescription => 'Fail in the persistent post-hook too.';
+
+  @override
+  void prePersistentRun(ValueOf valueOf, MambaContext context) {}
+
+  @override
+  void postPersistentRun(ValueOf valueOf, MambaContext context) {
+    throw MambaException('group post failed', exitCode: 9);
+  }
+}
+
 Future<void> main(List<String> args) =>
     Executor('process-cli', 'Exercise process execution.', '1.0.0', [
       InputCommand(),
@@ -119,5 +160,6 @@ Future<void> main(List<String> args) =>
       EchoCommand(),
       ErrorTextCommand(),
       UnicodeCommand(),
-      TwiceFailingCommand(),
+      RunFailureCommand(),
+      PostFailureGroup(),
     ]).create().execute(args);

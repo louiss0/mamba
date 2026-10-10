@@ -10,7 +10,7 @@ final class SimpleCommitCommand extends Command {
   @override
   String run(ValueOf valueOf, List<String> args) => 'Committed README.md.';
 }
-final class FailingPushCommand extends Command with HookRunner {
+final class PostFailingPushCommand extends Command with HookRunner {
   @override
   void preRun(ValueOf valueOf, MambaReadContext context,
       ProcessedStandardInput? input) {}
@@ -19,12 +19,23 @@ final class FailingPushCommand extends Command with HookRunner {
   @override
   String get shortDescription => 'Push.';
   @override
-  String run(ValueOf valueOf, List<String> args) {
-    throw MambaException('fatal: push rejected');
-  }
+  String run(ValueOf valueOf, List<String> args) => 'Pushed to origin.';
   @override
   void postRun(ValueOf valueOf, MambaReadContext context) {
     throw MambaException('failed to close transport');
+  }
+}
+final class PostFailingRemoteGroup extends GroupCommand with PersistentHookRunner {
+  new() : super([PostFailingPushCommand()]);
+  @override
+  String get name => 'remote';
+  @override
+  String get shortDescription => 'Remote operations.';
+  @override
+  void prePersistentRun(ValueOf valueOf, MambaContext context) {}
+  @override
+  void postPersistentRun(ValueOf valueOf, MambaContext context) {
+    throw StateError('Persistent post-hooks must be skipped after postRun fails.');
   }
 }
 void main() {
@@ -38,11 +49,15 @@ void main() {
       .fake().execute(['commit', 'README.md']);
     {{skills/mamba-framework/references/testing.md#4}}
   });
-  test('multiple failures assert their real order', () async {
-    final result = await Executor('git', 'Git.', '1.0.0', [FailingPushCommand()])
-      .fake().execute(['push']);
+  test('postRun failure reports one error and skips persistent post-hooks', () async {
+    final result = await Executor('git', 'Git.', '1.0.0', [PostFailingRemoteGroup()])
+      .fake().execute(['remote', 'push']);
     expect(result, isA<MambaFailureResult>());
     final failure = result as MambaFailureResult;
+    expect(failure.exitCode, 1);
+    expect(failure.message, 'failed to close transport');
+    expect(failure.output, 'Pushed to origin.');
+    expect(failure.error.commandPath, ['git', 'remote', 'push']);
     {{skills/mamba-framework/references/testing.md#5}}
   });
 }

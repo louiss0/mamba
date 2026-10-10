@@ -1,5 +1,27 @@
 # Migration
 
+## Unreleased: fail-fast hooks and concurrent persistent post-hooks
+
+Post-hooks run only after all pre-hooks and the selected command's `run`
+succeed. Any persistent pre-hook, command `preRun`, or `run` exception skips
+every post-hook. An ordinary `postRun` exception also skips persistent
+post-hooks. Move mandatory failure cleanup into application-owned
+`try`/`finally` blocks.
+
+Persistent pre-hooks remain sequential, outermost-first. Persistent post-hooks
+run concurrently using `Future.wait`, rather than in reverse order. They share
+mutable context and must not depend on another post-hook finishing first.
+The invocation guard stays held until all started hooks settle, even on failure.
+Only the first observed exception is reported; concurrent siblings may still
+finish or fail, but later exceptions are not exposed in the result.
+
+Replace `MambaFailureResult.errors` with the single required `error` field.
+Change constructor arguments from `errors: [error]` to `error: error`, and
+replace `result.errors.single` or `result.errors.first` with `result.error`.
+`message` and `exitCode` describe that error. Successful command output is
+retained when a post-hook fails. Persistent hook error paths identify the
+owning group instead of the selected leaf.
+
 ## Unreleased: direct value readers
 
 Commands and hooks receive an invocation-bound `ValueOf` function instead of a

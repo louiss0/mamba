@@ -24,23 +24,16 @@ final class MambaSuccessResult extends MambaExecutionResult {
 }
 
 final class MambaFailureResult extends MambaExecutionResult {
-  new({
-    required this.exitCode,
-    required List<MambaExecutionError> errors,
-    this.output,
-  }) : errors = List.unmodifiable(errors) {
+  new({required this.exitCode, required this.error, this.output}) {
     if (exitCode == 0) {
       throw ArgumentError.value(exitCode, 'exitCode', 'must be non-zero');
-    }
-    if (errors.isEmpty) {
-      throw ArgumentError.value(errors, 'errors', 'must not be empty');
     }
   }
   @override
   final int exitCode;
   final String? output;
-  final List<MambaExecutionError> errors;
-  String get message => errors.first.exception.message;
+  final MambaExecutionError error;
+  String get message => error.exception.message;
 }
 
 enum MambaExecutionPhase {
@@ -196,13 +189,11 @@ final class _CreateExecutor implements MambaExecutor<void> {
         if (output != null) process.writeOutput(output);
       case MambaFailureResult(
         :final output,
-        :final errors,
+        :final error,
         exitCode: final code,
       ):
         if (output != null) process.writeOutput(output);
-        for (final error in errors) {
-          process.writeError(error.exception.message);
-        }
+        process.writeError(error.exception.message);
         process.processExitCode = code;
     }
   }
@@ -307,9 +298,7 @@ final class _Execution {
     if (command is GroupCommand) command.help = CommandHelp(_help, registry);
     final valueOf = parsed.$2;
     final readContext = MambaReadContext(_context);
-    final errors = <MambaExecutionError>[];
     final persistent = <(PersistentHookRunner, List<String>)>[];
-    HookRunner? ordinary;
     for (final (index, candidate) in commandPath.indexed) {
       if (candidate is PersistentHookRunner) {
         final hookPath = errorPath.take(index + 2).toList();
@@ -317,56 +306,62 @@ final class _Execution {
           await candidate.prePersistentRun(valueOf, _context);
           persistent.add((candidate, hookPath));
         } on Exception catch (error, trace) {
-          errors.add(
-            _error(
-              MambaExecutionPhase.prePersistentRun,
-              error,
-              trace,
-              hookPath,
-            ),
+          return _failure(
+            MambaExecutionPhase.prePersistentRun,
+            error,
+            trace,
+            hookPath,
           );
-          break;
         }
       }
     }
-    if (errors.isEmpty && command is HookRunner) {
+    if (command is HookRunner) {
       try {
         await command.preRun(valueOf, readContext, await readStandardInput());
-        ordinary = command;
       } on Exception catch (error, trace) {
-        errors.add(_error(MambaExecutionPhase.preRun, error, trace, errorPath));
+        return _failure(MambaExecutionPhase.preRun, error, trace, errorPath);
       }
     }
-    String? output;
-    if (errors.isEmpty) {
-      try {
-        output = await command.run(valueOf, parsed.$3);
-      } on Exception catch (error, trace) {
-        errors.add(_error(MambaExecutionPhase.run, error, trace, errorPath));
-      }
+    final String? output;
+    try {
+      output = await command.run(valueOf, parsed.$3);
+    } on Exception catch (error, trace) {
+      return _failure(MambaExecutionPhase.run, error, trace, errorPath);
     }
-    if (ordinary != null) {
+    if (command is HookRunner) {
       try {
-        await ordinary.postRun(valueOf, readContext);
+        await command.postRun(valueOf, readContext);
       } on Exception catch (error, trace) {
-        errors.add(
-          _error(MambaExecutionPhase.postRun, error, trace, errorPath),
+        return _failure(
+          MambaExecutionPhase.postRun,
+          error,
+          trace,
+          errorPath,
+          output: output,
         );
       }
     }
-    for (final (hook, hookPath) in persistent) {
-      try {
-        await hook.postPersistentRun(valueOf, _context);
-      } on Exception catch (error, trace) {
-        errors.add(
-          _error(MambaExecutionPhase.postPersistentRun, error, trace, hookPath),
-        );
-      }
-    }
-    if (errors.isEmpty) return MambaSuccessResult(output);
+    MambaExecutionError? firstPostFailure;
+    await Future.wait<void>([
+      for (final (hook, hookPath) in persistent)
+        () async {
+          try {
+            await hook.postPersistentRun(valueOf, _context);
+          } on Exception catch (error, trace) {
+            firstPostFailure ??= _error(
+              MambaExecutionPhase.postPersistentRun,
+              error,
+              trace,
+              hookPath,
+            );
+          }
+        }(),
+    ]);
+    final error = firstPostFailure;
+    if (error == null) return MambaSuccessResult(output);
     return MambaFailureResult(
-      exitCode: errors.first.exception.exitCode,
-      errors: errors,
+      exitCode: error.exception.exitCode,
+      error: error,
       output: output,
     );
   }
@@ -375,12 +370,14 @@ final class _Execution {
     MambaExecutionPhase phase,
     Object exception,
     StackTrace trace,
-    List<String> path,
-  ) {
+    List<String> path, {
+    String? output,
+  }) {
     final error = _error(phase, exception, trace, path);
     return MambaFailureResult(
       exitCode: error.exception.exitCode,
-      errors: [error],
+      error: error,
+      output: output,
     );
   }
 

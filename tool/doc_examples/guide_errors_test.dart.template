@@ -19,6 +19,6 @@ void main() {
   test('missing documented positional is a parse failure', () async {
     {{docs/src/content/docs/guides/testing.md#3}}
     expect(result, isA<MambaFailureResult>().having(
-      (result) => result.errors.single.phase, 'phase', MambaExecutionPhase.parse));
+      (result) => result.error.phase, 'phase', MambaExecutionPhase.parse));
   });
 }

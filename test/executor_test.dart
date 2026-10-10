@@ -1045,7 +1045,7 @@ void main() {
     expect(events, ['pre', 'run', 'post']);
   });
   test(
-    'retains output and collects cleanup failures after command success',
+    'retains output and reports a post-hook failure after command success',
     () async {
       final events = <String>[];
       final result = await Executor('tool', 'Tool.', '1.0.0', [
@@ -1057,37 +1057,36 @@ void main() {
             .having((value) => value.output, 'output', 'output')
             .having((value) => value.exitCode, 'exit code', 9)
             .having(
-              (value) => value.errors.single.phase,
+              (value) => value.error.phase,
               'error phase',
               MambaExecutionPhase.postRun,
             ),
       );
     },
   );
-  test('preserves first command exit code while completing cleanup', () async {
-    final events = <String>[];
-    final result = await Executor('tool', 'Tool.', '1.0.0', [
-      Persistent(events, [
-        ResultCommand(events, failRun: true, failPost: true),
-      ], failPost: true),
-    ]).fake().execute(['group', 'run']);
-    expect(
-      result,
-      isA<MambaFailureResult>()
-          .having((value) => value.exitCode, 'exit code', 7)
-          .having(
-            (value) => value.errors.map((error) => error.phase),
-            'error phases',
-            [
+  test(
+    'preserves command exit code and skips all post-hooks after run failure',
+    () async {
+      final events = <String>[];
+      final result = await Executor('tool', 'Tool.', '1.0.0', [
+        Persistent(events, [
+          ResultCommand(events, failRun: true, failPost: true),
+        ], failPost: true),
+      ]).fake().execute(['group', 'run']);
+      expect(
+        result,
+        isA<MambaFailureResult>()
+            .having((value) => value.exitCode, 'exit code', 7)
+            .having(
+              (value) => value.error.phase,
+              'error phase',
               MambaExecutionPhase.run,
-              MambaExecutionPhase.postRun,
-              MambaExecutionPhase.postPersistentRun,
-            ],
-          ),
-    );
-    expect(events, ['pre-group', 'pre', 'run', 'post', 'post-group']);
-  });
-  test('only cleans up persistent hooks whose pre-hook completed', () async {
+            ),
+      );
+      expect(events, ['pre-group', 'pre', 'run']);
+    },
+  );
+  test('skips every post-hook when a persistent pre-hook fails', () async {
     final events = <String>[];
     final result = await Executor('tool', 'Tool.', '1.0.0', [
       Persistent(events, [
@@ -1099,27 +1098,34 @@ void main() {
       isA<MambaFailureResult>()
           .having((value) => value.exitCode, 'exit code', 6)
           .having(
-            (value) => value.errors.map((error) => error.phase),
-            'error phases',
-            [MambaExecutionPhase.prePersistentRun],
+            (value) => value.error.phase,
+            'error phase',
+            MambaExecutionPhase.prePersistentRun,
           ),
     );
-    expect(events, ['pre-group', 'pre-group', 'post-group']);
+    expect(events, ['pre-group', 'pre-group']);
   });
 
   test('validates failure result invariants and exception codes', () {
     expect(() => MambaException('bad', exitCode: 0), throwsArgumentError);
-    expect(
-      () => MambaFailureResult(exitCode: 0, errors: []),
-      throwsArgumentError,
+    final error = MambaExecutionError(
+      phase: MambaExecutionPhase.run,
+      exception: MambaException('failed'),
+      stackTrace: StackTrace.current,
+      commandPath: ['tool', 'run'],
     );
     expect(
-      () => MambaFailureResult(
-        exitCode: 1,
-        errors: const <MambaExecutionError>[],
-      ),
+      () => MambaFailureResult(exitCode: 0, error: error),
       throwsArgumentError,
     );
+    final result = MambaFailureResult(
+      exitCode: 1,
+      error: error,
+      output: 'output',
+    );
+    expect(result.error, same(error));
+    expect(result.message, 'failed');
+    expect(result.output, 'output');
   });
 
   test('does not register dry-run automatically', () async {
@@ -1203,11 +1209,11 @@ void main() {
       result,
       isA<MambaFailureResult>()
           .having(
-            (value) => value.errors.single.phase,
+            (value) => value.error.phase,
             'error phase',
             MambaExecutionPhase.parse,
           )
-          .having((value) => value.errors.single.commandPath, 'error path', [
+          .having((value) => value.error.commandPath, 'error path', [
             'tool',
             'group',
             'run',
@@ -1463,7 +1469,7 @@ void main() {
         expect(
           result,
           isA<MambaFailureResult>().having(
-            (failure) => failure.errors.single.exception.message,
+            (failure) => failure.error.exception.message,
             'message',
             contains('never begins with the application name'),
           ),
@@ -1576,7 +1582,7 @@ void main() {
       isA<MambaFailureResult>()
           .having((value) => value.message, 'message', 'Exception: pre failed')
           .having(
-            (value) => value.errors.single.phase,
+            (value) => value.error.phase,
             'error phase',
             MambaExecutionPhase.preRun,
           ),

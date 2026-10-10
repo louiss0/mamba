@@ -1,122 +1,157 @@
 import 'dart:async';
 
 import 'package:mamba/mamba.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
-typedef _HookActions = Map<String, FutureOr<void> Function()>;
-
-final class _HookGroup(
+final class _MockHookGroup(
   @override final String name,
-  final _HookActions actions,
-  super.commands,
-) extends GroupCommand with PersistentHookRunner {
+  @override final List<Command> commands,
+) extends Mock implements GroupCommand, PersistentHookRunner {
   @override
   String get shortDescription => 'Exercises group hooks.';
-
   @override
   List<String> get aliases => ['alias-$name'];
-
-  @override
-  FutureOr<void> prePersistentRun(ValueOf valueOf, MambaContext context) =>
-      actions['$name.pre']?.call();
-
-  @override
-  FutureOr<void> postPersistentRun(ValueOf valueOf, MambaContext context) =>
-      actions['$name.post']?.call();
 }
 
-final class _HookLeaf(final _HookActions actions)
-    extends Command
-    with HookRunner {
+final class _MockHookLeaf extends Mock implements Command, HookRunner {
   @override
   String get name => 'leaf';
-
   @override
   String get shortDescription => 'Exercises command hooks.';
-
-  @override
-  FutureOr<void> preRun(
-    ValueOf valueOf,
-    MambaReadContext context,
-    ProcessedStandardInput? input,
-  ) => actions['leaf.pre']?.call();
-
-  @override
-  Future<String> run(ValueOf valueOf, List<String> args) async {
-    await actions['leaf.run']?.call();
-    return 'leaf output';
-  }
-
-  @override
-  FutureOr<void> postRun(ValueOf valueOf, MambaReadContext context) =>
-      actions['leaf.post']?.call();
 }
 
-Executor _executor(_HookActions actions, List<String> groups) {
-  Command child = _HookLeaf(actions);
-  for (final name in groups.reversed) {
-    child = _HookGroup(name, actions, [child]);
+typedef _HookTree = ({
+  Executor executor,
+  List<_MockHookGroup> groups,
+  _MockHookLeaf leaf,
+});
+
+_HookTree _tree(List<String> path, {List<String>? defaultCommandPath}) {
+  final leaf = _MockHookLeaf();
+  when(() => leaf.preRun(any(), any(), any())).thenAnswer((_) {});
+  when(() => leaf.run(any(), any())).thenReturn('leaf output');
+  when(() => leaf.postRun(any(), any())).thenAnswer((_) {});
+  final groups = <_MockHookGroup>[];
+  Command child = leaf;
+  for (final name in path.reversed) {
+    final group = _MockHookGroup(name, [child]);
+    when(() => group.prePersistentRun(any(), any())).thenAnswer((_) {});
+    when(() => group.postPersistentRun(any(), any())).thenAnswer((_) {});
+    groups.insert(0, group);
+    child = group;
   }
-  return Executor('tool', 'Tool.', '1.0.0', [child]);
+  return (
+    executor: Executor('tool', 'Tool.', '1.0.0', [
+      child,
+    ], defaultCommandPath: defaultCommandPath),
+    groups: groups,
+    leaf: leaf,
+  );
 }
 
-// Callback expectations check eligibility without collecting a hook-call log.
-_HookActions _expectedHooks(List<String> groups) => {
-  for (final name in groups) ...{
-    '$name.pre': expectAsync0(() {}),
-    '$name.post': expectAsync0(() {}),
-  },
-  'leaf.pre': expectAsync0(() {}),
-  'leaf.run': expectAsync0(() {}),
-  'leaf.post': expectAsync0(() {}),
-};
+void _verifyNoPostHooks(_HookTree tree) {
+  verifyNever(() => tree.leaf.postRun(any(), any()));
+  for (final group in tree.groups) {
+    verifyNever(() => group.postPersistentRun(any(), any()));
+  }
+}
 
-void _mustNotRun() => fail('This hook or command must be skipped.');
+void _expectFailure(
+  MambaExecutionResult result, {
+  required MambaException exception,
+  required MambaExecutionPhase phase,
+  required List<String> path,
+  String? output,
+}) {
+  expect(result, isA<MambaFailureResult>());
+  final failure = result as MambaFailureResult;
+  expect(failure.exitCode, exception.exitCode);
+  expect(failure.message, exception.message);
+  expect(failure.output, output);
+  expect(failure.error.phase, phase);
+  expect(failure.error.exception, same(exception));
+  expect(failure.error.commandPath, path);
+  expect(failure.error.stackTrace.toString(), isNotEmpty);
+}
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(
+      Parser(CommandRegistry.create('fallback', 'Fallback.')).parse([]).$2,
+    );
+    registerFallbackValue(MambaContext());
+    registerFallbackValue(MambaReadContext(MambaContext()));
+    registerFallbackValue(<String>[]);
+  });
+
   group('Nested hook lifecycle', () {
     const groupPaths = [
       ['outer'],
       ['outer', 'middle'],
       ['outer', 'middle', 'inner'],
     ];
-    for (final groups in groupPaths) {
-      test('${groups.length} groups run every eligible hook', () async {
-        final actions = _expectedHooks(groups);
-        final result = await _executor(
-          actions,
-          groups,
-        ).fake().execute([...groups, 'leaf']);
+    for (final path in groupPaths) {
+      test('${path.length} groups run every eligible hook', () async {
+        final tree = _tree(path);
+        final result = await tree.executor.fake().execute([...path, 'leaf']);
         expect(result, isA<MambaSuccessResult>());
         expect((result as MambaSuccessResult).output, 'leaf output');
         expect(result.exitCode, 0);
+        verifyInOrder([
+          for (final group in tree.groups)
+            () => group.prePersistentRun(any(), any()),
+          () => tree.leaf.preRun(any(), any(), any()),
+          () => tree.leaf.run(any(), any()),
+          () => tree.leaf.postRun(any(), any()),
+        ]);
+        for (final group in tree.groups) {
+          verify(() => group.postPersistentRun(any(), any())).called(1);
+        }
       });
     }
   });
 
   group('Persistent pre-hook failures', () {
-    test('attributes a nested pre-hook failure to its owning group', () async {
-      final exception = MambaException('middle setup failed', exitCode: 6);
-      final actions = <String, FutureOr<void> Function()>{
-        'middle.pre': () => throw exception,
-      };
-      final result = await _executor(actions, [
+    test('awaits a paused outer pre-hook then skips every post-hook after inner setup fails', () async {
+      final tree = _tree(['outer', 'inner']);
+      final outer = tree.groups[0];
+      final inner = tree.groups[1];
+      final outerStarted = Completer<void>();
+      final resumeOuter = Completer<void>();
+      final exception = MambaException('inner setup failed', exitCode: 6);
+      when(() => outer.prePersistentRun(any(), any())).thenAnswer((_) async {
+        outerStarted.complete();
+        await resumeOuter.future;
+      });
+      when(() => inner.prePersistentRun(any(), any())).thenThrow(exception);
+      final invocation = tree.executor.fake().execute([
         'outer',
-        'middle',
         'inner',
-      ]).fake().execute(['outer', 'middle', 'inner', 'leaf']);
-      expect(result, isA<MambaFailureResult>());
-      final failure = result as MambaFailureResult;
-      expect(failure.exitCode, 6);
-      expect(failure.output, isNull);
-      expect(failure.errors, hasLength(1));
-      expect(failure.errors.single.phase, MambaExecutionPhase.prePersistentRun);
-      expect(failure.errors.single.exception, same(exception));
-      expect(failure.errors.single.commandPath, ['tool', 'outer', 'middle']);
+        'leaf',
+      ]);
+      try {
+        await outerStarted.future;
+        await Future<void>.delayed(Duration.zero);
+        verifyNever(() => inner.prePersistentRun(any(), any()));
+        verifyNever(() => tree.leaf.preRun(any(), any(), any()));
+      } finally {
+        resumeOuter.complete();
+      }
+      _expectFailure(
+        await invocation,
+        exception: exception,
+        phase: MambaExecutionPhase.prePersistentRun,
+        path: ['tool', 'outer', 'inner'],
+      );
+      verifyInOrder([
+        () => outer.prePersistentRun(any(), any()),
+        () => inner.prePersistentRun(any(), any()),
+      ]);
+      verifyNever(() => tree.leaf.run(any(), any()));
+      _verifyNoPostHooks(tree);
     });
-  });
 
-  group('Persistent pre-hook eligibility', () {
     const cases = [
       (groups: ['outer'], failing: 'outer', completed: <String>[]),
       (groups: ['outer', 'middle'], failing: 'outer', completed: <String>[]),
@@ -139,82 +174,36 @@ void main() {
     ];
     for (final scenario in cases) {
       test(
-        '${scenario.failing} setup failure with ${scenario.groups.length} groups stops setup and cleans only completed ancestors',
+        '${scenario.failing} setup failure with ${scenario.groups.length} groups stops setup and skips all post-hooks',
         () async {
+          final tree = _tree(scenario.groups);
+          final failing = tree.groups[scenario.completed.length];
           final exception = MambaException('setup failed', exitCode: 6);
-          final actions = <String, FutureOr<void> Function()>{
-            for (final name in scenario.groups) ...{
-              '$name.pre': _mustNotRun,
-              '$name.post': _mustNotRun,
-            },
-            for (final name in scenario.completed) ...{
-              '$name.pre': expectAsync0(() {}),
-              '$name.post': expectAsync0(() {}),
-            },
-            '${scenario.failing}.pre': () async => throw exception,
-            'leaf.pre': _mustNotRun,
-            'leaf.run': _mustNotRun,
-            'leaf.post': _mustNotRun,
-          };
-          final result = await _executor(
-            actions,
-            scenario.groups,
-          ).fake().execute([...scenario.groups, 'leaf']);
-          expect(result, isA<MambaFailureResult>());
-          final failure = result as MambaFailureResult;
-          expect(failure.exitCode, 6);
-          expect(failure.output, isNull);
-          expect(failure.errors, hasLength(1));
-          expect(
-            failure.errors.single.phase,
-            MambaExecutionPhase.prePersistentRun,
+          when(() => failing.prePersistentRun(any(), any()))
+              .thenAnswer((_) async => throw exception);
+          final result = await tree.executor.fake().execute([
+            ...scenario.groups,
+            'leaf',
+          ]);
+          _expectFailure(
+            result,
+            exception: exception,
+            phase: MambaExecutionPhase.prePersistentRun,
+            path: ['tool', ...scenario.completed, scenario.failing],
           );
-          expect(failure.errors.single.exception, same(exception));
+          verifyInOrder([
+            for (final group in tree.groups.take(scenario.completed.length + 1))
+              () => group.prePersistentRun(any(), any()),
+          ]);
+          for (final group in tree.groups.skip(scenario.completed.length + 1)) {
+            verifyNever(() => group.prePersistentRun(any(), any()));
+          }
+          verifyNever(() => tree.leaf.preRun(any(), any(), any()));
+          verifyNever(() => tree.leaf.run(any(), any()));
+          _verifyNoPostHooks(tree);
         },
       );
     }
-
-    test(
-      'retains the pre-hook failure before multiple ancestor cleanup failures',
-      () async {
-        final setup = MambaException('inner setup failed', exitCode: 6);
-        final outer = MambaException('outer cleanup failed', exitCode: 8);
-        final middle = MambaException('middle cleanup failed', exitCode: 9);
-        final actions = <String, FutureOr<void> Function()>{
-          'inner.pre': () async => throw setup,
-          'inner.post': _mustNotRun,
-          'outer.post': () => throw outer,
-          'middle.post': () async => throw middle,
-          'leaf.pre': _mustNotRun,
-          'leaf.run': _mustNotRun,
-          'leaf.post': _mustNotRun,
-        };
-        final result = await _executor(actions, [
-          'outer',
-          'middle',
-          'inner',
-        ]).fake().execute(['outer', 'middle', 'inner', 'leaf']);
-        expect(result, isA<MambaFailureResult>());
-        final failure = result as MambaFailureResult;
-        expect(failure.exitCode, 6);
-        expect(failure.output, isNull);
-        expect(failure.errors.map((error) => error.phase), [
-          MambaExecutionPhase.prePersistentRun,
-          MambaExecutionPhase.postPersistentRun,
-          MambaExecutionPhase.postPersistentRun,
-        ]);
-        expect(failure.errors.map((error) => error.exception), [
-          setup,
-          outer,
-          middle,
-        ]);
-        expect(failure.errors.map((error) => error.commandPath), [
-          ['tool', 'outer', 'middle', 'inner'],
-          ['tool', 'outer'],
-          ['tool', 'outer', 'middle'],
-        ]);
-      },
-    );
   });
 
   group('Command pre-hook failures', () {
@@ -223,35 +212,72 @@ void main() {
       ['outer', 'middle'],
       ['outer', 'middle', 'inner'],
     ];
-    for (final groups in groupPaths) {
+    for (final path in groupPaths) {
       test(
-        'preRun failure with ${groups.length} groups skips run and postRun but cleans ancestors',
+        'preRun failure with ${path.length} groups skips run and all post-hooks',
         () async {
+          final tree = _tree(path);
           final exception = MambaException('command setup failed', exitCode: 7);
-          final actions = <String, FutureOr<void> Function()>{
-            for (final name in groups) '$name.post': expectAsync0(() {}),
-            'leaf.pre': () async => throw exception,
-            'leaf.run': _mustNotRun,
-            'leaf.post': _mustNotRun,
-          };
-          final result = await _executor(
-            actions,
-            groups,
-          ).fake().execute([...groups, 'leaf']);
-          expect(result, isA<MambaFailureResult>());
-          final failure = result as MambaFailureResult;
-          expect(failure.exitCode, 7);
-          expect(failure.output, isNull);
-          expect(failure.errors, hasLength(1));
-          expect(failure.errors.single.phase, MambaExecutionPhase.preRun);
-          expect(failure.errors.single.exception, same(exception));
-          expect(failure.errors.single.commandPath, [
-            'tool',
-            ...groups,
-            'leaf',
+          when(() => tree.leaf.preRun(any(), any(), any()))
+              .thenAnswer((_) async => throw exception);
+          final result = await tree.executor.fake().execute([...path, 'leaf']);
+          _expectFailure(
+            result,
+            exception: exception,
+            phase: MambaExecutionPhase.preRun,
+            path: ['tool', ...path, 'leaf'],
+          );
+          verifyInOrder([
+            for (final group in tree.groups)
+              () => group.prePersistentRun(any(), any()),
+            () => tree.leaf.preRun(any(), any(), any()),
           ]);
+          verifyNever(() => tree.leaf.run(any(), any()));
+          _verifyNoPostHooks(tree);
         },
       );
+    }
+  });
+
+  group('Command run failures', () {
+    const groupPaths = [
+      ['outer'],
+      ['outer', 'middle'],
+      ['outer', 'middle', 'inner'],
+    ];
+    for (final path in groupPaths) {
+      for (final asynchronous in [false, true]) {
+        test(
+          'run failure with ${path.length} groups skips every post-hook (${asynchronous ? 'async' : 'sync'})',
+          () async {
+            final tree = _tree(path);
+            final exception = MambaException('run failed', exitCode: 7);
+            final stub = when(() => tree.leaf.run(any(), any()));
+            if (asynchronous) {
+              stub.thenAnswer((_) async => throw exception);
+            } else {
+              stub.thenThrow(exception);
+            }
+            final result = await tree.executor.fake().execute([
+              ...path,
+              'leaf',
+            ]);
+            _expectFailure(
+              result,
+              exception: exception,
+              phase: MambaExecutionPhase.run,
+              path: ['tool', ...path, 'leaf'],
+            );
+            verifyInOrder([
+              for (final group in tree.groups)
+                () => group.prePersistentRun(any(), any()),
+              () => tree.leaf.preRun(any(), any(), any()),
+              () => tree.leaf.run(any(), any()),
+            ]);
+            _verifyNoPostHooks(tree);
+          },
+        );
+      }
     }
   });
 
@@ -261,36 +287,40 @@ void main() {
       ['outer', 'middle'],
       ['outer', 'middle', 'inner'],
     ];
-    for (final groups in groupPaths) {
-      test(
-        'postRun failure with ${groups.length} groups retains output and cleans ancestors',
-        () async {
-          final exception = MambaException(
-            'command cleanup failed',
-            exitCode: 7,
-          );
-          final actions = <String, FutureOr<void> Function()>{
-            for (final name in groups) '$name.post': expectAsync0(() {}),
-            'leaf.post': () => throw exception,
-          };
-          final result = await _executor(
-            actions,
-            groups,
-          ).fake().execute([...groups, 'leaf']);
-          expect(result, isA<MambaFailureResult>());
-          final failure = result as MambaFailureResult;
-          expect(failure.exitCode, 7);
-          expect(failure.output, 'leaf output');
-          expect(failure.errors, hasLength(1));
-          expect(failure.errors.single.phase, MambaExecutionPhase.postRun);
-          expect(failure.errors.single.exception, same(exception));
-          expect(failure.errors.single.commandPath, [
-            'tool',
-            ...groups,
-            'leaf',
-          ]);
-        },
-      );
+    for (final path in groupPaths) {
+      for (final asynchronous in [false, true]) {
+        test(
+          'postRun failure with ${path.length} groups retains output and skips persistent post-hooks (${asynchronous ? 'async' : 'sync'})',
+          () async {
+            final tree = _tree(path);
+            final exception = MambaException('postRun failed', exitCode: 7);
+            final stub = when(() => tree.leaf.postRun(any(), any()));
+            if (asynchronous) {
+              stub.thenAnswer((_) async => throw exception);
+            } else {
+              stub.thenThrow(exception);
+            }
+            final result = await tree.executor.fake().execute([
+              ...path,
+              'leaf',
+            ]);
+            _expectFailure(
+              result,
+              exception: exception,
+              phase: MambaExecutionPhase.postRun,
+              path: ['tool', ...path, 'leaf'],
+              output: 'leaf output',
+            );
+            verifyInOrder([
+              () => tree.leaf.run(any(), any()),
+              () => tree.leaf.postRun(any(), any()),
+            ]);
+            for (final group in tree.groups) {
+              verifyNever(() => group.postPersistentRun(any(), any()));
+            }
+          },
+        );
+      }
     }
   });
 
@@ -300,161 +330,174 @@ void main() {
       ['outer', 'middle'],
       ['outer', 'middle', 'inner'],
     ];
-    for (final groups in groupPaths) {
-      for (final name in groups) {
+    for (final path in groupPaths) {
+      for (final name in path) {
         test(
-          '$name cleanup failure with ${groups.length} groups does not stop remaining cleanup',
+          '$name post-hook failure with ${path.length} groups waits for all started hooks',
           () async {
-            final exception = MambaException(
-              '$name cleanup failed',
-              exitCode: 8,
+            final tree = _tree(path);
+            final failing = tree.groups[path.indexOf(name)];
+            final exception = MambaException('$name post failed', exitCode: 8);
+            when(() => failing.postPersistentRun(any(), any()))
+                .thenAnswer((_) async => throw exception);
+            final result = await tree.executor.fake().execute([
+              ...path,
+              'leaf',
+            ]);
+            _expectFailure(
+              result,
+              exception: exception,
+              phase: MambaExecutionPhase.postPersistentRun,
+              path: ['tool', ...path.take(path.indexOf(name) + 1)],
+              output: 'leaf output',
             );
-            final actions = <String, FutureOr<void> Function()>{
-              for (final other in groups)
-                if (other != name) '$other.post': expectAsync0(() {}),
-              '$name.post': () async => throw exception,
-            };
-            final result = await _executor(
-              actions,
-              groups,
-            ).fake().execute([...groups, 'leaf']);
-            expect(result, isA<MambaFailureResult>());
-            final failure = result as MambaFailureResult;
-            expect(failure.exitCode, 8);
-            expect(failure.output, 'leaf output');
-            expect(failure.errors, hasLength(1));
-            expect(
-              failure.errors.single.phase,
-              MambaExecutionPhase.postPersistentRun,
-            );
-            expect(failure.errors.single.exception, same(exception));
+            verify(() => tree.leaf.postRun(any(), any())).called(1);
+            for (final group in tree.groups) {
+              verify(() => group.postPersistentRun(any(), any())).called(1);
+            }
           },
         );
       }
     }
+
+    test('runs inner post-hook while outer is paused and waits for the batch after failure', () async {
+      final tree = _tree(['outer', 'inner']);
+      final outer = tree.groups[0];
+      final inner = tree.groups[1];
+      final outerStarted = Completer<void>();
+      final resumeOuter = Completer<void>();
+      var invocationCompleted = false;
+      final exception = MambaException('inner post failed', exitCode: 9);
+      final trace = StackTrace.fromString('original inner post trace');
+      when(() => outer.postPersistentRun(any(), any())).thenAnswer((_) async {
+        outerStarted.complete();
+        await resumeOuter.future;
+        throw MambaException('outer post failed', exitCode: 8);
+      });
+      when(() => inner.postPersistentRun(any(), any())).thenAnswer((_) async {
+        Error.throwWithStackTrace(exception, trace);
+      });
+      final fake = tree.executor.fake();
+      final invocation = fake.execute(['outer', 'inner', 'leaf']);
+      invocation.then<void>((_) => invocationCompleted = true);
+      try {
+        await outerStarted.future;
+        await Future<void>.delayed(Duration.zero);
+        verify(() => inner.postPersistentRun(any(), any())).called(1);
+        expect(invocationCompleted, isFalse);
+        await expectLater(
+          tree.executor.fake().execute(['outer', 'inner', 'leaf']),
+          throwsStateError,
+        );
+      } finally {
+        resumeOuter.complete();
+        await invocation;
+      }
+      final result = await invocation;
+      _expectFailure(
+        result,
+        exception: exception,
+        phase: MambaExecutionPhase.postPersistentRun,
+        path: ['tool', 'outer', 'inner'],
+        output: 'leaf output',
+      );
+      expect(
+        (result as MambaFailureResult).error.stackTrace.toString(),
+        contains('original inner post trace'),
+      );
+      verify(() => outer.postPersistentRun(any(), any())).called(1);
+      when(() => outer.postPersistentRun(any(), any())).thenAnswer((_) {});
+      when(() => inner.postPersistentRun(any(), any())).thenAnswer((_) {});
+      expect(
+        await fake.execute(['outer', 'inner', 'leaf']),
+        isA<MambaSuccessResult>(),
+      );
+    });
+
+    test('a synchronous persistent post-hook failure still starts the other batch hooks', () async {
+      final tree = _tree(['outer', 'middle', 'inner']);
+      final outer = tree.groups[0];
+      final exception = MambaException('outer post failed', exitCode: 8);
+      when(() => outer.postPersistentRun(any(), any())).thenThrow(exception);
+      final result = await tree.executor.fake().execute([
+        'outer',
+        'middle',
+        'inner',
+        'leaf',
+      ]);
+      _expectFailure(
+        result,
+        exception: exception,
+        phase: MambaExecutionPhase.postPersistentRun,
+        path: ['tool', 'outer'],
+        output: 'leaf output',
+      );
+      for (final group in tree.groups) {
+        verify(() => group.postPersistentRun(any(), any())).called(1);
+      }
+    });
+  });
+
+  group('Concurrent persistent post-hook success', () {
     test(
-      'collects three failures in forward order with their owning paths',
+      'starts all three post-hooks before any completes and awaits them all',
       () async {
-        final outer = MambaException('outer cleanup failed', exitCode: 8);
-        final middle = MambaException('middle cleanup failed', exitCode: 9);
-        final inner = MambaException('inner cleanup failed', exitCode: 10);
-        final actions = <String, FutureOr<void> Function()>{
-          'outer.post': () => throw outer,
-          'middle.post': () async => throw middle,
-          'inner.post': () => throw inner,
-        };
-        final result = await _executor(actions, [
+        final tree = _tree(['outer', 'middle', 'inner']);
+        final gates = [Completer<void>(), Completer<void>(), Completer<void>()];
+        final outerStarted = Completer<void>();
+        var invocationCompleted = false;
+        for (final (index, group) in tree.groups.indexed) {
+          when(() => group.postPersistentRun(any(), any()))
+              .thenAnswer((_) async {
+                if (index == 0) outerStarted.complete();
+                await gates[index].future;
+              });
+        }
+        final invocation = tree.executor.fake().execute([
           'outer',
           'middle',
           'inner',
-        ]).fake().execute(['outer', 'middle', 'inner', 'leaf']);
-        expect(result, isA<MambaFailureResult>());
-        final failure = result as MambaFailureResult;
-        expect(failure.exitCode, 8);
-        expect(failure.output, 'leaf output');
-        expect(failure.message, 'outer cleanup failed');
-        expect(failure.errors.map((error) => error.phase), [
-          MambaExecutionPhase.postPersistentRun,
-          MambaExecutionPhase.postPersistentRun,
-          MambaExecutionPhase.postPersistentRun,
+          'leaf',
         ]);
-        expect(failure.errors.map((error) => error.exception), [
-          outer,
-          middle,
-          inner,
-        ]);
-        expect(failure.errors.map((error) => error.commandPath), [
-          ['tool', 'outer'],
-          ['tool', 'outer', 'middle'],
-          ['tool', 'outer', 'middle', 'inner'],
-        ]);
+        invocation.then<void>((_) => invocationCompleted = true);
+        try {
+          await outerStarted.future;
+          await Future<void>.delayed(Duration.zero);
+          for (final group in tree.groups) {
+            verify(() => group.postPersistentRun(any(), any())).called(1);
+          }
+          gates[2].complete();
+          gates[1].complete();
+          await Future<void>.delayed(Duration.zero);
+          expect(invocationCompleted, isFalse);
+        } finally {
+          for (final gate in gates) {
+            if (!gate.isCompleted) gate.complete();
+          }
+        }
+        final result = await invocation;
+        expect(result, isA<MambaSuccessResult>());
+        expect(result.exitCode, 0);
+        expect((result as MambaSuccessResult).output, 'leaf output');
       },
     );
-  });
-
-  group('Multiple command and cleanup failures', () {
-    for (final (hook, phase) in [
-      ('leaf.pre', MambaExecutionPhase.preRun),
-      ('leaf.run', MambaExecutionPhase.run),
-      ('leaf.post', MambaExecutionPhase.postRun),
-    ]) {
-      test(
-        '$hook failure stays first when every eligible cleanup fails',
-        () async {
-          final primary = MambaException('$hook failed', exitCode: 7);
-          final actions = <String, FutureOr<void> Function()>{
-            hook: () async => throw primary,
-            if (hook == 'leaf.pre') ...{
-              'leaf.run': _mustNotRun,
-              'leaf.post': _mustNotRun,
-            },
-            if (hook == 'leaf.run')
-              'leaf.post': () =>
-                  throw MambaException('leaf cleanup failed', exitCode: 11),
-            'outer.post': () =>
-                throw MambaException('outer cleanup failed', exitCode: 8),
-            'middle.post': () async =>
-                throw MambaException('middle cleanup failed', exitCode: 9),
-            'inner.post': () =>
-                throw MambaException('inner cleanup failed', exitCode: 10),
-          };
-          final result = await _executor(actions, [
-            'outer',
-            'middle',
-            'inner',
-          ]).fake().execute(['outer', 'middle', 'inner', 'leaf']);
-          expect(result, isA<MambaFailureResult>());
-          final failure = result as MambaFailureResult;
-          expect(failure.exitCode, 7);
-          expect(failure.message, '$hook failed');
-          expect(failure.output, hook == 'leaf.post' ? 'leaf output' : isNull);
-          expect(failure.errors.first.exception, same(primary));
-          expect(failure.errors.map((error) => error.phase), [
-            phase,
-            if (hook == 'leaf.run') MambaExecutionPhase.postRun,
-            MambaExecutionPhase.postPersistentRun,
-            MambaExecutionPhase.postPersistentRun,
-            MambaExecutionPhase.postPersistentRun,
-          ]);
-          expect(failure.errors.map((error) => error.exception.message), [
-            '$hook failed',
-            if (hook == 'leaf.run') 'leaf cleanup failed',
-            'outer cleanup failed',
-            'middle cleanup failed',
-            'inner cleanup failed',
-          ]);
-          expect(failure.errors.map((error) => error.commandPath), [
-            ['tool', 'outer', 'middle', 'inner', 'leaf'],
-            if (hook == 'leaf.run')
-              ['tool', 'outer', 'middle', 'inner', 'leaf'],
-            ['tool', 'outer'],
-            ['tool', 'outer', 'middle'],
-            ['tool', 'outer', 'middle', 'inner'],
-          ]);
-        },
-      );
-    }
   });
 
   group('Hook Exception catching', () {
     const cases = [
       (
-        hook: 'middle.pre',
         phase: MambaExecutionPhase.prePersistentRun,
         path: ['tool', 'outer', 'middle'],
       ),
       (
-        hook: 'leaf.pre',
         phase: MambaExecutionPhase.preRun,
         path: ['tool', 'outer', 'middle', 'inner', 'leaf'],
       ),
       (
-        hook: 'leaf.post',
         phase: MambaExecutionPhase.postRun,
         path: ['tool', 'outer', 'middle', 'inner', 'leaf'],
       ),
       (
-        hook: 'middle.post',
         phase: MambaExecutionPhase.postPersistentRun,
         path: ['tool', 'outer', 'middle'],
       ),
@@ -462,38 +505,73 @@ void main() {
     for (final scenario in cases) {
       for (final asynchronous in [false, true]) {
         test(
-          '${scenario.hook} normalizes a plain Exception and preserves its trace (${asynchronous ? 'async' : 'sync'})',
+          '${scenario.phase.name} normalizes a plain Exception and preserves its trace (${asynchronous ? 'async' : 'sync'})',
           () async {
+            final tree = _tree(['outer', 'middle', 'inner']);
+            final middle = tree.groups[1];
+            final hook = switch (scenario.phase) {
+              MambaExecutionPhase.prePersistentRun =>
+                () => middle.prePersistentRun(any(), any()),
+              MambaExecutionPhase.preRun => () => tree.leaf.preRun(
+                any(),
+                any(),
+                any(),
+              ),
+              MambaExecutionPhase.postRun => () => tree.leaf.postRun(
+                any(),
+                any(),
+              ),
+              MambaExecutionPhase.postPersistentRun =>
+                () => middle.postPersistentRun(any(), any()),
+              _ => throw StateError('Unexpected hook phase.'),
+            };
             final exception = Exception('plain hook failure');
             final trace = StackTrace.fromString(
-              'original ${scenario.hook} trace',
+              'original ${scenario.phase.name} trace',
             );
-            void failHook() => Error.throwWithStackTrace(exception, trace);
-            final actions = <String, FutureOr<void> Function()>{
-              scenario.hook: asynchronous ? () async => failHook() : failHook,
-            };
-            final result = await _executor(actions, [
+            final stub = when(hook);
+            if (asynchronous) {
+              stub.thenAnswer(
+                (_) async => Error.throwWithStackTrace(exception, trace),
+              );
+            } else {
+              stub.thenAnswer(
+                (_) => Error.throwWithStackTrace(exception, trace),
+              );
+            }
+            final result = await tree.executor.fake().execute([
               'outer',
               'middle',
               'inner',
-            ]).fake().execute(['outer', 'middle', 'inner', 'leaf']);
+              'leaf',
+            ]);
             expect(result, isA<MambaFailureResult>());
             final failure = result as MambaFailureResult;
             expect(failure.exitCode, 1);
-            expect(failure.errors, hasLength(1));
-            final error = failure.errors.single;
-            expect(error.phase, scenario.phase);
-            expect(error.commandPath, scenario.path);
-            expect(error.exception, isA<MambaException>());
-            expect(error.exception.message, exception.toString());
+            expect(failure.message, exception.toString());
+            expect(failure.error.phase, scenario.phase);
+            expect(failure.error.commandPath, scenario.path);
+            expect(failure.error.exception, isA<MambaException>());
             expect(
-              error.stackTrace.toString(),
-              contains('original ${scenario.hook} trace'),
+              failure.error.stackTrace.toString(),
+              contains('original ${scenario.phase.name} trace'),
             );
             expect(
               failure.output,
-              scenario.hook.endsWith('.post') ? 'leaf output' : isNull,
+              scenario.phase == MambaExecutionPhase.postRun ||
+                      scenario.phase == MambaExecutionPhase.postPersistentRun
+                  ? 'leaf output'
+                  : isNull,
             );
+            verify(hook).called(1);
+            if (scenario.phase == MambaExecutionPhase.prePersistentRun ||
+                scenario.phase == MambaExecutionPhase.preRun) {
+              _verifyNoPostHooks(tree);
+            } else if (scenario.phase == MambaExecutionPhase.postRun) {
+              for (final group in tree.groups) {
+                verifyNever(() => group.postPersistentRun(any(), any()));
+              }
+            }
           },
         );
       }
@@ -501,24 +579,42 @@ void main() {
   });
 
   group('Hook Errors escape', () {
-    for (final hook in ['middle.pre', 'leaf.pre', 'leaf.post', 'middle.post']) {
+    for (final phase in [
+      MambaExecutionPhase.prePersistentRun,
+      MambaExecutionPhase.preRun,
+      MambaExecutionPhase.postRun,
+      MambaExecutionPhase.postPersistentRun,
+    ]) {
       test(
-        '$hook Error is not collected and releases the invocation guard',
+        '${phase.name} Error is not collected and releases the invocation guard',
         () async {
-          final error = StateError('programmer error');
-          final actions = <String, FutureOr<void> Function()>{
-            hook: () async => throw error,
+          final tree = _tree(['outer', 'middle', 'inner']);
+          final middle = tree.groups[1];
+          final hook = switch (phase) {
+            MambaExecutionPhase.prePersistentRun =>
+              () => middle.prePersistentRun(any(), any()),
+            MambaExecutionPhase.preRun => () => tree.leaf.preRun(
+              any(),
+              any(),
+              any(),
+            ),
+            MambaExecutionPhase.postRun => () => tree.leaf.postRun(
+              any(),
+              any(),
+            ),
+            MambaExecutionPhase.postPersistentRun =>
+              () => middle.postPersistentRun(any(), any()),
+            _ => throw StateError('Unexpected hook phase.'),
           };
-          final executor = _executor(actions, [
-            'outer',
-            'middle',
-            'inner',
-          ]).fake();
+          final error = StateError('programmer error');
+          when(hook).thenAnswer((_) async => throw error);
+          final executor = tree.executor.fake();
           await expectLater(
             executor.execute(['outer', 'middle', 'inner', 'leaf']),
             throwsA(same(error)),
           );
-          actions.clear();
+          verify(hook).called(1);
+          when(hook).thenAnswer((_) {});
           expect(
             await executor.execute(['outer', 'middle', 'inner', 'leaf']),
             isA<MambaSuccessResult>(),
@@ -526,39 +622,76 @@ void main() {
         },
       );
     }
+
+    test(
+      'waits for a paused sibling before an Error escapes the concurrent batch',
+      () async {
+        final tree = _tree(['outer', 'inner']);
+        final outer = tree.groups[0];
+        final inner = tree.groups[1];
+        final outerStarted = Completer<void>();
+        final resumeOuter = Completer<void>();
+        final error = StateError('inner post error');
+        var errorEscaped = false;
+        when(() => outer.postPersistentRun(any(), any())).thenAnswer((_) async {
+          outerStarted.complete();
+          await resumeOuter.future;
+        });
+        when(() => inner.postPersistentRun(any(), any()))
+            .thenAnswer((_) async => throw error);
+        final executor = tree.executor.fake();
+        final verification = expectLater(
+          executor.execute(['outer', 'inner', 'leaf']),
+          throwsA(same(error)),
+        ).then<void>((_) => errorEscaped = true);
+        try {
+          await outerStarted.future;
+          await Future<void>.delayed(Duration.zero);
+          verify(() => inner.postPersistentRun(any(), any())).called(1);
+          expect(errorEscaped, isFalse);
+          await expectLater(
+            executor.execute(['outer', 'inner', 'leaf']),
+            throwsStateError,
+          );
+        } finally {
+          resumeOuter.complete();
+        }
+        await verification;
+        when(() => outer.postPersistentRun(any(), any())).thenAnswer((_) {});
+        when(() => inner.postPersistentRun(any(), any())).thenAnswer((_) {});
+        expect(
+          await executor.execute(['outer', 'inner', 'leaf']),
+          isA<MambaSuccessResult>(),
+        );
+      },
+    );
   });
 
   test(
     'aliases and defaults retain canonical persistent hook error paths',
     () async {
-      final actions = <String, FutureOr<void> Function()>{
-        'middle.pre': () => throw MambaException('setup failed'),
-      };
-      final executor = Executor(
-        'tool',
-        'Tool.',
-        '1.0.0',
-        [
-          _HookGroup('outer', actions, [
-            _HookGroup('middle', actions, [
-              _HookGroup('inner', actions, [_HookLeaf(actions)]),
-            ]),
-          ]),
-        ],
+      final tree = _tree(
+        ['outer', 'middle', 'inner'],
         defaultCommandPath: ['outer', 'middle', 'inner', 'leaf'],
-      ).fake();
+      );
+      final middle = tree.groups[1];
+      final exception = MambaException('setup failed');
+      when(() => middle.prePersistentRun(any(), any())).thenThrow(exception);
+      final executor = tree.executor.fake();
       for (final args in [
         <String>[],
         ['alias-outer', 'alias-middle', 'alias-inner', 'leaf'],
       ]) {
-        final result = await executor.execute(args);
-        expect(result, isA<MambaFailureResult>());
-        expect((result as MambaFailureResult).errors.single.commandPath, [
-          'tool',
-          'outer',
-          'middle',
-        ]);
+        _expectFailure(
+          await executor.execute(args),
+          exception: exception,
+          phase: MambaExecutionPhase.prePersistentRun,
+          path: ['tool', 'outer', 'middle'],
+        );
       }
+      verify(() => middle.prePersistentRun(any(), any())).called(2);
+      verifyNever(() => tree.leaf.run(any(), any()));
+      _verifyNoPostHooks(tree);
     },
   );
 }

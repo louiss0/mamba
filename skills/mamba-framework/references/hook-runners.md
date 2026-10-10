@@ -56,9 +56,9 @@ final class DeployCommand extends Command with HookRunner {
 ```
 
 `preRun` is the only hook that receives processed standard input. A successful
-`preRun` makes `postRun` eligible, even when `run` later fails. If `preRun`
-fails, Mamba skips both `run` and `postRun`. Pass `standardInput` to
-`Executor.fake()` to supply input in a test.
+`preRun` and `run` must both succeed for `postRun` to run. A failure in any
+pre-hook or `run` skips every ordinary and persistent post-hook. Pass
+`standardInput` to `Executor.fake()` to supply input in a test.
 
 ## Wrap group descendants
 
@@ -90,11 +90,12 @@ final class WorkspaceCommand extends GroupCommand
 }
 ```
 
-Persistent pre-hooks run from the outermost selected group inward. Successful
-pre-hooks are remembered and their post-hooks run in reverse order. This
-unwinds nested groups like wrappers, including after a command or cleanup
-failure. A failed persistent pre-hook prevents deeper hooks and the command
-from running, then unwinds the outer hooks that already succeeded.
+Persistent pre-hooks run sequentially from the outermost selected group inward.
+After all pre-hooks, `run`, and ordinary `postRun` succeed, persistent post-hooks
+run concurrently using `Future.wait`. A failed pre-hook prevents deeper hooks
+and the command from running and skips every post-hook, including those of
+initialized outer groups. An ordinary `postRun` failure skips the concurrent
+persistent post-hook batch.
 
 ## Understand execution order
 
@@ -103,8 +104,14 @@ For a nested command with both mixins, Mamba executes:
 1. Persistent pre-hooks, outermost to innermost.
 2. The selected command's `preRun`.
 3. The selected command's `run`.
-4. The selected command's `postRun` when `preRun` succeeded.
-5. Persistent post-hooks, innermost to outermost.
+4. The selected command's `postRun` after all pre-hooks and `run` succeed.
+5. A concurrent batch of persistent post-hooks after ordinary `postRun` succeeds.
+
+Setup and ordinary command phases are sequential. Persistent post-hooks share
+mutable context and can interleave after an `await`; they must not rely on
+other post-hooks finishing first. The executor waits for all started batch
+hooks before returning, even on failure. Post-hooks are success-path behavior,
+not failure cleanup; use application-owned `try`/`finally` for mandatory cleanup.
 
 ## Read input and share state
 
@@ -119,6 +126,8 @@ ordinary hooks. The context belongs to the executor and survives when that
 executor instance is reused.
 
 Mamba records hook exceptions as `MambaExecutionError` values with the hook's
-execution phase and command path. Cleanup continues through the remaining
-eligible post-hooks, and the first recorded failure determines the result's
-exit code.
+execution phase and command path. Persistent hook errors identify the owning
+group; ordinary hook errors identify the selected command. The result exposes
+one required `error`. Sequential failures skip later phases. Concurrent
+persistent post-hook failures do not cancel already-started siblings; the batch
+settles before reporting only the first observed exception and its exit code.

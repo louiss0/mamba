@@ -82,33 +82,31 @@ expect(
         'Option --message is required.',
       )
       .having((value) => value.output, 'output', isNull)
-      .having((value) => value.errors, 'errors', hasLength(1))
       .having(
-        (value) => value.errors.single.phase,
+        (value) => value.error.phase,
         'phase',
         MambaExecutionPhase.parse,
       )
       .having(
-        (value) => value.errors.single.commandPath,
+        (value) => value.error.commandPath,
         'command path',
         ['git', 'commit'],
       ),
 );
 ```
 
-Use the exact message when it is part of the command's contract. For several
-failures collected during cleanup, assert the ordered message and phase lists:
+Use the exact message when it is part of the command's contract. Failures
+expose one required `error`, not an errors list. An ordinary `postRun` exception
+skips persistent post-hooks:
 
 ```dart
-expect(
-  failure.errors.map((error) => error.exception.message),
-  ['fatal: push rejected', 'failed to close transport'],
-);
-expect(
-  failure.errors.map((error) => error.phase),
-  [MambaExecutionPhase.run, MambaExecutionPhase.postRun],
-);
+expect(failure.error.exception.message, 'failed to close transport');
+expect(failure.error.phase, MambaExecutionPhase.postRun);
 ```
+
+Persistent post-hooks run concurrently only after ordinary `postRun` succeeds.
+If several fail, assert the first observed exception, not a tree-order list.
+The executor waits for all started hooks to settle before returning that error.
 
 ## Test a single command and its inputs
 
@@ -239,14 +237,13 @@ group('git', () {
                 testCase.message,
               )
               .having((value) => value.output, 'output', isNull)
-              .having((value) => value.errors, 'errors', hasLength(1))
               .having(
-                (value) => value.errors.single.phase,
+                (value) => value.error.phase,
                 'phase',
                 testCase.phase,
               )
               .having(
-                (value) => value.errors.single.commandPath,
+                (value) => value.error.commandPath,
                 'command path',
                 ['git', 'commit'],
               ),
@@ -385,14 +382,13 @@ group('git', () {
                 'The url is required at 1 after this command',
               )
               .having((value) => value.output, 'output', isNull)
-              .having((value) => value.errors, 'errors', hasLength(1))
               .having(
-                (value) => value.errors.single.phase,
+                (value) => value.error.phase,
                 'phase',
                 MambaExecutionPhase.parse,
               )
               .having(
-                (value) => value.errors.single.commandPath,
+                (value) => value.error.commandPath,
                 'command path',
                 ['git', 'remote', 'add'],
               ),
@@ -513,14 +509,13 @@ group('git', () {
               'fatal: authentication failed',
             )
             .having((value) => value.output, 'output', isNull)
-            .having((value) => value.errors, 'errors', hasLength(1))
             .having(
-              (value) => value.errors.single.phase,
+              (value) => value.error.phase,
               'phase',
               MambaExecutionPhase.preRun,
             )
             .having(
-              (value) => value.errors.single.commandPath,
+              (value) => value.error.commandPath,
               'command path',
               ['git', 'push'],
             ),
@@ -534,7 +529,11 @@ group('git', () {
 Test a `PersistentHookRunner` through a selected child path and assert outer
 pre-hook, child hooks and run, then outer post-hook in order. For each hook
 that can fail, assert its exact surfaced message, exit code, phase, command
-path, retained output, and which cleanup hooks still ran.
+path, and retained output. Pre-hook and `run` exceptions must skip every
+post-hook; an ordinary `postRun` exception must skip persistent post-hooks.
+Use `Completer`s to prove that persistent post-hooks overlap, all started hooks
+settle before the invocation finishes, and only the first observed exception
+is reported with the owning group's path.
 
 Pass `ProcessedStandardInput` to `fake()` when `preRun` reads piped input:
 
@@ -570,10 +569,11 @@ Before finishing a command test suite, verify:
 - every success asserts its variant, exit code, and exact or intentionally
   matched output;
 - every failure asserts its variant, exit code, surfaced message, output,
-  error count, phase, and command path;
+  error phase and command path;
 - every registered input has meaningful accepted and rejected coverage;
 - command-domain failures are distinct from parse failures;
-- hook tests assert lifecycle order and cleanup behavior; and
+- hook tests assert sequential setup, fail-fast phases, and concurrent
+  persistent post-hook completion; and
 - standard input and context are asserted when a hook consumes them.
 
 The suite is complete only when every tested command and every expected user

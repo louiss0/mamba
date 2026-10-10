@@ -28,8 +28,8 @@ Future<void> main(List<String> args) => Executor(
 The production executor reads piped standard input from the current process,
 forwards non-null command output unchanged to stdout, and writes nothing when
 the command returns `null`. A successful execution leaves the process exit
-code untouched. On failure, the executor writes every recorded error message
-to stderr and assigns the first failure's exit code to the process.
+code untouched. On failure, the executor writes the single error message to
+stderr and assigns its exit code to the process.
 
 ```mermaid
 flowchart TD
@@ -43,21 +43,21 @@ flowchart TD
     G -->|Yes| H["Read standard input<br/>and run the command pre-hook"]
     G -->|No| I["Run the selected command"]
     H --> I
-    I --> J["Run the command post-hook<br/>when its pre-hook completed"]
-    J --> K["Run eligible persistent post-hooks<br/>from outer group to inner group"]
+    I --> J["Run the command post-hook<br/>after successful setup and run"]
+    J --> K["Run persistent post-hooks concurrently<br/>and await the whole batch"]
 
     C -. "Parse failure" .-> M
     F -. "Hook failure" .-> L["Record the phased failure"]
     H -. "Hook failure" .-> L
     I -. "Command failure" .-> L
-    J -. "Cleanup failure" .-> L
-    L --> K
-    K -. "Record cleanup failure" .-> M
+    J -. "Post-hook failure" .-> L
+    L --> M
+    K -. "First observed post-hook failure" .-> M
 
     E --> M{"Execution result"}
     K --> M
     M -->|Success| N["Write non-null output to standard output"]
-    M -->|Failure| O["Write recorded errors to standard error<br/>and set the first failure's exit code"]
+    M -->|Failure| O["Write the error to standard error<br/>and set its exit code"]
 ```
 
 ## Test execution
@@ -77,8 +77,8 @@ final result = await Executor(
 switch (result) {
   case MambaSuccessResult(:final output):
     print(output);
-  case MambaFailureResult(:final exitCode, :final errors):
-    print('Failed with $exitCode: ${errors.first.exception.message}');
+  case MambaFailureResult(:final exitCode, :final error):
+    print('Failed with $exitCode: ${error.exception.message}');
 }
 ```
 
@@ -86,12 +86,12 @@ Import `dart:convert` when using `utf8.encode`. Omitting `standardInput`
 supplies `null` to the selected command's pre-hook.
 
 `MambaSuccessResult.output` is nullable because commands may intentionally
-produce no output. `MambaFailureResult` exposes `exitCode`, any output produced
-before cleanup failed, and an ordered `errors` list. Each
-`MambaExecutionError` records its execution phase, exception, stack trace, and
-command path, including the application name. Persistent hook failures identify
-the owning group; ordinary hook and run failures identify the selected command.
-The `message` getter returns the first exception message.
+produce no output. `MambaFailureResult` exposes `exitCode`, output produced
+before a post-hook failed, and one required `error`. This `MambaExecutionError`
+records its phase, exception, stack trace, and command path, including the
+application name. Persistent hook failures identify the owning group;
+ordinary hook and run failures identify the selected command. The `message`
+getter returns `error.exception.message`.
 
 ```mermaid
 flowchart TD
@@ -100,14 +100,14 @@ flowchart TD
     C -->|Help or version| D["Create a success result<br/>with framework output"]
     C -->|Command| E["Run persistent and command pre-hooks"]
     E --> F["Run the selected command"]
-    F --> G["Run eligible command and persistent post-hooks"]
+    F --> G["Run command post-hook, then<br/>await concurrent persistent post-hooks"]
     G --> H["Create a success result<br/>with nullable command output"]
 
     B -. "Parse failure" .-> I["Record phase, exception,<br/>stack trace, and command path"]
     E -. "Hook failure" .-> I
     F -. "Command failure" .-> I
     G -. "Cleanup failure" .-> I
-    I --> J["Create a failure result<br/>with exit code, output, and ordered errors"]
+    I --> J["Create a failure result<br/>with exit code, output, and one error"]
 
     D --> K["Return MambaExecutionResult"]
     H --> K
@@ -122,14 +122,17 @@ For a normal command invocation, Mamba performs these steps:
 2. Run persistent pre-hooks from the outermost selected group inward.
 3. Read standard input and run the selected command's pre-hook, when present.
 4. Run the selected command.
-5. Run its post-hook when its pre-hook completed.
-6. Run eligible persistent post-hooks from the outermost selected group inward.
+5. Run its post-hook after all pre-hooks and `run` completed successfully.
+6. After `postRun` succeeds, run persistent post-hooks concurrently and await
+   the whole batch.
 7. Return the success or failure result.
 
-Hooks run sequentially, not in parallel. A pre-hook failure stops further setup
-and skips the command. Only successfully completed pre-hooks earn their
-matching post-hooks; a cleanup failure is recorded without stopping other
-eligible cleanup hooks. The first recorded failure determines the exit code.
+Persistent pre-hooks and ordinary command phases run sequentially. Any failure
+stops later phases: pre-hook and `run` failures skip every post-hook, and a
+`postRun` failure skips the persistent post-hook batch. Persistent post-hooks
+run concurrently; already-started hooks cannot be cancelled automatically.
+The executor waits for the batch to settle and reports only its first observed
+exception, not every failure or the first group in tree order.
 
 Help and version are control paths. They return framework output without
 running command behavior or requiring the command's ordinary inputs.
@@ -232,9 +235,11 @@ One configured `Executor` may create multiple fake/process adapters. All share
 one retained scalar hook context; an injected context preserves its identity.
 Await invocations sequentially. Overlapping or reentrant calls, including calls
 through different adapters, raise `StateError` before the second enters hooks.
-The guard is released after every exit, even an escaping `Error`.
+The guard stays held until all started persistent post-hooks settle, including
+on failure, and is released after every exit, even an escaping `Error`.
 
 Fake execution does not intercept application-owned effects or their mocks.
-Nonzero statuses remain exception-driven. Hook cleanup catches `Exception`,
-not `Error`: Errors escape without a guarantee of remaining post-hooks, while
-successful pre-hooks earn their matching post-hooks for recoverable failures.
+Nonzero statuses remain exception-driven. Execution catches `Exception`, not
+`Error`: Errors escape without a guarantee of remaining post-hooks. Post-hooks
+run only after successful setup and `run`, not as failure cleanup. Applications
+must handle their own resource cleanup on failed setup or execution.

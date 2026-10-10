@@ -9,7 +9,7 @@ final class CleanupGroup(@override final String name, super.commands)
   void prePersistentRun(ValueOf valueOf, MambaContext context) {}
   @override
   void postPersistentRun(ValueOf valueOf, MambaContext context) {
-    throw MambaException('$name cleanup failed', exitCode: 8);
+    throw StateError('Persistent post-hooks must be skipped after postRun fails.');
   }
 }
 
@@ -29,7 +29,7 @@ final class CleanupDeploy extends Command with HookRunner {
 }
 
 void main() {
-  test('documented multiple hook failures retain phase, path and order', () async {
+  test('documented postRun failure retains its single error and skips persistent hooks', () async {
     final executor = Executor('tool', 'Tool.', '1.0.0', [
       CleanupGroup('outer', [CleanupGroup('inner', [CleanupDeploy()])]),
     ]);

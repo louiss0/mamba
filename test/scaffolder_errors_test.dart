@@ -36,7 +36,7 @@ void main() {
   ).fake().execute(['test', ...args]);
 
   Matcher failsWith(String fragment) => isA<MambaFailureResult>().having(
-    (failure) => failure.errors.single.exception.message,
+    (failure) => failure.error.exception.message,
     'message',
     contains(fragment),
   );

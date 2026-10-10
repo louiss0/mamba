@@ -367,8 +367,11 @@ final class RemoteCommand extends GroupCommand {
 Mix `HookRunner` into a command for pre- and post-execution work. Mix
 `PersistentHookRunner` into a group to run hooks around descendant commands.
 Every group on the resolved command path participates, nested child groups
-included, with pre-hooks running outermost-first and post-hooks unwinding in
-reverse. `MambaContext` is a typed, executor-scoped scalar state bag that
+included, with persistent pre-hooks running sequentially outermost-first.
+Persistent post-hooks run concurrently using `Future.wait`, only after
+successful setup, `run`, and ordinary `postRun`. Any failure skips later
+phases. A concurrent post-hook batch finishes all started hooks but reports
+only its first observed exception through `MambaFailureResult.error`. `MambaContext` is a typed, executor-scoped scalar state bag that
 persistent hooks can share and mutate. Keys use `String`, `bool`, `int`, or
 `double`; write with the matching sealed wrapper (such as `MambaContextString`)
 and read the primitive directly. Context is hook state, not a dependency
@@ -384,7 +387,9 @@ different configurations or paths; aliases and immutable declaration sharing
 remain valid. Multiple adapters from one owner share the retained scalar context.
 Await calls sequentially: overlapping or reentrant executions raise `StateError`
 before entering the second invocation, and the guard releases even after Errors.
-Recoverable cleanup remains Exception-only and nonzero statuses are exception-driven.
+Recoverable failures remain Exception-only and nonzero statuses are
+exception-driven. Post-hooks are not guaranteed failure cleanup; applications
+must handle resource cleanup themselves.
 
 ### Shell completions
 

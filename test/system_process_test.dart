@@ -73,11 +73,19 @@ void main() {
     expect(result.output, 'héllo — ünïcode ☃');
   });
 
-  test('production execution writes one error per failure', () async {
-    final result = await _execute(['fails-twice']);
+  test('production execution skips post-hooks after a run failure', () async {
+    final result = await _execute(['run-fails']);
 
     expect(result.exitCode, 7);
     expect(result.output, isEmpty);
-    expect(result.errors, 'run failedcleanup failed');
+    expect(result.errors, 'run failed');
+  });
+
+  test('production execution reports postRun failure and skips persistent post-hooks', () async {
+    final result = await _execute(['post-group', 'post-fails']);
+
+    expect(result.exitCode, 5);
+    expect(result.output, 'output');
+    expect(result.errors, 'command post failed');
   });
 }
