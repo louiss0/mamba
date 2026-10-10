@@ -106,7 +106,9 @@ expect(failure.error.phase, MambaExecutionPhase.postRun);
 
 Persistent post-hooks run concurrently only after ordinary `postRun` succeeds.
 If several fail, assert the first observed exception, not a tree-order list.
-The executor waits for all started hooks to settle before returning that error.
+Failure returns immediately while siblings continue running. A first observed
+Dart `Error` escapes immediately instead. Later failures are consumed and do
+not replace the result; success still waits for every hook.
 
 ## Test a single command and its inputs
 
@@ -531,9 +533,13 @@ pre-hook, child hooks and run, then outer post-hook in order. For each hook
 that can fail, assert its exact surfaced message, exit code, phase, command
 path, and retained output. Pre-hook and `run` exceptions must skip every
 post-hook; an ordinary `postRun` exception must skip persistent post-hooks.
-Use `Completer`s to prove that persistent post-hooks overlap, all started hooks
-settle before the invocation finishes, and only the first observed exception
-is reported with the owning group's path.
+Use `Completer`s to prove that persistent post-hooks overlap and that success
+awaits every hook. Pause an outer post-hook, fail an inner one, and assert that
+execution returns the inner failure before releasing the outer hook. Verify
+the owning group's path, original trace, and retained output. Release the
+sibling and verify that its later `Exception` or `Error` does not replace the
+first failure. A first observed Dart `Error` must escape while siblings remain
+paused.
 
 Pass `ProcessedStandardInput` to `fake()` when `preRun` reads piped input:
 

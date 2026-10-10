@@ -368,10 +368,13 @@ Mix `HookRunner` into a command for pre- and post-execution work. Mix
 `PersistentHookRunner` into a group to run hooks around descendant commands.
 Every group on the resolved command path participates, nested child groups
 included, with persistent pre-hooks running sequentially outermost-first.
-Persistent post-hooks run concurrently using `Future.wait`, only after
-successful setup, `run`, and ordinary `postRun`. Any failure skips later
-phases. A concurrent post-hook batch finishes all started hooks but reports
-only its first observed exception through `MambaFailureResult.error`. `MambaContext` is a typed, executor-scoped scalar state bag that
+Persistent post-hooks run concurrently using `Future.wait` with
+`eagerError: true`, only after successful setup, `run`, and ordinary `postRun`.
+Any failure skips later phases. A concurrent post-hook batch waits for all hooks
+on success, but returns on its first observed exception through
+`MambaFailureResult.error`; a first observed Dart `Error` escapes instead.
+Siblings keep running, and later failures do not replace the result.
+`MambaContext` is a typed, executor-scoped scalar state bag that
 persistent pre-hooks can share and mutate. Persistent post-hooks receive the
 same read-only `MambaReadContext` view as ordinary command hooks. Keys use
 `String`, `bool`, `int`, or

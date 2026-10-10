@@ -32,7 +32,7 @@ final class MambaFailureResult extends MambaExecutionResult {
   @override
   final int exitCode;
   final String? output;
-  final MambaExecutionError error;
+  final MambaExecutionException error;
   String get message => error.exception.message;
 }
 
@@ -45,7 +45,7 @@ enum MambaExecutionPhase {
   postPersistentRun,
 }
 
-final class MambaExecutionError {
+final class MambaExecutionException implements Exception {
   new({
     required this.phase,
     required this.exception,
@@ -322,29 +322,33 @@ final class _Execution {
         );
       }
     }
-    MambaExecutionError? firstPostFailure;
-    await Future.wait<void>([
-      for (final (hook, hookPath) in persistent)
-        () async {
-          try {
-            await hook.postPersistentRun(valueOf, readContext);
-          } on Exception catch (error, trace) {
-            firstPostFailure ??= _error(
-              MambaExecutionPhase.postPersistentRun,
-              error,
-              trace,
-              hookPath,
-            );
-          }
-        }(),
-    ]);
-    final error = firstPostFailure;
-    if (error == null) return MambaSuccessResult(output);
-    return MambaFailureResult(
-      exitCode: error.exception.exitCode,
-      error: error,
-      output: output,
-    );
+    try {
+      await Future.wait<void>([
+        for (final (hook, hookPath) in persistent)
+          () async {
+            try {
+              await hook.postPersistentRun(valueOf, readContext);
+            } on Exception catch (error, trace) {
+              Error.throwWithStackTrace(
+                _error(
+                  MambaExecutionPhase.postPersistentRun,
+                  error,
+                  trace,
+                  hookPath,
+                ),
+                trace,
+              );
+            }
+          }(),
+      ], eagerError: true);
+    } on MambaExecutionException catch (error) {
+      return MambaFailureResult(
+        exitCode: error.exception.exitCode,
+        error: error,
+        output: output,
+      );
+    }
+    return MambaSuccessResult(output);
   }
 
   MambaFailureResult _failure(
@@ -362,12 +366,12 @@ final class _Execution {
     );
   }
 
-  MambaExecutionError _error(
+  MambaExecutionException _error(
     MambaExecutionPhase phase,
     Object exception,
     StackTrace trace,
     List<String> path,
-  ) => MambaExecutionError(
+  ) => MambaExecutionException(
     phase: phase,
     exception: exception is MambaException
         ? exception

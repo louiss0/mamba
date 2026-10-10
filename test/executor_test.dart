@@ -1119,7 +1119,7 @@ void main() {
 
   test('validates failure result invariants and exception codes', () {
     expect(() => MambaException('bad', exitCode: 0), throwsArgumentError);
-    final error = MambaExecutionError(
+    final error = MambaExecutionException(
       phase: MambaExecutionPhase.run,
       exception: MambaException('failed'),
       stackTrace: StackTrace.current,

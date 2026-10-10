@@ -122,10 +122,12 @@ return only the setup or run failure.
 
 An ordinary `postRun` failure skips the persistent post-hook batch. In a
 concurrent persistent post-hook batch, other hooks may already be running when
-one fails. The executor waits for all started hooks to settle, then returns
-only the first observed exception with its owning group path and stack trace.
-Command output is retained. Use `Completer`s to prove hooks overlap and the
-invocation does not complete until its batch finishes.
+one fails. The executor returns the first observed exception immediately,
+with its owning group path, stack trace, and retained command output. Siblings
+keep running; later failures do not replace the result. Use `Completer`s to
+prove that failure returns while a sibling remains paused, that a first
+observed Dart `Error` escapes immediately, and that success still awaits
+every hook.
 
 Plain `Exception`s are wrapped in `MambaException` with exit code 1 and their
 original stack trace. Dart `Error`s escape instead of producing a failure

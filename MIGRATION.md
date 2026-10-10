@@ -6,7 +6,8 @@ The executor no longer rejects overlapping or reentrant calls, including calls
 through different adapters of the same configured executor. Command instances
 and retained context are still shared. Coordinate application-owned state and
 effects, or use separate configured executors when invocations need isolation.
-Each invocation still waits for its own persistent post-hook batch to settle.
+Each invocation waits for its own persistent post-hook batch until success or
+the first observed failure.
 
 ## Unreleased: fail-fast hooks and concurrent persistent post-hooks
 
@@ -17,14 +18,20 @@ post-hooks. Move mandatory failure cleanup into application-owned
 `try`/`finally` blocks.
 
 Persistent pre-hooks remain sequential, outermost-first. Persistent post-hooks
-run concurrently using `Future.wait`, rather than in reverse order. They share
+run concurrently using `Future.wait` with `eagerError: true`, rather than in
+reverse order. They share
 a read-only context view and must not depend on another post-hook finishing first.
 Change the context parameter of `postPersistentRun` from `MambaContext` to
 `MambaReadContext`. Move any context writes to `prePersistentRun`; post-hooks
-can use `get`, but not `set`. Each invocation waits until all its started hooks
-settle, even on failure.
-Only the first observed exception is reported; concurrent siblings may still
-finish or fail, but later exceptions are not exposed in the result.
+can use `get`, but not `set`. Success waits for all hooks. On the first observed
+failure, execution returns immediately: an `Exception` becomes a failure
+result, while a Dart `Error` escapes. Siblings are not cancelled and can produce
+effects after execution returns. Later failures, including `Error`s, are
+consumed and do not replace the result.
+
+Rename references to `MambaExecutionError` to `MambaExecutionException`. This
+metadata type implements `Exception` and retains the original hook exception,
+phase, canonical command path, and stack trace.
 
 Replace `MambaFailureResult.errors` with the single required `error` field.
 Change constructor arguments from `errors: [error]` to `error: error`, and

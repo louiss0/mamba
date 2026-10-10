@@ -365,7 +365,7 @@ void main() {
     for (final path in groupPaths) {
       for (final name in path) {
         test(
-          '$name post-hook failure with ${path.length} groups waits for all started hooks',
+          '$name post-hook failure with ${path.length} groups retains the owning path',
           () async {
             final tree = _tree(path);
             final failing = tree.groups[path.indexOf(name)];
@@ -392,55 +392,76 @@ void main() {
       }
     }
 
-    test('runs inner post-hook while outer is paused and waits for the batch after failure', () async {
-      final tree = _tree(['outer', 'inner']);
-      final outer = tree.groups[0];
-      final inner = tree.groups[1];
-      final outerStarted = Completer<void>();
-      final resumeOuter = Completer<void>();
-      var invocationCompleted = false;
-      final exception = MambaException('inner post failed', exitCode: 9);
-      final trace = StackTrace.fromString('original inner post trace');
-      when(() => outer.postPersistentRun(any(), any())).thenAnswer((_) async {
-        outerStarted.complete();
-        await resumeOuter.future;
-        throw MambaException('outer post failed', exitCode: 8);
-      });
-      when(() => inner.postPersistentRun(any(), any())).thenAnswer((_) async {
-        Error.throwWithStackTrace(exception, trace);
-      });
-      final fake = tree.executor.fake();
-      final invocation = fake.execute(['outer', 'inner', 'leaf']);
-      invocation.then<void>((_) => invocationCompleted = true);
-      try {
-        await outerStarted.future;
-        await Future<void>.delayed(Duration.zero);
-        verify(() => inner.postPersistentRun(any(), any())).called(1);
-        expect(invocationCompleted, isFalse);
-      } finally {
-        resumeOuter.complete();
-        await invocation;
-      }
-      final result = await invocation;
-      _expectFailure(
-        result,
-        exception: exception,
-        phase: MambaExecutionPhase.postPersistentRun,
-        path: ['tool', 'outer', 'inner'],
-        output: 'leaf output',
+    for (final laterError in [false, true]) {
+      test(
+        'returns the inner post-hook failure while the outer hook remains paused and ignores its later ${laterError ? 'Error' : 'Exception'}',
+        () async {
+          final tree = _tree(['outer', 'inner']);
+          final outer = tree.groups[0];
+          final inner = tree.groups[1];
+          final outerStarted = Completer<void>();
+          final resumeOuter = Completer<void>();
+          final outerFinished = Completer<void>();
+          var invocationCompleted = false;
+          final exception = MambaException('inner post failed', exitCode: 9);
+          final trace = StackTrace.fromString('original inner post trace');
+          when(() => outer.postPersistentRun(any(), any()))
+              .thenAnswer((_) async {
+                outerStarted.complete();
+                await resumeOuter.future;
+                outerFinished.complete();
+                if (laterError) throw StateError('outer post error');
+                throw MambaException('outer post failed', exitCode: 8);
+              });
+          when(() => inner.postPersistentRun(any(), any()))
+              .thenAnswer((_) async {
+                Error.throwWithStackTrace(exception, trace);
+              });
+          final fake = tree.executor.fake();
+          final invocation = fake.execute(['outer', 'inner', 'leaf']);
+          invocation.then<void>((_) => invocationCompleted = true);
+          try {
+            await outerStarted.future;
+            await Future<void>.delayed(Duration.zero);
+            verify(() => inner.postPersistentRun(any(), any())).called(1);
+            expect(invocationCompleted, isTrue);
+            expect(resumeOuter.isCompleted, isFalse);
+            expect(outerFinished.isCompleted, isFalse);
+            final result = await invocation;
+            _expectFailure(
+              result,
+              exception: exception,
+              phase: MambaExecutionPhase.postPersistentRun,
+              path: ['tool', 'outer', 'inner'],
+              output: 'leaf output',
+            );
+            expect(
+              (result as MambaFailureResult).error.stackTrace.toString(),
+              contains('original inner post trace'),
+            );
+          } finally {
+            resumeOuter.complete();
+            await outerFinished.future;
+            await Future<void>.delayed(Duration.zero);
+            await invocation;
+          }
+          _expectFailure(
+            await invocation,
+            exception: exception,
+            phase: MambaExecutionPhase.postPersistentRun,
+            path: ['tool', 'outer', 'inner'],
+            output: 'leaf output',
+          );
+          verify(() => outer.postPersistentRun(any(), any())).called(1);
+          when(() => outer.postPersistentRun(any(), any())).thenAnswer((_) {});
+          when(() => inner.postPersistentRun(any(), any())).thenAnswer((_) {});
+          expect(
+            await fake.execute(['outer', 'inner', 'leaf']),
+            isA<MambaSuccessResult>(),
+          );
+        },
       );
-      expect(
-        (result as MambaFailureResult).error.stackTrace.toString(),
-        contains('original inner post trace'),
-      );
-      verify(() => outer.postPersistentRun(any(), any())).called(1);
-      when(() => outer.postPersistentRun(any(), any())).thenAnswer((_) {});
-      when(() => inner.postPersistentRun(any(), any())).thenAnswer((_) {});
-      expect(
-        await fake.execute(['outer', 'inner', 'leaf']),
-        isA<MambaSuccessResult>(),
-      );
-    });
+    }
 
     test('a synchronous persistent post-hook failure still starts the other batch hooks', () async {
       final tree = _tree(['outer', 'middle', 'inner']);
@@ -652,7 +673,7 @@ void main() {
     }
 
     test(
-      'waits for a paused sibling before an Error escapes the concurrent batch',
+      'an Error escapes the concurrent batch while a sibling remains paused',
       () async {
         final tree = _tree(['outer', 'inner']);
         final outer = tree.groups[0];
@@ -676,7 +697,8 @@ void main() {
           await outerStarted.future;
           await Future<void>.delayed(Duration.zero);
           verify(() => inner.postPersistentRun(any(), any())).called(1);
-          expect(errorEscaped, isFalse);
+          expect(errorEscaped, isTrue);
+          expect(resumeOuter.isCompleted, isFalse);
         } finally {
           resumeOuter.complete();
         }

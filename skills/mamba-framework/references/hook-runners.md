@@ -92,7 +92,7 @@ final class WorkspaceCommand extends GroupCommand
 
 Persistent pre-hooks run sequentially from the outermost selected group inward.
 After all pre-hooks, `run`, and ordinary `postRun` succeed, persistent post-hooks
-run concurrently using `Future.wait`. A failed pre-hook prevents deeper hooks
+run concurrently using `Future.wait` with `eagerError: true`. A failed pre-hook prevents deeper hooks
 and the command from running and skips every post-hook, including those of
 initialized outer groups. An ordinary `postRun` failure skips the concurrent
 persistent post-hook batch.
@@ -109,9 +109,10 @@ For a nested command with both mixins, Mamba executes:
 
 Setup and ordinary command phases are sequential. Persistent post-hooks share
 a read-only context view, but their asynchronous work can interleave after an
-`await`; they must not rely on other post-hooks finishing first. The executor waits for all started batch
-hooks before returning, even on failure. Post-hooks are success-path behavior,
-not failure cleanup; use application-owned `try`/`finally` for mandatory cleanup.
+`await`; they must not rely on other post-hooks finishing first. Success waits
+for every hook, but failure returns immediately without cancelling siblings.
+Post-hooks are success-path behavior, not failure cleanup; use
+application-owned `try`/`finally` for mandatory cleanup.
 
 ## Read input and share state
 
@@ -126,9 +127,12 @@ instances. The executor supplies the same read-only view to command hooks and
 the persistent post-hook batch. The context belongs to the executor and
 survives when that executor instance is reused.
 
-Mamba records hook exceptions as `MambaExecutionError` values with the hook's
+Mamba records hook exceptions as `MambaExecutionException` values with the hook's
 execution phase and command path. Persistent hook errors identify the owning
 group; ordinary hook errors identify the selected command. The result exposes
 one required `error`. Sequential failures skip later phases. Concurrent
-persistent post-hook failures do not cancel already-started siblings; the batch
-settles before reporting only the first observed exception and its exit code.
+persistent post-hook failures do not cancel already-started siblings. The first
+observed exception returns immediately with its metadata and exit code; a first
+observed Dart `Error` escapes immediately instead. Siblings can still produce
+effects after execution returns. Later failures, including `Error`s, are
+consumed by `Future.wait` and do not replace the first failure.

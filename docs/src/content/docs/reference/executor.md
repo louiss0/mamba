@@ -44,7 +44,7 @@ flowchart TD
     G -->|No| I["Run the selected command"]
     H --> I
     I --> J["Run the command post-hook<br/>after successful setup and run"]
-    J --> K["Run persistent post-hooks concurrently<br/>and await the whole batch"]
+    J --> K["Run persistent post-hooks concurrently<br/>until success or first failure"]
 
     C -. "Parse failure" .-> M
     F -. "Hook failure" .-> L["Record the phased failure"]
@@ -87,7 +87,7 @@ supplies `null` to the selected command's pre-hook.
 
 `MambaSuccessResult.output` is nullable because commands may intentionally
 produce no output. `MambaFailureResult` exposes `exitCode`, output produced
-before a post-hook failed, and one required `error`. This `MambaExecutionError`
+before a post-hook failed, and one required `error`. This `MambaExecutionException`
 records its phase, exception, stack trace, and command path, including the
 application name. Persistent hook failures identify the owning group;
 ordinary hook and run failures identify the selected command. The `message`
@@ -100,7 +100,7 @@ flowchart TD
     C -->|Help or version| D["Create a success result<br/>with framework output"]
     C -->|Command| E["Run persistent and command pre-hooks"]
     E --> F["Run the selected command"]
-    F --> G["Run command post-hook, then<br/>await concurrent persistent post-hooks"]
+    F --> G["Run command post-hook, then<br/>await success or first failure<br/>of concurrent persistent post-hooks"]
     G --> H["Create a success result<br/>with nullable command output"]
 
     B -. "Parse failure" .-> I["Record phase, exception,<br/>stack trace, and command path"]
@@ -124,15 +124,18 @@ For a normal command invocation, Mamba performs these steps:
 4. Run the selected command.
 5. Run its post-hook after all pre-hooks and `run` completed successfully.
 6. After `postRun` succeeds, run persistent post-hooks concurrently and await
-   the whole batch.
+   either the whole batch's success or its first observed failure.
 7. Return the success or failure result.
 
 Persistent pre-hooks and ordinary command phases run sequentially. Any failure
 stops later phases: pre-hook and `run` failures skip every post-hook, and a
 `postRun` failure skips the persistent post-hook batch. Persistent post-hooks
 run concurrently; already-started hooks cannot be cancelled automatically.
-The executor waits for the batch to settle and reports only its first observed
-exception, not every failure or the first group in tree order.
+The executor uses `Future.wait` with `eagerError: true`: success waits for all
+hooks, but the first observed failure completes the invocation immediately.
+An `Exception` produces a failure result; a Dart `Error` escapes. Siblings keep
+running and may produce effects after execution returns. Later batch failures
+are consumed, not exposed, and do not replace the first observed failure.
 
 Help and version are control paths. They return framework output without
 running command behavior or requiring the command's ordinary inputs.
@@ -234,7 +237,8 @@ A failed construction claims nothing and cannot rebind another owner's metadata.
 One configured `Executor` may create multiple fake/process adapters. All share
 one retained scalar hook context; an injected context preserves its identity.
 Overlapping and reentrant calls are allowed, including through different
-adapters. Each invocation still awaits its own persistent post-hook batch.
+adapters. Each invocation awaits its own persistent post-hook batch until
+success or the first observed failure.
 Command instances and context remain shared, so applications must coordinate
 mutable state and effects. Use separate configured executors when invocations
 need isolated command and context state.

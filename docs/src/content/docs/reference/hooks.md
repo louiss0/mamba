@@ -80,10 +80,11 @@ receive the same read-only `MambaReadContext` view as ordinary command hooks. Ev
 `PersistentHookRunner` on the resolved command path participates, nested child
 groups included, so `tool a b c` runs the hooks of both `a` and `b`. Persistent
 pre-hooks run sequentially from the outermost group inward. Persistent
-post-hooks run concurrently using `Future.wait` after the selected command's
-`postRun` succeeds. The executor waits for the whole batch before completing
-an invocation, even if a hook fails. A group that is not on the resolved path
-contributes nothing, so a sibling group is never set up for an unrelated command.
+post-hooks run concurrently using `Future.wait` with `eagerError: true` after
+the selected command's `postRun` succeeds. Success waits for the whole batch;
+the first observed failure completes the invocation without waiting for
+siblings. A group that is not on the resolved path contributes nothing, so a
+sibling group is never set up for an unrelated command.
 
 Persistent post-hooks can read state established by pre-hooks, but cannot
 write through their context view. Their asynchronous work can still overlap;
@@ -133,7 +134,7 @@ reading environment variables or configuration files.
 
 ## Failures
 
-Mamba catches `Exception` failures and returns one `MambaExecutionError` in
+Mamba catches `Exception` failures and returns one `MambaExecutionException` in
 `MambaFailureResult.error`, with its phase, exception, stack trace, and path.
 Persistent hook errors identify the group that owns the hook, including the
 application name (for example, `['tool', 'outer', 'inner']`). Ordinary hook
@@ -148,11 +149,15 @@ itself, for example with `try`/`finally` around resource use.
 
 An ordinary `postRun` exception skips all persistent post-hooks. In the
 concurrent persistent post-hook batch, already-started hooks are not cancelled.
-The executor waits for all of them to settle and reports only the first
-observed exception, which determines `exitCode` and `message`. Later exceptions
-are not returned. Successful command output is retained when a post-hook fails.
+The executor returns immediately on the first observed exception, which
+determines `exitCode` and `message`. Siblings keep running and may produce
+effects after the invocation returns. Later failures are consumed by
+`Future.wait` and do not replace the result. Successful command output is
+retained when a post-hook fails.
 Non-Mamba exceptions are wrapped in `MambaException` with exit code 1,
 preserving the original stack trace.
 
-Dart `Error`s escape instead of producing a failure result. An `Error` in a
-persistent post-hook escapes after its already-started batch siblings settle.
+Dart `Error`s escape instead of producing a failure result. If an `Error` is
+the first observed failure in a persistent post-hook batch, it escapes
+immediately without waiting for siblings. Later batch failures, including
+`Error`s, are consumed by `Future.wait` and are not exposed.
