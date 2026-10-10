@@ -1,5 +1,13 @@
 # Migration
 
+## Unreleased: overlapping and reentrant execution
+
+The executor no longer rejects overlapping or reentrant calls, including calls
+through different adapters of the same configured executor. Command instances
+and retained context are still shared. Coordinate application-owned state and
+effects, or use separate configured executors when invocations need isolation.
+Each invocation still waits for its own persistent post-hook batch to settle.
+
 ## Unreleased: fail-fast hooks and concurrent persistent post-hooks
 
 Post-hooks run only after all pre-hooks and the selected command's `run`
@@ -13,8 +21,8 @@ run concurrently using `Future.wait`, rather than in reverse order. They share
 a read-only context view and must not depend on another post-hook finishing first.
 Change the context parameter of `postPersistentRun` from `MambaContext` to
 `MambaReadContext`. Move any context writes to `prePersistentRun`; post-hooks
-can use `get`, but not `set`. The invocation guard stays held until all started
-hooks settle, even on failure.
+can use `get`, but not `set`. Each invocation waits until all its started hooks
+settle, even on failure.
 Only the first observed exception is reported; concurrent siblings may still
 finish or fail, but later exceptions are not exposed in the result.
 

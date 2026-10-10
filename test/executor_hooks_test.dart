@@ -417,10 +417,6 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         verify(() => inner.postPersistentRun(any(), any())).called(1);
         expect(invocationCompleted, isFalse);
-        await expectLater(
-          tree.executor.fake().execute(['outer', 'inner', 'leaf']),
-          throwsStateError,
-        );
       } finally {
         resumeOuter.complete();
         await invocation;
@@ -618,7 +614,7 @@ void main() {
       MambaExecutionPhase.postPersistentRun,
     ]) {
       test(
-        '${phase.name} Error is not collected and releases the invocation guard',
+        '${phase.name} Error escapes and the executor can be reused',
         () async {
           final tree = _tree(['outer', 'middle', 'inner']);
           final middle = tree.groups[1];
@@ -681,10 +677,6 @@ void main() {
           await Future<void>.delayed(Duration.zero);
           verify(() => inner.postPersistentRun(any(), any())).called(1);
           expect(errorEscaped, isFalse);
-          await expectLater(
-            executor.execute(['outer', 'inner', 'leaf']),
-            throwsStateError,
-          );
         } finally {
           resumeOuter.complete();
         }

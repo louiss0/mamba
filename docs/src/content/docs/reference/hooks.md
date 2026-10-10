@@ -125,8 +125,10 @@ is otherwise transparent: the subclass inherits `set` and `get`, and an
 overridden `get` is dispatched normally through the base-typed parameters that
 hooks receive.
 
-A reused executor retains its context between executions. Create a separate
-executor when state must be isolated. Applications remain responsible for
+A reused executor retains its context between executions. Overlapping
+invocations share that state; a read-only view is not a snapshot, so writes by
+another invocation's pre-hooks can become visible. Create a separate executor
+when state must be isolated. Applications remain responsible for
 reading environment variables or configuration files.
 
 ## Failures
@@ -153,5 +155,4 @@ Non-Mamba exceptions are wrapped in `MambaException` with exit code 1,
 preserving the original stack trace.
 
 Dart `Error`s escape instead of producing a failure result. An `Error` in a
-persistent post-hook escapes after its already-started batch siblings settle;
-the executor guard stays held until then.
+persistent post-hook escapes after its already-started batch siblings settle.

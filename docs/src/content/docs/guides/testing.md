@@ -125,7 +125,7 @@ concurrent persistent post-hook batch, other hooks may already be running when
 one fails. The executor waits for all started hooks to settle, then returns
 only the first observed exception with its owning group path and stack trace.
 Command output is retained. Use `Completer`s to prove hooks overlap and the
-invocation stays in flight until the batch finishes.
+invocation does not complete until its batch finishes.
 
 Plain `Exception`s are wrapped in `MambaException` with exit code 1 and their
 original stack trace. Dart `Error`s escape instead of producing a failure

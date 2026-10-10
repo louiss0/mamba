@@ -223,7 +223,7 @@ root help rather than implicitly selecting a group's default. Default chains
 are resolved before parsing the selected command. Help describes the explicit
 scope, not its implicit default.
 
-## Ownership and sequential reuse
+## Ownership and reuse
 
 Construction validates every descendant and default path before atomically
 claiming command instances. Each command object has one configured owner and
@@ -233,10 +233,11 @@ A failed construction claims nothing and cannot rebind another owner's metadata.
 
 One configured `Executor` may create multiple fake/process adapters. All share
 one retained scalar hook context; an injected context preserves its identity.
-Await invocations sequentially. Overlapping or reentrant calls, including calls
-through different adapters, raise `StateError` before the second enters hooks.
-The guard stays held until all started persistent post-hooks settle, including
-on failure, and is released after every exit, even an escaping `Error`.
+Overlapping and reentrant calls are allowed, including through different
+adapters. Each invocation still awaits its own persistent post-hook batch.
+Command instances and context remain shared, so applications must coordinate
+mutable state and effects. Use separate configured executors when invocations
+need isolated command and context state.
 
 Fake execution does not intercept application-owned effects or their mocks.
 Nonzero statuses remain exception-driven. Execution catches `Exception`, not

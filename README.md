@@ -387,8 +387,9 @@ Construction validates the whole tree before atomically assigning each command
 instance one configured owner and canonical path. Use fresh command objects for
 different configurations or paths; aliases and immutable declaration sharing
 remain valid. Multiple adapters from one owner share the retained scalar context.
-Await calls sequentially: overlapping or reentrant executions raise `StateError`
-before entering the second invocation, and the guard releases even after Errors.
+Overlapping and reentrant executions are allowed, including through different
+adapters. They share command instances and context; applications must coordinate
+mutable state and effects, or use separate configured executors for isolation.
 Recoverable failures remain Exception-only and nonzero statuses are
 exception-driven. Post-hooks are not guaranteed failure cleanup; applications
 must handle resource cleanup themselves.

@@ -217,11 +217,9 @@ final class _Execution {
         defaultCommandPath: executor.defaultCommandPath,
       ) {
     _validateGroupDefaults(_registry);
-    _registry.toRecord();
   }
   final HelpFormatter _help;
   void bindMetadata() => _assignCompletion(commands, _registry.toRecord());
-  bool _inFlight = false;
   final MambaContext _context;
   final String _version;
   final List<Command> commands;
@@ -230,23 +228,6 @@ final class _Execution {
     List<String> args, {
     required Future<ProcessedStandardInput?> Function() readStandardInput,
   }) async {
-    if (_inFlight) {
-      throw StateError(
-        'A configured Executor already has an invocation in flight.',
-      );
-    }
-    _inFlight = true;
-    try {
-      return await _execute(args, readStandardInput);
-    } finally {
-      _inFlight = false;
-    }
-  }
-
-  Future<MambaExecutionResult> _execute(
-    List<String> args,
-    Future<ProcessedStandardInput?> Function() readStandardInput,
-  ) async {
     final CommandResolution explicit;
     try {
       explicit = _registry.resolveCommandPath(

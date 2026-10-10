@@ -95,7 +95,7 @@ Keeping parsing independent has an important consequence: command code never nee
 
 ## Production execution: `Executor`
 
-`Executor` is Mamba's composition root. It owns the application name, description, semantic version, root command list, optional default command path, and help formatter. Configured construction eagerly validates the entire tree/defaults, atomically claims each command instance one owner/path, and builds one reusable execution object. Fake/process adapters share that object and its retained scalar context; an owner-wide guard rejects overlap/reentrancy and releases after all exits.
+`Executor` is Mamba's composition root. It owns the application name, description, semantic version, root command list, optional default command path, and help formatter. Configured construction eagerly validates the entire tree/defaults, atomically claims each command instance one owner/path, and builds one reusable execution object. Fake/process adapters share that object and its retained scalar context. Overlapping and reentrant executions are permitted; applications coordinate shared command state and effects or use separate executors for isolation.
 
 For each call to `execute`, the production path is:
 

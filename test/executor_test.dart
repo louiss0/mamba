@@ -449,26 +449,25 @@ void main() {
     },
   );
 
-  test(
-    'reentrant execute raises StateError before the inner command enters',
-    () async {
-      late final Executor owner;
-      var runs = 0;
-      final command = _ValueProbe(
-        action: (_, _) async {
-          runs++;
-          await expectLater(owner.fake().execute(['run']), throwsStateError);
-          return 'outer';
-        },
-      );
-      owner = Executor('app', 'App.', '1.0.0', [command]);
-      expect(
-        (await owner.fake().execute(['run']) as MambaSuccessResult).output,
-        'outer',
-      );
-      expect(runs, 1);
-    },
-  );
+  test('reentrant execute can run an inner invocation', () async {
+    late final Executor owner;
+    var runs = 0;
+    final command = _ValueProbe(
+      action: (_, _) async {
+        runs++;
+        if (runs == 2) return 'inner';
+        final result = await owner.fake().execute(['run']);
+        expect((result as MambaSuccessResult).output, 'inner');
+        return 'outer';
+      },
+    );
+    owner = Executor('app', 'App.', '1.0.0', [command]);
+    expect(
+      (await owner.fake().execute(['run']) as MambaSuccessResult).output,
+      'outer',
+    );
+    expect(runs, 2);
+  });
   test('required overrides invalidate inherited conflicts before ownership is claimed', () async {
     for (final reverse in [false, true]) {
       final output = StringOption.withDefault('output', defaultValue: 'text');
@@ -622,26 +621,32 @@ void main() {
     },
   );
 
-  test('owner context is shared across adapters and the guard releases after escaping Errors', () async {
-    var calls = 0;
-    final owner = Executor('app', 'App.', '1.0.0', [
-      RetainingContextWriter([
-        _ValueProbe(
-          action: (_, _) {
-            if (calls++ == 0) throw StateError('escaping');
-            return 'reused';
-          },
-        ),
-      ]),
-    ]);
-    final first = owner.fake();
-    final second = owner.fake();
-    await expectLater(first.execute(['retaining', 'run']), throwsStateError);
-    expect(
-      (await second.execute(['retaining', 'run']) as MambaSuccessResult).output,
-      'reused',
-    );
-  });
+  test(
+    'owner context is shared across adapters after escaping Errors',
+    () async {
+      var calls = 0;
+      final owner = Executor('app', 'App.', '1.0.0', [
+        RetainingContextWriter([
+          _ValueProbe(
+            action: (_, _) {
+              if (calls++ == 0) throw StateError('escaping');
+              return 'reused';
+            },
+          ),
+        ]),
+      ]);
+      final first = owner.fake();
+      final second = owner.fake();
+      await expectLater(first.execute(['retaining', 'run']), throwsStateError);
+      expect(
+        (await second.execute([
+          'retaining',
+          'run',
+        ]) as MambaSuccessResult).output,
+        'reused',
+      );
+    },
+  );
   test('propagation includes its group and compatible retained handles read the override', () async {
     final ancestor = StringOption.withDefault(
       'label',
@@ -956,7 +961,7 @@ void main() {
   });
 
   test(
-    'owner rejects cross-adapter overlap and releases after completion',
+    'owner allows cross-adapter overlap while another invocation is paused',
     () async {
       final command = _ControlledCommand();
       final owner = Executor('app', 'Application.', '1.0.0', [command]);
@@ -964,8 +969,15 @@ void main() {
       final b = owner.fake();
       final first = a.execute(['wait']);
       await command.entered.future;
-      await expectLater(b.execute(['wait']), throwsStateError);
-      command.release.complete();
+      try {
+        expect(
+          (await b.execute(['wait']) as MambaSuccessResult).output,
+          'done',
+        );
+      } finally {
+        command.release.complete();
+        await first;
+      }
       expect((await first as MambaSuccessResult).output, 'done');
       expect((await b.execute(['wait']) as MambaSuccessResult).output, 'done');
     },
