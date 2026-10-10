@@ -86,6 +86,38 @@ void main() {
   });
 
   group('Nested hook lifecycle', () {
+    test('persistent post-hooks receive the shared read-only view of pre-hook state', () async {
+      final tree = _tree(['outer', 'middle', 'inner']);
+      final key = MambaContextKey<String>();
+      final outer = tree.groups[0];
+      when(() => outer.prePersistentRun(any(), any())).thenAnswer((invocation) {
+        final context = invocation.positionalArguments[1] as MambaContext;
+        context.set(key, const MambaContextString('prepared'));
+      });
+      final result = await tree.executor.fake().execute([
+        'outer',
+        'middle',
+        'inner',
+        'leaf',
+      ]);
+      expect(result, isA<MambaSuccessResult>());
+      expect(result.exitCode, 0);
+      expect((result as MambaSuccessResult).output, 'leaf output');
+      final commandContext =
+          verify(() => tree.leaf.postRun(any(), captureAny())).captured.single
+              as MambaReadContext;
+      for (final group in tree.groups) {
+        final context =
+            verify(() => group.postPersistentRun(any(), captureAny()))
+                    .captured
+                    .single
+                as MambaReadContext;
+        expect(context, same(commandContext));
+        expect(context, isNot(isA<MambaContext>()));
+        expect(context.get(key), 'prepared');
+      }
+    });
+
     const groupPaths = [
       ['outer'],
       ['outer', 'middle'],

@@ -17,7 +17,7 @@ synchronously or return a `Future`.
 | Mixin | Apply to | Scope | Context |
 | --- | --- | --- | --- |
 | `HookRunner` | `Command` | That command's `run` call | Read-only `MambaReadContext` |
-| `PersistentHookRunner` | `GroupCommand` | Any selected descendant | Mutable `MambaContext` |
+| `PersistentHookRunner` | `GroupCommand` | Any selected descendant | Mutable `MambaContext` in pre-hooks; read-only `MambaReadContext` in post-hooks |
 
 Use `HookRunner` for behavior owned by one command, such as validation,
 instrumentation, or command-local cleanup. Use `PersistentHookRunner` for a
@@ -85,7 +85,7 @@ final class WorkspaceCommand extends GroupCommand
   @override
   FutureOr<void> postPersistentRun(
     ValueOf valueOf,
-    MambaContext context,
+    MambaReadContext context,
   ) {}
 }
 ```
@@ -108,8 +108,8 @@ For a nested command with both mixins, Mamba executes:
 5. A concurrent batch of persistent post-hooks after ordinary `postRun` succeeds.
 
 Setup and ordinary command phases are sequential. Persistent post-hooks share
-mutable context and can interleave after an `await`; they must not rely on
-other post-hooks finishing first. The executor waits for all started batch
+a read-only context view, but their asynchronous work can interleave after an
+`await`; they must not rely on other post-hooks finishing first. The executor waits for all started batch
 hooks before returning, even on failure. Post-hooks are success-path behavior,
 not failure cleanup; use application-owned `try`/`finally` for mandatory cleanup.
 
@@ -119,11 +119,12 @@ Use `valueOf` with the same retained declaration instances registered
 on the command. In `preRun`, inspect `ProcessedStandardInput.bytes`, `text`,
 `utf8Text`, or `json`; the value is `null` when no input is available.
 
-Ordinary hooks receive `MambaReadContext`, so they can read but not mutate
-executor state. Persistent hooks receive `MambaContext`, so they can store
-scalar state under retained `MambaContextKey<T>` instances for descendant and
-ordinary hooks. The context belongs to the executor and survives when that
-executor instance is reused.
+Ordinary hooks and persistent post-hooks receive `MambaReadContext`, so they
+can read but not mutate executor state. Only persistent pre-hooks receive
+`MambaContext` and can store scalar state under retained `MambaContextKey<T>`
+instances. The executor supplies the same read-only view to command hooks and
+the persistent post-hook batch. The context belongs to the executor and
+survives when that executor instance is reused.
 
 Mamba records hook exceptions as `MambaExecutionError` values with the hook's
 execution phase and command path. Persistent hook errors identify the owning

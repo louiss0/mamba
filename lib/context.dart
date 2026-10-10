@@ -82,11 +82,12 @@ class MambaContext {
   }
 }
 
-/// A read-only view of a [MambaContext] supplied to ordinary command hooks.
+/// A read-only view of a [MambaContext] supplied to ordinary command hooks
+/// and persistent post-hooks.
 ///
 /// It exposes [get] and nothing else, and deliberately does not expose the
 /// instance it wraps. A subclass of [MambaContext] therefore adds members no
-/// command can reach, because hooks receive this view rather than the context.
+/// command or persistent post-hook can reach, because they receive this view.
 class MambaReadContext(final MambaContext _context) {
   /// Returns the unwrapped primitive associated with [key], if one has been
   /// set.

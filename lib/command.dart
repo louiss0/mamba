@@ -1691,5 +1691,7 @@ mixin HookRunner on Command {
 
 mixin PersistentHookRunner on GroupCommand {
   FutureOr<void> prePersistentRun(ValueOf valueOf, MambaContext context);
-  FutureOr<void> postPersistentRun(ValueOf valueOf, MambaContext context) {}
+
+  /// Receives the same read-only context view as ordinary command hooks.
+  FutureOr<void> postPersistentRun(ValueOf valueOf, MambaReadContext context) {}
 }

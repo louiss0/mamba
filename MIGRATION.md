@@ -10,8 +10,11 @@ post-hooks. Move mandatory failure cleanup into application-owned
 
 Persistent pre-hooks remain sequential, outermost-first. Persistent post-hooks
 run concurrently using `Future.wait`, rather than in reverse order. They share
-mutable context and must not depend on another post-hook finishing first.
-The invocation guard stays held until all started hooks settle, even on failure.
+a read-only context view and must not depend on another post-hook finishing first.
+Change the context parameter of `postPersistentRun` from `MambaContext` to
+`MambaReadContext`. Move any context writes to `prePersistentRun`; post-hooks
+can use `get`, but not `set`. The invocation guard stays held until all started
+hooks settle, even on failure.
 Only the first observed exception is reported; concurrent siblings may still
 finish or fail, but later exceptions are not exposed in the result.
 

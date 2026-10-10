@@ -372,13 +372,15 @@ Persistent post-hooks run concurrently using `Future.wait`, only after
 successful setup, `run`, and ordinary `postRun`. Any failure skips later
 phases. A concurrent post-hook batch finishes all started hooks but reports
 only its first observed exception through `MambaFailureResult.error`. `MambaContext` is a typed, executor-scoped scalar state bag that
-persistent hooks can share and mutate. Keys use `String`, `bool`, `int`, or
+persistent pre-hooks can share and mutate. Persistent post-hooks receive the
+same read-only `MambaReadContext` view as ordinary command hooks. Keys use
+`String`, `bool`, `int`, or
 `double`; write with the matching sealed wrapper (such as `MambaContextString`)
 and read the primitive directly. Context is hook state, not a dependency
 container, so collections and domain objects are unsupported.
-`MambaReadContext` is the read-only view a command receives: it exposes `get`
-and nothing else, so a subclass of `MambaContext` adds members no command can
-reach. Environment variables and configuration files remain application
+`MambaReadContext` is the read-only view command hooks and persistent
+post-hooks receive: it exposes `get` and nothing else, so a subclass of
+`MambaContext` adds members those hooks cannot reach. Environment variables and configuration files remain application
 responsibilities.
 
 Construction validates the whole tree before atomically assigning each command

@@ -346,7 +346,7 @@ final class _Execution {
       for (final (hook, hookPath) in persistent)
         () async {
           try {
-            await hook.postPersistentRun(valueOf, _context);
+            await hook.postPersistentRun(valueOf, readContext);
           } on Exception catch (error, trace) {
             firstPostFailure ??= _error(
               MambaExecutionPhase.postPersistentRun,

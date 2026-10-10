@@ -34,7 +34,7 @@ final class PostFailingRemoteGroup extends GroupCommand with PersistentHookRunne
   @override
   void prePersistentRun(ValueOf valueOf, MambaContext context) {}
   @override
-  void postPersistentRun(ValueOf valueOf, MambaContext context) {
+  void postPersistentRun(ValueOf valueOf, MambaReadContext context) {
     throw StateError('Persistent post-hooks must be skipped after postRun fails.');
   }
 }

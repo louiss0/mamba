@@ -70,12 +70,13 @@ final class WorkspaceCommand extends GroupCommand
   @override
   FutureOr<void> postPersistentRun(
     ValueOf valueOf,
-    MambaContext context,
+    MambaReadContext context,
   ) {}
 }
 ```
 
-Persistent hooks receive the mutable `MambaContext`. Every
+Persistent pre-hooks receive mutable `MambaContext`; persistent post-hooks
+receive the same read-only `MambaReadContext` view as ordinary command hooks. Every
 `PersistentHookRunner` on the resolved command path participates, nested child
 groups included, so `tool a b c` runs the hooks of both `a` and `b`. Persistent
 pre-hooks run sequentially from the outermost group inward. Persistent
@@ -84,8 +85,9 @@ post-hooks run concurrently using `Future.wait` after the selected command's
 an invocation, even if a hook fails. A group that is not on the resolved path
 contributes nothing, so a sibling group is never set up for an unrelated command.
 
-Persistent post-hooks share mutable context. They must not rely on another
-post-hook finishing first; changes after an `await` can interleave.
+Persistent post-hooks can read state established by pre-hooks, but cannot
+write through their context view. Their asynchronous work can still overlap;
+they must not rely on another post-hook finishing first.
 
 ## Context
 
@@ -115,7 +117,8 @@ not a dependency container. A key typed `Object` matches none of the four and
 therefore stores nothing. An unset key returns `null`, but `null` cannot be
 stored.
 
-`MambaReadContext` is the read-only view an ordinary `HookRunner` receives. It
+`MambaReadContext` is the read-only view supplied to ordinary `HookRunner`
+hooks and `PersistentHookRunner.postPersistentRun`. It
 exposes `get` and nothing else, and does not expose the instance it wraps, so a
 subclass of `MambaContext` adds members that no command can reach. Subclassing
 is otherwise transparent: the subclass inherits `set` and `get`, and an

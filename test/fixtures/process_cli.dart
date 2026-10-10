@@ -147,7 +147,7 @@ final class PostFailureGroup extends GroupCommand with PersistentHookRunner {
   void prePersistentRun(ValueOf valueOf, MambaContext context) {}
 
   @override
-  void postPersistentRun(ValueOf valueOf, MambaContext context) {
+  void postPersistentRun(ValueOf valueOf, MambaReadContext context) {
     throw MambaException('group post failed', exitCode: 9);
   }
 }

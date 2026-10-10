@@ -55,7 +55,7 @@ final class _ReaderGroup(final List<ValueOf> readers)
   }
 
   @override
-  void postPersistentRun(ValueOf valueOf, MambaContext context) {
+  void postPersistentRun(ValueOf valueOf, MambaReadContext context) {
     readers.add(valueOf);
   }
 }

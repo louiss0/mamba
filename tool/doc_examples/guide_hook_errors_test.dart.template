@@ -8,7 +8,7 @@ final class CleanupGroup(@override final String name, super.commands)
   @override
   void prePersistentRun(ValueOf valueOf, MambaContext context) {}
   @override
-  void postPersistentRun(ValueOf valueOf, MambaContext context) {
+  void postPersistentRun(ValueOf valueOf, MambaReadContext context) {
     throw StateError('Persistent post-hooks must be skipped after postRun fails.');
   }
 }

@@ -71,7 +71,7 @@ final class Persistent extends GroupCommand with PersistentHookRunner {
   }
 
   @override
-  void postPersistentRun(ValueOf valueOf, MambaContext context) {
+  void postPersistentRun(ValueOf valueOf, MambaReadContext context) {
     events.add('post-group');
     if (failPost) throw MambaException('persistent failed', exitCode: 8);
   }
@@ -116,9 +116,8 @@ final class ContextWriter extends GroupCommand with PersistentHookRunner {
   }
 
   @override
-  void postPersistentRun(ValueOf valueOf, MambaContext context) {
+  void postPersistentRun(ValueOf valueOf, MambaReadContext context) {
     expect(context.get(_contextValue), 'available');
-    context.set(_contextValue, const MambaContextString('replaced'));
   }
 }
 
@@ -1002,14 +1001,14 @@ void main() {
     expect(result, isA<MambaSuccessResult>());
   });
 
-  test('persistent post-hooks can replace supported context values', () async {
+  test('persistent post-hooks read supported context values without replacing them', () async {
     final context = MambaContext();
     final result = await Executor('tool', 'Tool.', '1.0.0', [
       ContextWriter([ContextReader()]),
     ], context: context).fake().execute(['context', 'read']);
 
     expect(result, isA<MambaSuccessResult>());
-    expect(context.get(_contextValue), 'replaced');
+    expect(context.get(_contextValue), 'available');
   });
 
   test('reusing an executor retains supported context values', () async {
