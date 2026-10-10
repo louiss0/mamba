@@ -1,10 +1,8 @@
-import 'package:mamba/built_in_flags.dart';
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
 import 'package:mamba/src/suggestion.dart' as suggestion;
-import 'package:mamba/src/token_ownership.dart';
 import 'package:mamba/src/choice_spelling.dart';
 
 class MambaParseException extends MambaException {
@@ -24,6 +22,161 @@ final class Parser {
   new(this._registry);
   final CommandRegistry _registry;
 
+  static const _helpName = 'help';
+  static const _helpShort = 'h';
+  static const _versionName = 'version';
+  static const _versionShort = 'v';
+
+  /// Intrinsic controls advertised by help and completion consumers.
+  /// These records are metadata, not registered input declarations.
+  static const List<RegistryFlag> controlFlags = [
+    (
+      name: _helpName,
+      short: _helpShort,
+      defaultValue: false,
+      negatable: false,
+      hidden: false,
+      description: 'Show this help message.',
+    ),
+    (
+      name: _versionName,
+      short: _versionShort,
+      defaultValue: false,
+      negatable: false,
+      hidden: false,
+      description: 'Show the application version.',
+    ),
+  ];
+
+  static bool isHelp(String token) =>
+      token == '--$_helpName' || token == '-$_helpShort';
+
+  static bool isVersion(String token) =>
+      token == '--$_versionName' || token == '-$_versionShort';
+
+  static bool isControl(String token) =>
+      isHelp(token) || isVersion(token) || _clusteredControl(token);
+
+  static bool _clusteredControl(String token) {
+    if (!token.startsWith('-') || token.startsWith('--') || token == '-') {
+      return false;
+    }
+    final letters = token.substring(1).split('=').first;
+    return letters.contains(_helpShort) || letters.contains(_versionShort);
+  }
+
+  /// Resolves command tokens while skipping values owned by applicable inputs.
+  CommandResolution resolveCommandPath(
+    List<String> args, {
+    CommandRegistry Function(CommandRegistry)? defaultTarget,
+  }) {
+    var registry = _registry;
+    final path = <CommandRegistry>[];
+    final indices = <int>{};
+    for (var index = 0; index < args.length; index++) {
+      final token = args[index];
+      if (token == '--' || isControl(token)) break;
+      final next = index + 1 < args.length ? args[index + 1] : null;
+      var ownedLength = registeredInputTokenLength(registry, token, next: next);
+      if (ownedLength == null && defaultTarget != null) {
+        ownedLength = registeredInputTokenLength(
+          defaultTarget(registry),
+          token,
+          next: next,
+        );
+      }
+      if (ownedLength != null) {
+        index += ownedLength - 1;
+        continue;
+      }
+      final child = registry.commandRegistries
+          .where(
+            (candidate) =>
+                candidate.name == token ||
+                candidate.commandAliases?.contains(token) == true,
+          )
+          .firstOrNull;
+      if (child != null) {
+        registry = child;
+        path.add(child);
+        indices.add(index);
+        continue;
+      }
+      if (path.isEmpty && token == _registry.name) {
+        throw MambaApplicationNameException(_registry.name);
+      }
+    }
+    return CommandResolution(
+      registry: registry,
+      path: List.unmodifiable(path.map((item) => item.name)),
+      tokenIndices: Set.unmodifiable(indices),
+    );
+  }
+
+  CommandRegistry registryForArguments(List<String> args) =>
+      resolveCommandPath(args).registry;
+
+  /// The width of a declared input token or an intrinsic control token.
+  static int? registeredInputTokenLength(
+    CommandRegistry registry,
+    String token, {
+    String? next,
+  }) {
+    if (isControl(token)) return 1;
+    final inputs = <InputDefinition>[
+      ...registry.applicableOptions,
+      for (final group in registry.pairedOptionGroups) ...group.options,
+      for (final group in registry.selectedOptions) ...group.options,
+    ];
+    int width(InputDefinition input) {
+      if (next == null) return 2;
+      final numeric =
+          input is NumericRangeValidated ||
+          input is AccessorIntOption ||
+          input is AccessorDoubleOption;
+      final belongsToInput =
+          next != '--' &&
+          (!next.startsWith('-') ||
+              next == '-' ||
+              (numeric && RegExp(r'^-[0-9]').hasMatch(next)));
+      return belongsToInput ? 2 : 1;
+    }
+
+    if (token.startsWith('--')) {
+      final name = token.substring(2).split('=').first;
+      final input =
+          inputs.where((input) => input.name == name).firstOrNull ??
+          _accessorFor(name, registry.applicableAccessors);
+      if (input != null) return token.contains('=') ? 1 : width(input);
+      if (registry.applicableFlags.any(
+        (flag) =>
+            flag.name == name ||
+            (flag is BooleanFlag &&
+                flag.negatable &&
+                name == 'no-${flag.name}'),
+      )) {
+        return 1;
+      }
+    }
+    if (token.startsWith('-') && token.length > 1) {
+      final short = token.substring(1).split('=').first;
+      if (token.contains('=')) return 1;
+      final input = inputs
+          .where((input) => _shortOf(input) == short)
+          .firstOrNull;
+      if (input != null) return width(input);
+      if (short
+          .split('')
+          .every(
+            (letter) =>
+                registry.applicableFlags.any((flag) => flag.short == letter),
+          )) {
+        return 1;
+      }
+    }
+    return null;
+  }
+
   /// Reads [tokens] against the resolved registry and returns typed values.
   ///
   /// A `--help` or `--version` token ends validation for everything after it:
@@ -36,10 +189,7 @@ final class Parser {
     List<String>? defaultPath,
     CommandRegistry Function(CommandRegistry)? defaultTarget,
   }) {
-    final resolution = _registry.resolveCommandPath(
-      tokens,
-      defaultTarget: defaultTarget,
-    );
+    final resolution = resolveCommandPath(tokens, defaultTarget: defaultTarget);
     final commandPath = defaultPath ?? resolution.path;
     final registry = defaultPath == null
         ? resolution.registry
@@ -64,19 +214,20 @@ final class Parser {
         trailing.addAll(tokens.skip(index + 1));
         break;
       }
-      if (MambaBuiltInFlags.isHelp(token)) {
-        values[MambaBuiltInFlags.help] = true;
+      if (isHelp(token)) {
         help = true;
         continue;
       }
-      if (MambaBuiltInFlags.isVersion(token)) {
-        values[MambaBuiltInFlags.version] = true;
+      if (isVersion(token)) {
         version = true;
         continue;
       }
-      if ((help || version) && !MambaBuiltInFlags.isControl(token)) continue;
+      if ((help || version) && !isControl(token)) continue;
       if (token.startsWith('--') && token.length > 2) {
         final (name, inline) = _split(token.substring(2));
+        if (name == _helpName || name == _versionName) {
+          throw MambaParseException('Flag --$name does not accept a value');
+        }
         final accessor = _accessorFor(name, registry.applicableAccessors);
         if (accessor != null) {
           values[accessor] = _parseValue(
@@ -156,13 +307,12 @@ final class Parser {
           if (letterIndex == letters.length - 1 && inline != null) {
             throw MambaParseException('Flag -$letter does not accept a value');
           }
-          if (letter == MambaBuiltInFlags.help.short) {
-            // A group does not publish the built-in help flag to its
-            // descendants, so the clustered path cannot find it by lookup. The
-            // handle is recorded here so a clustered `-h` reads the same as a
-            // lone one.
-            values[MambaBuiltInFlags.help] = true;
+          if (letter == _helpShort) {
             help = true;
+            continue;
+          }
+          if (letter == _versionShort) {
+            version = true;
             continue;
           }
           final flag = registry.applicableFlags
@@ -174,7 +324,6 @@ final class Parser {
               '${_shortInventory(registry)}',
             );
           }
-          if (identical(flag, MambaBuiltInFlags.version)) version = true;
           if (flag is BooleanFlag) values[flag] = true;
           if (flag is CountFlag) {
             values[flag] = ((values[flag] as int?) ?? 0) + 1;
@@ -251,7 +400,14 @@ final class Parser {
       throw MambaParseException('Option --$name requires a value');
     }
     final value = tokens[index + 1];
-    if (!ownsSeparateValue(input, value)) {
+    final numeric =
+        input is NumericRangeValidated ||
+        input is AccessorIntOption ||
+        input is AccessorDoubleOption;
+    if (value == '--' ||
+        (value.startsWith('-') &&
+            value != '-' &&
+            !(numeric && RegExp(r'^-[0-9]').hasMatch(value)))) {
       throw MambaParseException('Option --$name requires a value');
     }
     consumed.add(index + 1);
@@ -604,6 +760,9 @@ final class Parser {
   Iterable<suggestion.Suggestion> _inputCandidates(
     CommandRegistry registry,
   ) sync* {
+    for (final flag in controlFlags) {
+      yield suggestion.Suggestion(suggestion.SuggestionKind.flag, flag.name);
+    }
     for (final flag in registry.applicableFlags) {
       yield suggestion.Suggestion(suggestion.SuggestionKind.flag, flag.name);
     }
@@ -649,9 +808,9 @@ final class Parser {
 
   /// Every short token the clustered short parser would accept.
   ///
-  /// The built-in help short leads because the same loop accepts it whether or
-  /// not a registry declares it, and it is the letter a reader reaches for
-  /// first, so the inventory is never empty. Hidden inputs are withheld
+  /// Intrinsic help and version shorts lead because the parser accepts them
+  /// without registry declarations, so the inventory is never empty.
+  /// Hidden inputs are withheld
   /// because a hidden input is not meant to be advertised.
   List<String> _shorts(CommandRegistry registry) {
     final shorts = <String>[];
@@ -662,7 +821,9 @@ final class Parser {
       if (seen.add(short)) shorts.add('-$short');
     }
 
-    add(MambaBuiltInFlags.help.short, MambaBuiltInFlags.help.hidden);
+    for (final flag in controlFlags) {
+      add(flag.short, flag.hidden);
+    }
     for (final flag in registry.applicableFlags) {
       add(flag.short, flag.hidden);
     }
@@ -707,7 +868,7 @@ final class Parser {
     }
   }
 
-  AccessorPrimitiveOption<Object?>? _accessorFor(
+  static AccessorPrimitiveOption<Object?>? _accessorFor(
     String path,
     List<AccessorListOption> roots,
   ) {
@@ -749,6 +910,6 @@ final class Parser {
     yield* known;
   }
 
-  String? _shortOf(InputDefinition input) =>
+  static String? _shortOf(InputDefinition input) =>
       input is Option ? input.short : (input as PairOption).short;
 }

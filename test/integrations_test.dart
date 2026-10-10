@@ -130,7 +130,7 @@ RegistryRecord _complexRecord() {
   final persistentFlags = [
     _flag(
       'verbose',
-      short: 'v',
+      short: 'V',
       defaultValue: false,
       negatable: true,
       description: 'Write extra detail.',

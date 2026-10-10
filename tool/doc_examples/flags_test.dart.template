@@ -16,7 +16,7 @@ void main() {
     }
   });
   test('documented count spellings', () async {
-    for (final tokens in [['build', '-vv'], ['build', '--verbose', '--verbose']]) {
+    for (final tokens in [['build', '-VV'], ['build', '--verbose', '--verbose']]) {
       final result = await Executor('tool', 'Tool.', '1.0.0', [CountCommand()])
         .fake().execute(tokens);
       expect(result, isA<MambaSuccessResult>().having(

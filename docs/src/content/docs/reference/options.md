@@ -10,8 +10,8 @@ Accessor options are registered as trees.
 
 Long options accept `--name value` and `--name=value`. A one-letter `short`
 alias accepts `-n value` and `-n=value`. A flag-only prefix may precede one
-final value-taking short: `-vo=file`. Everything after the first `=` is the
-value, including empty text and additional equals signs. `-ofile` and `-vo file`
+final value-taking short: `-Vo=file`. Everything after the first `=` is the
+value, including empty text and additional equals signs. `-ofile` and `-Vo file`
 remain unsupported. Separate-form string supply cannot start with a dash other
 than a lone `-`; use inline supply for literal option-looking values.
 

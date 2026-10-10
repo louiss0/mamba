@@ -142,11 +142,9 @@ running command behavior or requiring the command's ordinary inputs.
 
 ## Built-in flags
 
-Every executor includes:
-
-- `--help` / `-h`
-- `--verbose` / `-v`
-- `--version` / `-V`
+Help (`--help` / `-h`) and version (`--version` / `-v`) are intrinsic parser
+controls at every command scope, not registered flags. The executor supplies
+`--verbose` / `-V` as an ordinary count flag.
 
 Mamba parses `--verbose`, but application behavior decides what it means. Read
 it with `MambaBuiltInFlags.verbose` through `valueOf`. To support

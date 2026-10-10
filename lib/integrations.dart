@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mamba/errors.dart';
+import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
 import 'package:yaml_writer/yaml_writer.dart';
@@ -134,8 +135,8 @@ abstract class RegistryRecordConverter {
   RegistryCommand get _root => RegistryCommand(
     name: registry.name,
     description: registry.description,
-    commands: registry.commands,
-    flags: registry.flags,
+    commands: registry.commands?.map(_withControls).toList(),
+    flags: _mergeFlags([...?registry.flags, ...Parser.controlFlags]),
     persistentFlags: registry.persistentFlags,
     options: registry.options,
     persistentOptions: registry.persistentOptions,
@@ -145,6 +146,23 @@ abstract class RegistryRecordConverter {
     accessors: registry.accessors,
     conflicts: registry.conflicts,
     defaultCommandPath: registry.defaultCommandPath,
+  );
+
+  RegistryCommand _withControls(RegistryCommand command) => RegistryCommand(
+    name: command.name,
+    description: command.description,
+    aliases: command.aliases,
+    commands: command.commands?.map(_withControls).toList(),
+    flags: _mergeFlags([...?command.flags, ...Parser.controlFlags]),
+    persistentFlags: command.persistentFlags,
+    options: command.options,
+    persistentOptions: command.persistentOptions,
+    optionGroups: command.optionGroups,
+    positionals: command.positionals,
+    variadic: command.variadic,
+    accessors: command.accessors,
+    conflicts: command.conflicts,
+    defaultCommandPath: command.defaultCommandPath,
   );
 
   String convert();

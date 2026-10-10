@@ -272,7 +272,7 @@ exactly one.
 
 Long options accept `--name value` and `--name=value`; short options accept
 `-n value` and `-n=value`. A flag-only prefix may precede a final value-taking
-short with equals supply, for example `-vo=file`. No-equals attachments and
+short with equals supply, for example `-Vo=file`. No-equals attachments and
 separate-value mixed bundles remain unsupported. Unconstrained strings accept
 empty and whitespace-containing argv values; explicit validators constrain
 content, and literal option-looking text requires inline supply.
@@ -350,7 +350,7 @@ final class RemoteCommand extends GroupCommand {
       : super(
           [RemoteAddCommand()],
           propagatedFlags: [
-            BooleanFlag('verbose', short: 'v', description: 'Show details.'),
+            BooleanFlag('verbose', short: 'V', description: 'Show details.'),
           ],
         );
 
@@ -463,8 +463,11 @@ name, description, version, and commands, it can receive:
 Commands read an executor accessor through the same retained
 `AccessorListOption` instance passed in `accessors`.
 
-Every executor includes `--help`/`-h`, `--verbose`/`-v`, and
-`--version`/`-V`. Register `MambaBuiltInFlags.dryRun` through the executor's
+Every parser recognizes `--help`/`-h` and `--version`/`-v` without registering
+flag declarations. These controls are reported by `ParsedArguments.help` and
+`ParsedArguments.version`; their spellings are reserved by the registry.
+Help and shell completion consumers advertise them using `Parser.controlFlags`.
+The executor supplies `--verbose`/`-V`. Register `MambaBuiltInFlags.dryRun` through the executor's
 `flags` parameter when the application supports `--dry-run`. Application code
 decides what dry-run and verbosity mean; `--version` prints the semantic
 version supplied to `Executor`.

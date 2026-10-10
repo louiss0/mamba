@@ -1,4 +1,4 @@
-import 'package:mamba/built_in_flags.dart';
+import 'package:mamba/parser.dart';
 import 'package:mamba/errors.dart';
 import 'package:test/test.dart';
 
@@ -8,22 +8,26 @@ import 'package:test/test.dart';
 /// it reads whatever a command declares, and the text a user reads when a
 /// declaration or an invocation is wrong.
 void main() {
-  group('MambaBuiltInFlags', () {
+  group('Parser control tokens', () {
     test('reads a control letter out of a clustered short group', () {
-      expect(MambaBuiltInFlags.isControl('-xh'), isTrue);
-      expect(MambaBuiltInFlags.isControl('-xV'), isTrue);
-      expect(MambaBuiltInFlags.isControl('-x'), isFalse);
-      expect(MambaBuiltInFlags.isControl('-'), isFalse);
-      expect(MambaBuiltInFlags.isControl('--verbose'), isFalse);
+      expect(Parser.isControl('-xh'), isTrue);
+      expect(Parser.isControl('-xv'), isTrue);
+      expect(Parser.isControl('-xV'), isFalse);
+      expect(Parser.isControl('-x'), isFalse);
+      expect(Parser.isControl('-'), isFalse);
+      expect(Parser.isControl('--verbose'), isFalse);
+      expect(Parser.isControl('-o=--help'), isFalse);
+      expect(Parser.isControl('-o=-v'), isFalse);
     });
 
     test('separates help from version', () {
-      expect(MambaBuiltInFlags.isHelp('-h'), isTrue);
-      expect(MambaBuiltInFlags.isHelp('--help'), isTrue);
-      expect(MambaBuiltInFlags.isHelp('-V'), isFalse);
-      expect(MambaBuiltInFlags.isVersion('-V'), isTrue);
-      expect(MambaBuiltInFlags.isVersion('--version'), isTrue);
-      expect(MambaBuiltInFlags.isVersion('-h'), isFalse);
+      expect(Parser.isHelp('-h'), isTrue);
+      expect(Parser.isHelp('--help'), isTrue);
+      expect(Parser.isHelp('-v'), isFalse);
+      expect(Parser.isVersion('-v'), isTrue);
+      expect(Parser.isVersion('--version'), isTrue);
+      expect(Parser.isVersion('-h'), isFalse);
+      expect(Parser.isVersion('-V'), isFalse);
     });
   });
 

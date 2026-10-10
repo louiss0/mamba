@@ -7,10 +7,13 @@ Flags are named inputs that do not take values. Register them in
 `Command.flags` for one command, in `Executor.flags` for the entire command
 tree, or in `GroupCommand.propagatedFlags` for the declaring group and all its
 descendants. Local declarations apply only when their declaring command is
-selected, regardless of token placement. The executor registers `--verbose` / `-v`
-and `--version` / `-V` globally; `--help` / `-h` is built into every command
-registry, and the help and version spellings are reserved, so no declaration
-may claim `--help`, `-h`, `--version`, or `-V`. Register
+selected, regardless of token placement. The executor registers `--verbose` / `-V`
+globally. Every parser recognizes `--help` / `-h` and `--version` / `-v`, without
+registering declarations. Read these controls through `ParsedArguments.help`
+and `.version`, not `valueOf`. The registry rejects declarations claiming
+`--help`, `-h`, `--version`, or `-v`. Help and completion consumers advertise
+these controls using `Parser.controlFlags`; registry records contain only
+declared inputs. Register
 `MambaBuiltInFlags.dryRun` explicitly when an application supports
 `--dry-run`.
 
@@ -94,7 +97,7 @@ For a retained `verbose` declaration, these invocations each produce a count
 of `2`:
 
 ```console
-mamba build -vv
+mamba build -VV
 mamba build --verbose --verbose
 ```
 
@@ -120,11 +123,10 @@ FutureOr<String?> run(
 With `description: 'Increase output verbosity.'`, the Flags section contains:
 
 ```text
-Flags:
-  -v, --verbose    Increase output verbosity.
+[ -V|--verbose ] Increase output verbosity.
 ```
 
-The formatter does not add a repetition marker: `-vv`, repeated `-v`, and
+The formatter does not add a repetition marker: `-VV`, repeated `-V`, and
 repeated `--verbose` are parser spellings rather than separate help forms.
 Without `short`, the entry starts with `--verbose`; with `hidden: true`, the
 entry is omitted.

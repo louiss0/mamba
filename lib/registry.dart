@@ -1,8 +1,6 @@
-import 'package:mamba/built_in_flags.dart';
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
-import 'package:mamba/src/token_ownership.dart';
 import 'package:mamba/src/choice_spelling.dart';
 
 typedef _ConflictEdge = ({
@@ -379,9 +377,7 @@ final class CommandRegistry {
     final edges = <_ConflictEdge>[];
     InputDefinition endpoint(String name, String role) {
       final input = conflictInput(name);
-      if (input == null ||
-          identical(input, MambaBuiltInFlags.help) ||
-          identical(input, MambaBuiltInFlags.version)) {
+      if (input == null) {
         throw MambaRegistryError(
           'Conflict $role $name is not a registered ordinary input.',
         );
@@ -436,7 +432,6 @@ final class CommandRegistry {
       ])
         flag.name: flag,
     };
-    resolved[MambaBuiltInFlags.help.name] = MambaBuiltInFlags.help;
     return List.unmodifiable(resolved.values);
   }
 
@@ -491,7 +486,7 @@ final class CommandRegistry {
     _validate(
       name,
       shortDescription,
-      flags: [...?flags, MambaBuiltInFlags.help],
+      flags: flags,
       options: options,
       paired: pairedOptions,
       selected: selectedOptions,
@@ -575,55 +570,6 @@ final class CommandRegistry {
     );
   }
 
-  /// Resolves command tokens while skipping values owned by applicable inputs.
-  CommandResolution resolveCommandPath(
-    List<String> args, {
-    CommandRegistry Function(CommandRegistry)? defaultTarget,
-  }) {
-    var registry = this;
-    final path = <CommandRegistry>[];
-    final indices = <int>{};
-    for (var index = 0; index < args.length; index++) {
-      final token = args[index];
-      if (token == '--') break;
-      final next = index + 1 < args.length ? args[index + 1] : null;
-      final ownedLength =
-          registry.registeredInputTokenLength(token, next: next) ??
-          defaultTarget
-              ?.call(registry)
-              .registeredInputTokenLength(token, next: next);
-      if (MambaBuiltInFlags.isControl(token)) break;
-      if (ownedLength != null) {
-        index += ownedLength - 1;
-        continue;
-      }
-      final child = registry.commandRegistries
-          .where(
-            (candidate) =>
-                candidate.name == token ||
-                candidate.commandAliases?.contains(token) == true,
-          )
-          .firstOrNull;
-      if (child != null) {
-        registry = child;
-        path.add(child);
-        indices.add(index);
-        continue;
-      }
-      if (path.isEmpty && token == name) {
-        throw MambaApplicationNameException(name);
-      }
-    }
-    return CommandResolution(
-      registry: registry,
-      path: List.unmodifiable(path.map((item) => item.name)),
-      tokenIndices: Set.unmodifiable(indices),
-    );
-  }
-
-  CommandRegistry registryForArguments(List<String> args) =>
-      resolveCommandPath(args).registry;
-
   CommandRegistry registryForPath(List<String> path) {
     if (path.isEmpty || path.first != name) {
       throw ArgumentError.value(path, 'path', 'must start with $name');
@@ -676,43 +622,6 @@ final class CommandRegistry {
       );
     }
     return List.unmodifiable(canonical);
-  }
-
-  int? registeredInputTokenLength(String token, {String? next}) {
-    int width(InputDefinition input) =>
-        next == null || ownsSeparateValue(input, next) ? 2 : 1;
-    if (token.startsWith('--')) {
-      final name = token.substring(2).split('=').first;
-      final input =
-          _allValueInputs.where((input) => input.name == name).firstOrNull ??
-          _accessorFor(name);
-      if (input != null) return token.contains('=') ? 1 : width(input);
-      if (applicableFlags.any(
-        (flag) =>
-            flag.name == name ||
-            (flag is BooleanFlag &&
-                flag.negatable &&
-                name == 'no-${flag.name}'),
-      )) {
-        return 1;
-      }
-    }
-    if (token.startsWith('-') && token.length > 1) {
-      final short = token.substring(1).split('=').first;
-      if (token.contains('=')) return 1;
-      final input = _allValueInputs
-          .where((input) => _shortOf(input) == short)
-          .firstOrNull;
-      if (input != null) return width(input);
-      if (short
-          .split('')
-          .every(
-            (letter) => applicableFlags.any((flag) => _shortOf(flag) == letter),
-          )) {
-        return 1;
-      }
-    }
-    return null;
   }
 
   Iterable<InputDefinition> get _allValueInputs sync* {
@@ -886,23 +795,14 @@ final class CommandRegistry {
 
   /// The reserved spelling [input] claims, or null when it claims none.
   ///
-  /// Mamba's own declarations are exempt: the registry supplies help itself
-  /// and an executor may supply version. A user declaration claiming either
-  /// spelling is rejected, because the parser always reads it as the built-in.
+  /// Help and version are intrinsic parser controls, not declarations.
+  /// Neither their long names nor their short aliases may be registered.
   static String? _reservedSpelling(InputDefinition input) {
-    if (identical(input, MambaBuiltInFlags.help) ||
-        identical(input, MambaBuiltInFlags.version)) {
-      return null;
-    }
-    if (input.name == MambaBuiltInFlags.help.name ||
-        input.name == MambaBuiltInFlags.version.name) {
+    if (input.name == 'help' || input.name == 'version') {
       return '--${input.name}';
     }
     final short = _shortOf(input);
-    if (short == MambaBuiltInFlags.help.short ||
-        short == MambaBuiltInFlags.version.short) {
-      return '-$short';
-    }
+    if (short == 'h' || short == 'v') return '-$short';
     return null;
   }
 

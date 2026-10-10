@@ -75,8 +75,10 @@ Future<void> main(List<String> args) => Executor(
 ).create().execute(args);
 ```
 
-Every executor already supplies help, version (`-V`, `--version`), and
-verbosity (`-v`, `--verbose`). Dry-run is reusable but opt-in. Use `flags`,
+Every parser recognizes help (`-h`, `--help`) and version (`-v`, `--version`)
+without registering declarations. Their spellings are reserved by the registry.
+The executor supplies verbosity (`-V`, `--verbose`). Dry-run is reusable but
+opt-in. Use `flags`,
 `options`, and `accessors` for root inputs, `defaultCommandPath` to select a
 command for an empty invocation, `context` for hook state, and `helpFormatter`
 to replace help rendering.

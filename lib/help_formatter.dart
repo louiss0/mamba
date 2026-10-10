@@ -2,6 +2,7 @@ import 'package:chalkdart/chalkstrings.dart';
 
 import 'command.dart';
 import 'registry.dart';
+import 'parser.dart';
 import 'src/choice_spelling.dart';
 
 abstract final class MambaColors {
@@ -207,14 +208,16 @@ final class MambaHelpFormatter extends HelpFormatter {
       buffer.writeln();
     }
 
-    _writeSection(
-      buffer,
-      'Flags',
-      registry.applicableFlags
-          .where((flag) => !flag.hidden)
-          .map(_flag)
-          .toList(),
-    );
+    _writeSection(buffer, 'Flags', [
+      ...registry.applicableFlags.where((flag) => !flag.hidden).map(_flag),
+      for (final flag in Parser.controlFlags)
+        _entry(
+          name: flag.name,
+          short: flag.short,
+          description: flag.description,
+          required: false,
+        ),
+    ]);
     buffer.writeln();
     _writeSection(buffer, 'Accessor flags', _accessors(registry));
     buffer.writeln();

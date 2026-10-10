@@ -167,22 +167,97 @@ void main() {
     });
   });
 
+  test('parses version -v without registering a version flag', () {
+    final result = parser().parse(['-v']);
+    expect(result.version, isTrue);
+    expect(result.help, isFalse);
+  });
+
+  test('recognizes intrinsic controls at every scope without registry declarations', () {
+    final registry = CommandRegistry.create(
+      'tool',
+      'Tool.',
+      commands: [_BuildCommand(), _GitGroup()],
+    );
+    final subject = Parser(registry);
+    expect(registry.applicableFlags, isEmpty);
+    expect(registry.toRecord().flags, isEmpty);
+    for (final path in [
+      <String>[],
+      ['build'],
+      ['git', 'remote', 'add'],
+    ]) {
+      for (final (token, help, version) in [
+        ('--help', true, false),
+        ('-h', true, false),
+        ('--version', false, true),
+        ('-v', false, true),
+        ('-hv', true, true),
+        ('-vh', true, true),
+      ]) {
+        final result = subject.parse([...path, token]);
+        expect(result.$1, path);
+        expect(result.help, help);
+        expect(result.version, version);
+      }
+    }
+    expect(registry.applicableFlags, isEmpty);
+  });
+
+  test('keeps verbose -V separate from intrinsic version -v', () {
+    final verbose = MambaBuiltInFlags.verbose;
+    final subject = parser(flags: [verbose]);
+    final verbosity = subject.parse(['-VV']);
+    expect(verbosity.$2(verbose), 2);
+    expect(verbosity.version, isFalse);
+    final version = subject.parse(['-v']);
+    expect(version.version, isTrue);
+    expect(version.$2(verbose), 0);
+    final bundled = subject.parse(['-Vv']);
+    expect(bundled.version, isTrue);
+    expect(bundled.$2(verbose), 1);
+    expect(() => parser().parse(['-V']), throwsA(isA<MambaParseException>()));
+  });
+
+  test('rejects values attached to intrinsic controls', () {
+    for (final token in [
+      '--help=true',
+      '--version=true',
+      '-h=true',
+      '-v=true',
+    ]) {
+      expect(
+        () => parser().parse([token]),
+        throwsA(isA<MambaParseException>()),
+      );
+    }
+  });
+
+  test('separate values retain numeric signs but never swallow controls', () {
+    final label = StringOption('label');
+    final count = IntOption('count');
+    final subject = parser(options: [label, count]);
+    expect(subject.parse(['--count', '-2']).$2(count), -2);
+    expect(subject.parse(['--label', '-']).$2(label), '-');
+    for (final token in ['--help', '--version', '-v', '--', '-draft']) {
+      expect(
+        () => subject.parse(['--label', token]),
+        throwsA(isA<MambaParseException>()),
+      );
+    }
+    expect(subject.parse(['--label=-v']).$2(label), '-v');
+  });
+
   group('built-in flags', () {
     final registry = CommandRegistry.create(
       'tool',
       'Test tool.',
-      flags: [
-        MambaBuiltInFlags.dryRun,
-        MambaBuiltInFlags.verbose,
-        MambaBuiltInFlags.version,
-      ],
+      flags: [MambaBuiltInFlags.dryRun, MambaBuiltInFlags.verbose],
     );
     final builtInParser = Parser(registry);
 
-    test('returns the help flag through its declaration', () {
-      final valueOf = builtInParser.parse(['--help']).$2;
-
-      expect(valueOf(MambaBuiltInFlags.help), isTrue);
+    test('returns help as a parser control', () {
+      expect(builtInParser.parse(['--help']).help, isTrue);
     });
 
     test('returns the dry-run flag through its declaration', () {
@@ -197,10 +272,8 @@ void main() {
       expect(valueOf(MambaBuiltInFlags.verbose), 2);
     });
 
-    test('returns the version flag through its declaration', () {
-      final valueOf = builtInParser.parse(['--version']).$2;
-
-      expect(valueOf(MambaBuiltInFlags.version), isTrue);
+    test('returns version as a parser control', () {
+      expect(builtInParser.parse(['--version']).version, isTrue);
     });
   });
 
@@ -621,11 +694,11 @@ void main() {
 
   group('flag and option tokens', () {
     test('parses long and clustered short flags', () {
-      final verbose = BooleanFlag('verbose', short: 'v', negatable: true);
+      final verbose = BooleanFlag('verbose', short: 'V', negatable: true);
       final count = CountFlag('count', short: 'c');
 
       final result = parser(flags: [verbose, count])
-          .parse(['--no-verbose', '--count', '-vcch']);
+          .parse(['--no-verbose', '--count', '-Vcch']);
 
       expect(result.help, isTrue);
       expect(result.$2(verbose), isTrue);
@@ -646,19 +719,20 @@ void main() {
       },
     );
 
-    test('records the help handle for a clustered short flag', () {
+    test('recognizes help in a clustered short flag', () {
       final xray = BooleanFlag('xray', short: 'x');
 
       final lone = parser(flags: [xray]).parse(['-h']);
       final clustered = parser(flags: [xray]).parse(['-xh']);
 
-      expect(lone.$2(MambaBuiltInFlags.help), isTrue);
+      expect(lone.help, isTrue);
       expect(clustered.help, isTrue);
-      expect(clustered.$2(MambaBuiltInFlags.help), isTrue);
+      expect(lone.$2(xray), isFalse);
+      expect(clustered.$2(xray), isTrue);
     });
 
     test('rejects unknown and valued long flags', () {
-      final verbose = BooleanFlag('verbose', short: 'v');
+      final verbose = BooleanFlag('verbose', short: 'V');
       final subject = parser(flags: [verbose]);
 
       expect(
@@ -691,7 +765,7 @@ void main() {
             (error) => error.message,
             'message',
             '"-x" isn\'t a registered short flag or option. '
-                'Registered shorts: -h.',
+                'Registered shorts: -h, -v.',
           ),
         ),
       );
@@ -1603,7 +1677,7 @@ void main() {
         expect(
           rejectionOf(['-z']),
           '"-z" isn\'t a registered short flag or option. '
-          'Registered shorts: -h, -t, -f, -l, -o.',
+          'Registered shorts: -h, -v, -t, -f, -l, -o.',
         );
       },
     );

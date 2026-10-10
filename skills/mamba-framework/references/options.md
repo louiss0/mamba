@@ -29,8 +29,8 @@ non-null fallback.
 All scalar forms accept `name`, `short`, `description`, and `hidden`.
 `StringOption` accepts every supplied String by default; an explicit `regex`
 checks whole content. Separate option-looking string values require inline
-supply. Shorts support `-o=value` and flag-prefix `-vo=value`, not `-ofile` or
-`-vo value`. Integer options accept
+supply. Shorts support `-o=value` and flag-prefix `-Vo=value`, not `-ofile` or
+`-Vo value`. Integer options accept
 inclusive `min` and `max`. Double options accept inclusive `min`, `max`, and
 `step`. Choice options accept enum `choices`; defaulted choices also require a
 member from that enum.

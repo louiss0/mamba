@@ -834,8 +834,8 @@ void main() {
       for (final (argv, expected) in <(List<String>, String)>[
         (['--label=--help'], '--help'),
         (['-o=--help'], '--help'),
-        (['-vo=a=b'], 'a=b'),
-        (['-vo='], ''),
+        (['-Vo=a=b'], 'a=b'),
+        (['-Vo='], ''),
         (['-o', 'two words'], 'two words'),
       ]) {
         final result = await executor.execute(['run', ...argv]);
@@ -844,8 +844,8 @@ void main() {
       }
       for (final argv in [
         ['-ofile'],
-        ['-vo', 'file'],
-        ['-v=file'],
+        ['-Vo', 'file'],
+        ['-V=file'],
         ['-xo=file'],
         ['-oo=file'],
         ['-hv=file'],
@@ -1224,7 +1224,7 @@ void main() {
     );
   });
 
-  for (final spelling in ['--version', '-V']) {
+  for (final spelling in ['--version', '-v']) {
     test('renders the application version for $spelling', () async {
       final events = <String>[];
       final result = await Executor('tool', 'Tool.', '1.2.3', [
@@ -1566,13 +1566,13 @@ void main() {
         [LabelCommand()],
         defaultCommandPath: ['label-command'],
       ).fake();
-      final result = await executor.execute(['--label=-V']);
+      final result = await executor.execute(['--label=-v']);
       expect(
         result,
         isA<MambaSuccessResult>().having(
           (value) => value.output,
           'output',
-          '-V',
+          '-v',
         ),
       );
     },

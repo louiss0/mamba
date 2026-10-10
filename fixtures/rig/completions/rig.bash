@@ -62,6 +62,8 @@ _mamba_filter_option() {
 _rig_flags=(
   '-h'
   '--help'
+  '-v'
+  '--version'
 )
 
 declare -A _rig_options=(
@@ -96,6 +98,8 @@ declare -A _rig_value_options=(
 _rig_rig_flags=(
   '-h'
   '--help'
+  '-v'
+  '--version'
 )
 
 declare -A _rig_rig_options=(
@@ -108,6 +112,8 @@ declare -A _rig_rig_options=(
 _rig_rig_deploy_flags=(
   '-h'
   '--help'
+  '-v'
+  '--version'
   '--dry-run'
   '--no-dry-run'
   '-r'
@@ -244,6 +250,8 @@ _complete_rig_rig_deploy_variadic() {
 _rig_rig_status_flags=(
   '-h'
   '--help'
+  '-v'
+  '--version'
   '-w'
   '--watch'
 )

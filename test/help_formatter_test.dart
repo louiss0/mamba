@@ -103,7 +103,7 @@ void main() {
       'Tool command.',
       flags: [
         BooleanFlag('color', short: 'c', negatable: true),
-        CountFlag('verbose', short: 'v'),
+        CountFlag('verbose', short: 'V'),
       ],
       options: [
         IntOption.required('count'),
@@ -119,7 +119,7 @@ void main() {
     final help = stripAnsi(MambaHelpFormatter().format(registry));
 
     expect(help, contains('[ -c|--color|--no-color ]'));
-    expect(help, contains('[ -v|--verbose ]'));
+    expect(help, contains('[ -V|--verbose ]'));
     expect(help, contains('< --count COUNT >'));
     expect(help, contains('[ --format (json|yaml) ]'));
     expect(help, contains('[ (-t|--tag (release|preview))+ ]'));

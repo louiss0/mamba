@@ -92,22 +92,7 @@ Matcher matchRegistry(
   List<AccessorExpectation>? accessors,
   List<CommandExpectation>? commands,
 }) {
-  List<Matcher> matchFlags(
-    List<FlagExpectation>? flags, {
-    required bool includesHelp,
-  }) => [
-    if (includesHelp)
-      isA<RegistryFlag>()
-          .having((flag) => flag.name, 'name', 'help')
-          .having((flag) => flag.short, 'short', 'h')
-          .having((flag) => flag.defaultValue, 'default', false)
-          .having((flag) => flag.negatable, 'negatable', false)
-          .having((flag) => flag.hidden, 'hidden', false)
-          .having(
-            (flag) => flag.description,
-            'description',
-            'Show this help message.',
-          ),
+  List<Matcher> matchFlags(List<FlagExpectation>? flags) => [
     for (final expected in flags ?? const <FlagExpectation>[])
       isA<RegistryFlag>()
           .having((flag) => flag.name, 'name', expected.$1)
@@ -205,7 +190,7 @@ Matcher matchRegistry(
       .having(
         (command) => command.flags,
         'flags',
-        unorderedEquals(matchFlags(expected.flags, includesHelp: true)),
+        unorderedEquals(matchFlags(expected.flags)),
       )
       .having(
         (command) => command.options,
@@ -236,7 +221,7 @@ Matcher matchRegistry(
       .having(
         (registry) => registry.flags,
         'flags',
-        unorderedEquals(matchFlags(flags, includesHelp: true)),
+        unorderedEquals(matchFlags(flags)),
       )
       .having((registry) => registry.options, 'options', matchOptions(options))
       .having(
@@ -467,7 +452,7 @@ void main() {
               NormalPositional.optional('destination'),
             ],
             flags: [
-              BooleanFlag('verbose', short: 'v', description: 'Show details.'),
+              BooleanFlag('verbose', short: 'V', description: 'Show details.'),
               BooleanFlag('internal', hidden: true),
             ],
             options: [
@@ -483,7 +468,7 @@ void main() {
       expect(help, contains('Commands\n\nrun Run the tool.'));
       expect(help, contains('Flags'));
       expect(help, contains('[ -h|--help ] Show this help message.'));
-      expect(help, contains('[ -v|--verbose ] Show details.'));
+      expect(help, contains('[ -V|--verbose ] Show details.'));
       expect(help, contains('Options'));
       expect(help, contains('[ -o|--output OUTPUT ] Output path.'));
       expect(help, contains('[ --format FORMAT ]'));
@@ -795,11 +780,7 @@ void main() {
         ).toRecord();
         final group = record.commands!.single;
         final run = group.commands!.single;
-        expect(group.flags!.map((flag) => flag.name), [
-          'shared',
-          'local',
-          'help',
-        ]);
+        expect(group.flags!.map((flag) => flag.name), ['shared', 'local']);
         expect(group.options!.map((option) => option.name), [
           'shared-path',
           'local-path',
@@ -807,7 +788,7 @@ void main() {
         expect(group.persistentFlags, isNull);
         expect(group.persistentOptions, isNull);
         expect(group.accessors!.single.name, 'config');
-        expect(run.flags!.map((flag) => flag.name), ['shared', 'help']);
+        expect(run.flags!.map((flag) => flag.name), ['shared']);
         expect(run.options!.single.name, 'shared-path');
         expect(run.accessors!.single.name, 'config');
       });
@@ -1389,7 +1370,7 @@ void main() {
           flags: [
             CountFlag(
               'verbose',
-              short: 'v',
+              short: 'V',
               description: 'Increase verbosity.',
             ),
             CountFlag(
@@ -1419,7 +1400,7 @@ void main() {
             flags: [
               (
                 'verbose',
-                short: 'v',
+                short: 'V',
                 defaultValue: null,
                 negatable: null,
                 hidden: false,
@@ -2073,7 +2054,7 @@ void main() {
       );
 
       expect(registry.flags, [color, verbose]);
-      expect(MambaBuiltInFlags.help.short, 'h');
+      expect(registry.applicableFlags, [color, verbose]);
       expect(registry.options, [name, tag]);
       expect(registry.mandatoryPositionals, [source]);
       expect(registry.discretionaryPositionals, [target]);
@@ -2241,11 +2222,11 @@ void main() {
         );
 
         final get = registry.commandRegistries.single.commandRegistries.single;
-        expect(get.applicableFlags, [localColor, MambaBuiltInFlags.help]);
+        expect(get.applicableFlags, [localColor]);
       });
 
       test('parses help after selecting the command path', () {
-        final verbose = CountFlag('verbose', short: 'v');
+        final verbose = CountFlag('verbose', short: 'V');
         final registry = CommandRegistry.create(
           'tool',
           'Tool command.',
@@ -2281,7 +2262,7 @@ void main() {
         );
 
         expect(
-          registry.registryForArguments([
+          Parser(registry).registryForArguments([
             'config',
             '--file',
             'settings.json',
@@ -2417,7 +2398,7 @@ void main() {
         'build_release-candidate',
         'Tool command.',
         flags: [
-          BooleanFlag('dry_run-candidate', short: 'v'),
+          BooleanFlag('dry_run-candidate', short: 'V'),
           BooleanFlag('dry-run'),
           BooleanFlag('dry-run2'),
         ],
@@ -2521,8 +2502,8 @@ void main() {
         () => CommandRegistry.create(
           'tool',
           'Tool command.',
-          flags: [BooleanFlag('verbose', short: 'v')],
-          options: [IntOption('version', short: 'v')],
+          flags: [BooleanFlag('verbose', short: 'V')],
+          options: [IntOption('count', short: 'V')],
         ),
         throwsA(isA<MambaRegistryError>()),
       );
@@ -2648,7 +2629,7 @@ void main() {
 
     test('reports token lengths for every registered input shape', () {
       final color = BooleanFlag('color', short: 'c', negatable: true);
-      final verbose = CountFlag('verbose', short: 'v');
+      final verbose = CountFlag('verbose', short: 'V');
       final file = StringOption('file', short: 'f');
       final port = PairIntOption('port', short: 'p');
       final registry = CommandRegistry.create(
@@ -2664,17 +2645,17 @@ void main() {
         ],
       );
 
-      expect(registry.registeredInputTokenLength('--file'), 2);
-      expect(registry.registeredInputTokenLength('--file=value'), 1);
-      expect(registry.registeredInputTokenLength('-f'), 2);
-      expect(registry.registeredInputTokenLength('--port'), 2);
-      expect(registry.registeredInputTokenLength('-p'), 2);
-      expect(registry.registeredInputTokenLength('--server.host'), 2);
-      expect(registry.registeredInputTokenLength('--color'), 1);
-      expect(registry.registeredInputTokenLength('--no-color'), 1);
-      expect(registry.registeredInputTokenLength('-cv'), 1);
-      expect(registry.registeredInputTokenLength('--missing'), isNull);
-      expect(registry.registeredInputTokenLength('-x'), isNull);
+      expect(Parser.registeredInputTokenLength(registry, '--file'), 2);
+      expect(Parser.registeredInputTokenLength(registry, '--file=value'), 1);
+      expect(Parser.registeredInputTokenLength(registry, '-f'), 2);
+      expect(Parser.registeredInputTokenLength(registry, '--port'), 2);
+      expect(Parser.registeredInputTokenLength(registry, '-p'), 2);
+      expect(Parser.registeredInputTokenLength(registry, '--server.host'), 2);
+      expect(Parser.registeredInputTokenLength(registry, '--color'), 1);
+      expect(Parser.registeredInputTokenLength(registry, '--no-color'), 1);
+      expect(Parser.registeredInputTokenLength(registry, '-cV'), 1);
+      expect(Parser.registeredInputTokenLength(registry, '--missing'), isNull);
+      expect(Parser.registeredInputTokenLength(registry, '-x'), isNull);
     });
 
     test('exports typed defaults and positional cardinality', () {
@@ -2840,8 +2821,8 @@ void main() {
       );
 
       expect(registry.commandRegistries.single.commandAliases, ['co', 'check']);
-      expect(registry.registryForArguments(['co']).name, 'checkout');
-      expect(registry.registryForArguments(['check']).name, 'checkout');
+      expect(Parser(registry).registryForArguments(['co']).name, 'checkout');
+      expect(Parser(registry).registryForArguments(['check']).name, 'checkout');
     });
 
     test('rejects duplicate aliases on one command', () {
@@ -3190,18 +3171,50 @@ void main() {
         () => CommandRegistry.create(
           'tool',
           'Tool command.',
-          options: [StringOption('output', short: 'V')],
+          options: [StringOption('output', short: 'v')],
         ),
         throwsA(isA<MambaRegistryError>()),
       );
     });
 
-    test('accepts Mamba\'s own built-in declarations', () {
+    test('rejects reserved controls in descendants and accessor roots', () {
+      for (final short in ['h', 'v']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool.',
+            commands: [
+              TestGroupCommand(
+                'group',
+                [TestCommand('run', 'Run.')],
+                'Group.',
+                propagatedFlags: [CountFlag('debug', short: short)],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+      for (final name in ['help', 'version']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool.',
+            accessors: [
+              AccessorListOption(name, [AccessorStringOption('value')]),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+
+    test('accepts reusable ordinary built-in declarations', () {
       expect(
         () => CommandRegistry.create(
           'tool',
           'Tool command.',
-          flags: [MambaBuiltInFlags.verbose, MambaBuiltInFlags.version],
+          flags: [MambaBuiltInFlags.verbose, MambaBuiltInFlags.dryRun],
         ),
         returnsNormally,
       );

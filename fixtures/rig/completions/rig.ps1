@@ -16,6 +16,8 @@ $script:Mamba007200690067VariadicHandlers = New-Object "System.Collections.Gener
 $script:Mamba007200690067Inputs['root'] = @(
     [PSCustomObject]@{ Spelling = '--help'; Description = 'Show this help message.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $true }
     [PSCustomObject]@{ Spelling = '-h'; Description = 'Show this help message.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $true }
+    [PSCustomObject]@{ Spelling = '--version'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
+    [PSCustomObject]@{ Spelling = '-v'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     )
 $script:Mamba007200690067Children['root'] = @(
     [PSCustomObject]@{ Name = 'rig'; Canonical = 'rig'; Description = 'Completion fixture.' }
@@ -24,6 +26,8 @@ $script:Mamba007200690067PositionalSlots['root'] = @{}
 $script:Mamba007200690067Inputs['root.rig'] = @(
     [PSCustomObject]@{ Spelling = '--help'; Description = 'Show this help message.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $true }
     [PSCustomObject]@{ Spelling = '-h'; Description = 'Show this help message.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $true }
+    [PSCustomObject]@{ Spelling = '--version'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
+    [PSCustomObject]@{ Spelling = '-v'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     )
 $script:Mamba007200690067Children['root.rig'] = @(
     [PSCustomObject]@{ Name = 'deploy'; Canonical = 'deploy'; Description = 'Deploy a build.' }
@@ -34,6 +38,8 @@ $script:Mamba007200690067PositionalSlots['root.rig'] = @{}
 $script:Mamba007200690067Inputs['root.rig.deploy'] = @(
     [PSCustomObject]@{ Spelling = '--help'; Description = 'Show this help message.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $true }
     [PSCustomObject]@{ Spelling = '-h'; Description = 'Show this help message.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $true }
+    [PSCustomObject]@{ Spelling = '--version'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
+    [PSCustomObject]@{ Spelling = '-v'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     [PSCustomObject]@{ Spelling = '--dry-run'; Description = 'Report without deploying.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     [PSCustomObject]@{ Spelling = '--no-dry-run'; Description = 'Report without deploying.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     [PSCustomObject]@{ Spelling = '--retries'; Description = 'Retry a failed deploy.'; IsFlag = $true; IsCount = $true; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
@@ -65,6 +71,8 @@ $script:Mamba007200690067VariadicHandlers['root.rig.deploy'] = [PSCustomObject]@
 $script:Mamba007200690067Inputs['root.rig.status'] = @(
     [PSCustomObject]@{ Spelling = '--help'; Description = 'Show this help message.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $true }
     [PSCustomObject]@{ Spelling = '-h'; Description = 'Show this help message.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $true }
+    [PSCustomObject]@{ Spelling = '--version'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
+    [PSCustomObject]@{ Spelling = '-v'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     [PSCustomObject]@{ Spelling = '--watch'; Description = 'Keep watching.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     [PSCustomObject]@{ Spelling = '-w'; Description = 'Keep watching.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     )

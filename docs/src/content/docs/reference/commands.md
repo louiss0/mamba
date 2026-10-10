@@ -87,7 +87,7 @@ final class GitCommand extends GroupCommand {
 
   static const verbose = CountFlag(
     'verbose',
-    short: 'v',
+    short: 'V',
     description: 'Increase output verbosity.',
   );
 

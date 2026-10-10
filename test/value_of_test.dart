@@ -103,12 +103,12 @@ void main() {
 
     test('rejects a missing non-null read on a help-only parse', () {
       final required = StringOption.required('label');
-      final valueOf = Parser(
+      final result = Parser(
         CommandRegistry.create('tool', 'Tool.', options: [required]),
-      ).parse(['--help']).$2;
+      ).parse(['--help']);
 
-      expect(valueOf(MambaBuiltInFlags.help), isTrue);
-      expect(() => valueOf(required), throwsStateError);
+      expect(result.help, isTrue);
+      expect(() => result.$2(required), throwsStateError);
     });
 
     test('retained readers remain bound to their original parse', () {

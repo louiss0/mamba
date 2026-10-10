@@ -1,5 +1,28 @@
 # Migration
 
+## Unreleased: parser-owned help/version controls
+
+Help (`--help`, `-h`) and version (`--version`, `-v`) are recognized by every
+parser without registered declarations. Verbosity now uses `--verbose` / `-V`.
+Update verbose bundles from `-vv` to `-VV` and prefixes such as `-vo=file` to
+`-Vo=file`. The registry rejects input names `help` and `version` and short
+aliases `h` and `v`; `V` is available to ordinary declarations.
+
+Remove `MambaBuiltInFlags.help` and `.version` registrations and handle reads.
+Read `ParsedArguments.help` and `.version` instead. Token detection methods
+`isHelp`, `isVersion`, and `isControl` now belong to `Parser`.
+
+Argument-aware registry helpers move to the parser: use
+`Parser(registry).resolveCommandPath(...)` and `.registryForArguments(...)`,
+or `Parser.registeredInputTokenLength(registry, token, next: next)` for token
+widths. Structural registry path lookup and declaration validation remain.
+
+Registry records contain only declared inputs. `MambaHelpFormatter` and all
+completion converters add `Parser.controlFlags` metadata so help/version
+remain visible at every command scope. Custom help renderers can use this
+metadata too. Separate-value ownership checks are inlined in the parser;
+`lib/src/token_ownership.dart` is removed.
+
 ## Unreleased: command instance reuse
 
 Command instances are no longer claimed by one configured executor or limited

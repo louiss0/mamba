@@ -16,7 +16,7 @@ final class DeployCommand extends Command {
 
   static const verbosity = CountFlag(
     'verbose',
-    short: 'v',
+    short: 'V',
     description: 'Increase output verbosity.',
   );
 
@@ -70,7 +70,7 @@ CountFlag(
 ```
 
 A count flag returns `int`. It starts at `0` and increments for each
-occurrence, including repeated short aliases such as `-vv`.
+occurrence, including repeated short aliases such as `-VV`.
 
 ## Registration scope
 
@@ -85,15 +85,19 @@ Mamba provides these reusable declarations:
 
 | Declaration | Spelling | Value |
 | --- | --- | --- |
-| `MambaBuiltInFlags.help` | `--help`, `-h` | `bool` |
 | `MambaBuiltInFlags.dryRun` | `--dry-run` | `bool` |
-| `MambaBuiltInFlags.verbose` | `--verbose`, `-v` | `int` |
-| `MambaBuiltInFlags.version` | `--version`, `-V` | `bool` |
+| `MambaBuiltInFlags.verbose` | `--verbose`, `-V` | `int` |
 
-The executor supplies verbose and version globally. Help is built into command
-registries. Register `MambaBuiltInFlags.dryRun` through `Executor.flags` when
-the application supports dry-run behavior. Avoid registering inputs with
-reserved names or short aliases in a scope where they collide.
+The executor supplies verbose globally. Register `MambaBuiltInFlags.dryRun`
+through `Executor.flags` when the application supports dry-run behavior.
+
+Help (`--help`, `-h`) and version (`--version`, `-v`) are intrinsic parser
+controls, not declarations. Read `ParsedArguments.help` and `.version` rather
+than `valueOf`. Every parser accepts them without registration, including in
+short bundles. The registry rejects declarations claiming their long names or
+short aliases. `Parser.isHelp`, `.isVersion`, and `.isControl` identify their
+tokens; `Parser.controlFlags` supplies metadata for help and completions.
+Registry records describe ordinary declared inputs only.
 
 ## Conflicts and presence
 

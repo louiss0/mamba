@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:mamba/built_in_flags.dart';
 import 'package:mamba/command.dart';
 import 'package:mamba/context.dart';
 import 'package:mamba/errors.dart';
@@ -65,11 +64,6 @@ abstract interface class MambaExecutor<T> {
 }
 
 final class Executor {
-  static final List<Flag<Object?>> _defaultFlags = [
-    MambaBuiltInFlags.verbose,
-    MambaBuiltInFlags.version,
-  ];
-
   new(
     this.name,
     this.shortDescription,
@@ -185,7 +179,7 @@ final class _Execution {
         executor.name,
         executor.shortDescription,
         longDescription: executor.longDescription,
-        flags: [...Executor._defaultFlags, ...executor.flags],
+        flags: executor.flags,
         options: executor.options,
         accessors: executor.accessors,
         commands: executor.commands,
@@ -199,13 +193,14 @@ final class _Execution {
   final String _version;
   final List<Command> commands;
   final CommandRegistry _registry;
+  late final _parser = Parser(_registry);
   Future<MambaExecutionResult> execute(
     List<String> args, {
     required Future<ProcessedStandardInput?> Function() readStandardInput,
   }) async {
     final CommandResolution explicit;
     try {
-      explicit = _registry.resolveCommandPath(
+      explicit = _parser.resolveCommandPath(
         args,
         defaultTarget: _defaultTarget,
       );
@@ -223,9 +218,11 @@ final class _Execution {
         : _registry.descendant(selectedPath);
     ParsedArguments parsed;
     try {
-      parsed = Parser(
-        _registry,
-      ).parse(args, defaultPath: selectedPath, defaultTarget: _defaultTarget);
+      parsed = _parser.parse(
+        args,
+        defaultPath: selectedPath,
+        defaultTarget: _defaultTarget,
+      );
     } on Exception catch (error, trace) {
       return _failure(
         MambaExecutionPhase.parse,
@@ -371,11 +368,15 @@ final class _Execution {
             scope;
         continue;
       }
-      if (MambaBuiltInFlags.isControl(token)) return true;
+      if (Parser.isControl(token)) return true;
       final next = index + 1 < args.length ? args[index + 1] : null;
       final length =
-          scope.registeredInputTokenLength(token, next: next) ??
-          _defaultTarget(scope).registeredInputTokenLength(token, next: next);
+          Parser.registeredInputTokenLength(scope, token, next: next) ??
+          Parser.registeredInputTokenLength(
+            _defaultTarget(scope),
+            token,
+            next: next,
+          );
       if (length != null) index += length - 1;
     }
     return false;

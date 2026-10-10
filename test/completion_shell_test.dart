@@ -257,11 +257,11 @@ foreach (\$case in @(
         final registry = CommandRegistry.create(
           'probe',
           'Exact choices.',
-          flags: [BooleanFlag('verbose', short: 'v')],
+          flags: [BooleanFlag('verbose', short: 'V')],
           options: [option],
         );
         final script = ToBashCompletionConverter(registry.toRecord()).convert();
-        for (final prefix in ['--format=', '-o=', '-vo=']) {
+        for (final prefix in ['--format=', '-o=', '-Vo=']) {
           final output = _bashCompletionOutput(script, [
             'probe',
             prefix,

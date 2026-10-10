@@ -11,7 +11,7 @@ final class ForceCommand extends Command {
 }
 final class CountCommand extends Command {
   new() : super(flags: [verbose]);
-  static const verbose = CountFlag('verbose', short: 'v');
+  static const verbose = CountFlag('verbose', short: 'V');
   @override
   String get name => 'build';
   @override
