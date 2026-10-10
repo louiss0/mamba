@@ -91,7 +91,6 @@ final class Executor {
            ? null
            : List.unmodifiable(defaultCommandPath) {
     _execution = _Execution(this);
-    _execution.bindMetadata();
   }
 
   late final _Execution _execution;
@@ -193,9 +192,9 @@ final class _Execution {
         defaultCommandPath: executor.defaultCommandPath,
       ) {
     _validateGroupDefaults(_registry);
+    _assignCompletion(commands, _registry.toRecord());
   }
   final HelpFormatter _help;
-  void bindMetadata() => _assignCompletion(commands, _registry.toRecord());
   final MambaContext _context;
   final String _version;
   final List<Command> commands;
