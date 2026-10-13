@@ -84,7 +84,7 @@ final class InputCommand extends Command with HookRunner {
 /// Removes the SGR sequences a help formatter writes.
 ///
 /// Every suite that asserts on help needs this, and the pattern is the same
-/// one [FormattedString] requires, so it is defined once here rather than
+/// one `FormattedString` requires, so it is defined once here rather than
 /// re-declared per file.
 String stripAnsi(String value) =>
     value.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');

@@ -9,19 +9,37 @@ import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/system_process.dart' as system_process;
 
+/// The success or recoverable failure returned by [Executor.fake].
+///
+/// A result describes Mamba's output delivery, not captured application effects.
+/// Configuration errors and Dart [Error]s are not converted into these results.
 sealed class MambaExecutionResult {
   const new();
+
+  /// The process status: zero on success and nonzero on failure.
   int get exitCode;
 }
 
+/// A successful invocation, including help and version requests.
 final class MambaSuccessResult extends MambaExecutionResult {
+  /// Records optional output without adding a newline.
   const new(this.output);
+
+  /// Text returned by the command or controls, or `null` for no output.
   final String? output;
   @override
   int get exitCode => 0;
 }
 
+/// A recoverable invocation failure with phase, path, and stack-trace metadata.
+///
+/// [output] may be non-null when the command succeeded but a post-hook failed.
+/// The first observed persistent post-hook exception owns the failure result;
+/// other concurrent hooks may still be running after it is returned.
 final class MambaFailureResult extends MambaExecutionResult {
+  /// Records a failure; [exitCode] must be nonzero.
+  ///
+  /// Executor-produced statuses come from [MambaException.exitCode].
   new({required this.exitCode, required this.error, this.output}) {
     if (exitCode == 0) {
       throw ArgumentError.value(exitCode, 'exitCode', 'must be non-zero');
@@ -29,20 +47,44 @@ final class MambaFailureResult extends MambaExecutionResult {
   }
   @override
   final int exitCode;
+
+  /// Successful command output retained when a subsequent post-hook fails.
   final String? output;
+
+  /// The failure that determined this result's message and exit status.
   final MambaExecutionException error;
+
+  /// The user-facing message from the normalized exception.
   String get message => error.exception.message;
 }
 
+/// The lifecycle phase in which a recoverable invocation exception occurred.
 enum MambaExecutionPhase {
+  /// Command-path resolution or input parsing and validation.
   parse,
+
+  /// Sequential setup by a group on the selected command path.
   prePersistentRun,
+
+  /// Setup by the selected command.
   preRun,
+
+  /// The selected command's application behavior.
   run,
+
+  /// Success-only post-processing by the selected command.
   postRun,
+
+  /// The concurrent persistent post-hook batch.
   postPersistentRun,
 }
 
+/// A recoverable exception annotated with its lifecycle phase and command path.
+///
+/// A thrown [MambaException] is retained as [exception]. Other caught exceptions
+/// are normalized to a [MambaException] using their string representation and
+/// status 1; their original stack trace remains available. Dart [Error]s escape
+/// execution instead of being wrapped.
 final class MambaExecutionException implements Exception {
   new({
     required this.phase,
@@ -50,16 +92,37 @@ final class MambaExecutionException implements Exception {
     required this.stackTrace,
     required List<String> commandPath,
   }) : commandPath = List.unmodifiable(commandPath);
+
+  /// The phase that failed.
   final MambaExecutionPhase phase;
+
+  /// The retained or normalized user-facing exception.
   final MambaException exception;
+
+  /// The stack trace captured at the original throw site.
   final StackTrace stackTrace;
+
+  /// The immutable canonical path including the application name.
+  ///
+  /// A persistent-hook failure identifies its owning group, not the selected
+  /// leaf. Failures before command resolution identify the application root.
   final List<String> commandPath;
 }
 
+/// Internal detection of operating-system closed-pipe failures.
+///
+/// This helper is not exported by `package:mamba/mamba.dart`.
 bool isClosedPipeFileSystemException(FileSystemException error) =>
     system_process.isClosedPipeFileSystemException(error);
 
+/// A configured execution adapter for returned results or process delivery.
 abstract interface class MambaExecutor<T> {
+  /// Executes already-tokenized [args], excluding the executable name.
+  ///
+  /// Recoverable exceptions produce [MambaFailureResult] through a fake adapter,
+  /// or stderr and a nonzero process status through a production adapter. Dart
+  /// [Error]s escape. Calls may overlap or reenter; command instances and context
+  /// are shared, so applications must coordinate mutable state and effects.
   Future<T> execute(List<String> args);
 }
 
@@ -67,7 +130,16 @@ abstract interface class MambaExecutor<T> {
 ///
 /// No ordinary flags are registered by default. Help and version are intrinsic
 /// [Parser] controls; other flags must be supplied by the application.
+///
+/// Construction validates the entire command tree and default paths and throws
+/// [MambaRegistryError] synchronously for invalid declarations. The version must
+/// be a Semantic Version 2.0.0 string, such as `1.2.3` or `1.2.3-beta.1`.
+///
+/// Adapters created by [fake] and [create] share this configuration's retained
+/// context and command instances. State is not reset between invocations. Use
+/// fresh commands and context in separate configurations for isolation.
 final class Executor {
+  /// Configures an application and validates its command tree before execution.
   new(
     this.name,
     this.shortDescription,
@@ -92,16 +164,38 @@ final class Executor {
   }
 
   late final _Execution _execution;
+
+  /// The application name used in help and completion metadata, not argv paths.
   final String name;
+
+  /// The application's brief help description.
   final String shortDescription;
   final String _version;
+
+  /// Detailed application help, or `null` for no extended description.
   final String? longDescription;
+
+  /// Immutable root accessor declarations available at every command scope.
   final List<AccessorListOption> accessors;
+
+  /// Immutable, explicitly registered global flags; empty by default.
   final List<Flag<Object?>> flags;
+
+  /// Immutable root options available at every command scope.
   final List<Option<Object?>> options;
+
+  /// The command path selected when no root child is explicitly named.
+  ///
+  /// Excludes the application name. Help describes the explicit scope instead.
   final List<String>? defaultCommandPath;
+
+  /// The immutable list of root commands.
   final List<Command> commands;
+
+  /// The supplied shared context, or `null` when an internal context is created.
   final MambaContext? context;
+
+  /// The supplied renderer, or `null` to use [MambaHelpFormatter].
   final HelpFormatter? helpFormatter;
   static final RegExp _semanticVersion = RegExp(
     r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
@@ -116,17 +210,38 @@ final class Executor {
     throw MambaRegistryError('version must be a Semantic Version 2.0.0 value');
   }
 
-  /// Creates an executor that returns results without process side effects.
+  /// Creates an adapter returning results instead of delivering process output.
   ///
-  /// Supply [standardInput] to test a command that reads piped input in its
-  /// [HookRunner.preRun] method.
+  /// Mamba does not read stdin, write stdout/stderr, or set the process exit code
+  /// through this adapter. Commands and hooks still run: their own file, network,
+  /// terminal, and other effects are not captured or mocked.
+  ///
+  /// Supply [standardInput] to test piped input in [HookRunner.preRun]. Omission
+  /// supplies `null`. This adapter shares retained context with other adapters.
+  ///
+  /// ```dart
+  /// final result = await Executor('tool', 'A tool.', '1.0.0', [])
+  ///     .fake().execute(['--version']);
+  /// switch (result) {
+  ///   case MambaSuccessResult(:final output):
+  ///     print(output); // tool 1.0.0
+  ///   case MambaFailureResult(:final message):
+  ///     print(message);
+  /// }
+  /// ```
   MambaExecutor<MambaExecutionResult> fake({
     ProcessedStandardInput? standardInput,
   }) => _FakeExecutor(_execution, () async => standardInput);
 
   /// Creates a process-facing executor.
   ///
-  /// Reads and writes the current Dart process.
+  /// Reads piped stdin when the selected command has [HookRunner] setup. Writes
+  /// returned output unchanged to stdout and recoverable failure messages to
+  /// stderr. A failure sets the process exit code; success leaves its existing
+  /// value unchanged. This adapter does not terminate the process.
+  ///
+  /// Call this at the executable entry point. Application-owned effects still
+  /// run, and Dart [Error]s are not converted to process failures.
   MambaExecutor<void> create() {
     final process = system_process.SystemMambaProcess();
     return _CreateExecutor(_execution, process);

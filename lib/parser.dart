@@ -5,10 +5,20 @@ import 'package:mamba/src/input_validation.dart' as validation;
 import 'package:mamba/src/suggestion.dart' as suggestion;
 import 'package:mamba/src/choice_spelling.dart';
 
+/// A recoverable rejection of command-line syntax or supplied input values.
 class MambaParseException extends MambaException {
   new(super.message, {super.exitCode});
 }
 
+/// One parsed invocation: canonical command path, typed reader, and raw trailing args.
+///
+/// The positional fields are the path excluding the application name, an
+/// invocation-bound [ValueOf], and an immutable list after the first `--`.
+/// Trailing strings do not satisfy positional declarations. Named `help` and
+/// `version` fields identify intrinsic controls, not registered input handles.
+///
+/// Control requests bypass some validation and defaults; an unsupplied non-null
+/// handle may not be readable. See [Parser.parse] and [ValueOf].
 typedef ParsedArguments = (
   List<String> command,
   ValueOf valueOf,
@@ -17,8 +27,12 @@ typedef ParsedArguments = (
   bool version,
 });
 
-/// Parses one command line into identity-keyed typed input values.
+/// A parser for already-tokenized arguments, without command execution or I/O.
+///
+/// Construct a validated [CommandRegistry] first. Parse results retain input
+/// identity: read them using the same declarations that built the registry.
 final class Parser {
+  /// Uses an existing, validated command tree for parsing and resolution.
   new(this._registry);
   final CommandRegistry _registry;
 
@@ -28,6 +42,7 @@ final class Parser {
   static const _versionShort = 'v';
 
   /// Intrinsic controls advertised by help and completion consumers.
+  ///
   /// These records are metadata, not registered input declarations.
   static const List<RegistryFlag> controlFlags = [
     (
@@ -48,12 +63,18 @@ final class Parser {
     ),
   ];
 
+  /// Whether [token] is exactly `--help` or `-h`.
   static bool isHelp(String token) =>
       token == '--$_helpName' || token == '-$_helpShort';
 
+  /// Whether [token] is exactly `--version` or `-v`.
   static bool isVersion(String token) =>
       token == '--$_versionName' || token == '-$_versionShort';
 
+  /// Whether [token] names or contains a help/version control spelling.
+  ///
+  /// This lexical check does not validate a short bundle or establish whether
+  /// another input owns the token as a value. Use [parse] for actual validation.
   static bool isControl(String token) =>
       isHelp(token) || isVersion(token) || _clusteredControl(token);
 
@@ -66,6 +87,11 @@ final class Parser {
   }
 
   /// Resolves command tokens while skipping values owned by applicable inputs.
+  ///
+  /// [args] excludes the application name. Resolution stops at the first `--`
+  /// or control token. [defaultTarget] optionally supplies a scope whose input
+  /// syntax also owns values, without changing the explicit command path.
+  /// Unknown ordinary tokens are left for [parse] to validate.
   CommandResolution resolveCommandPath(
     List<String> args, {
     CommandRegistry Function(CommandRegistry)? defaultTarget,
@@ -113,10 +139,16 @@ final class Parser {
     );
   }
 
+  /// The explicitly resolved registry for [args], without default dispatch.
   CommandRegistry registryForArguments(List<String> args) =>
       resolveCommandPath(args).registry;
 
-  /// The width of a declared input token or an intrinsic control token.
+  /// The number of tokens owned by a declared input or intrinsic control.
+  ///
+  /// Returns `null` for unrecognized syntax, 1 for inline values and switches,
+  /// or 2 for a separate-value option. [next] determines separate-value ownership
+  /// when available. A missing next token still returns 2 for an option; this
+  /// helper does not validate that supply is complete or content is acceptable.
   static int? registeredInputTokenLength(
     CommandRegistry registry,
     String token, {
@@ -183,7 +215,22 @@ final class Parser {
   /// the remaining tokens are skipped rather than rejected, so
   /// `--typo --help` fails while `--help --typo` succeeds. This is deliberate —
   /// an invocation that is only asking for help is answered, not corrected —
-  /// but it does mean validation depends on argument order.
+  /// but it does mean validation depends on argument order. Entire short bundles
+  /// are still validated, so `-hx` does not suppress an unknown `x`.
+  ///
+  /// [tokens] excludes the application name and is not shell-split here.
+  /// [defaultPath] selects a canonical path relative to the root; [defaultTarget]
+  /// lets resolution recognize inputs owned by a default scope. Neither invokes
+  /// commands or hooks. The first `--` starts a separate raw trailing list.
+  ///
+  /// Throws [MambaParseException] for invalid syntax, missing required input, or
+  /// failed content/relationship validation, and [MambaApplicationNameException]
+  /// when the root application name is supplied as a command. Invalid low-level
+  /// paths can raise registry lookup errors.
+  ///
+  /// On help/version requests, required, relationship, positional, and trailing
+  /// validation and some defaults are bypassed. Do not assume every non-null
+  /// handle can be read from such a result; [ValueOf] may throw [StateError].
   ParsedArguments parse(
     List<String> tokens, {
     List<String>? defaultPath,
@@ -726,7 +773,7 @@ final class Parser {
     );
   }
 
-  /// Every child command [term] could plausibly have meant.
+  /// Every child command a mistyped command token could plausibly have meant.
   ///
   /// A positional is left out on purpose: its name belongs to whoever declared
   /// it and only the parser matches against it, so offering one would point a

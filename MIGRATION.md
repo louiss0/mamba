@@ -1,5 +1,28 @@
 # Migration
 
+## Unreleased: curated main library exports
+
+`package:mamba/mamba.dart` now explicitly exports application authoring,
+input handles, context, execution/results/errors, prompt helpers, custom-help
+APIs, parser/registry metadata, and completion converters. Clix (except its
+colliding `Input` name), Chalk, and YAML remain intentional convenience exports.
+
+The main entry point no longer exports these implementation helpers:
+
+- `RegExpValidated`, `ChoiceValidated`, `NumericRangeValidated`,
+  `NumericStepValidated`, and `DefaultValue`;
+- `RepeatedPositionalDefinition`, `RepeatableOptionDefinition`, and
+  `PairedOptionsDefinition`;
+- `RegistryPositionalCardinality`, `valueKindOf`, `CommandHelp`, and
+  `isClosedPipeFileSystemException`.
+
+Use concrete declarations and their exported handle types, `ValueOf` for reads,
+`PairedOptions`/`SelectedOptions` for groups, `HelpFormatter`/`GroupHelp` for help
+customization, and `RegistryValueKind` for typed metadata. Dedicated source
+imports are unchanged, but these helpers are not supported extension points of
+the main entry point. No parsing or execution behavior changes with this export
+restriction. See the explicit `show` lists in `lib/mamba.dart` for the inventory.
+
 ## Unreleased: explicit ordinary flag registration
 
 The executor no longer registers ordinary flags by default. To retain
@@ -82,8 +105,10 @@ effects after execution returns. Later failures, including `Error`s, are
 consumed and do not replace the result.
 
 Rename references to `MambaExecutionError` to `MambaExecutionException`. This
-metadata type implements `Exception` and retains the original hook exception,
-phase, canonical command path, and stack trace.
+metadata type implements `Exception` and retains the phase, canonical command
+path, and original stack trace. A thrown `MambaException` is retained; another
+caught exception is normalized to a `MambaException` with its string message and
+status 1, rather than preserving the original exception object.
 
 Replace `MambaFailureResult.errors` with the single required `error` field.
 Change constructor arguments from `errors: [error]` to `error: error`, and

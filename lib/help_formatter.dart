@@ -5,6 +5,7 @@ import 'registry.dart';
 import 'parser.dart';
 import 'src/choice_spelling.dart';
 
+/// The default help palette, exposed for custom formatter composition.
 abstract final class MambaColors {
   static final yellow = chalk.hex('#D3C85E');
   static final bright = chalk.hex('#B3CD58');
@@ -105,29 +106,40 @@ extension type EntryDescriptionString._(FormattedString string)
 }
 
 /// The customization boundary for rendering a [CommandRegistry] as help text.
+///
+/// Implement [format] and [formatLongDescription], or extend [MambaHelpFormatter]
+/// to retain the default layout. Formatting helpers produce ANSI-styled fragments;
+/// raw text must be styled before constructing [RequiredString] or [OptionalString].
 abstract class HelpFormatter {
+  /// Styles a required grammar fragment and surrounds it with angle brackets.
   RequiredString formatIntoRequiredString(String string) =>
       RequiredString(string.red);
 
+  /// Styles an optional grammar fragment and surrounds it with square brackets.
   OptionalString formatIntoOptionalString(String string) =>
       OptionalString(string.dimGray);
 
+  /// Styles a help-section heading using the default palette.
   SectionTitleString formatIntoSectionTitle(String string) =>
       SectionTitleString(string);
 
+  /// Styles a help-entry description using the default palette.
   EntryDescriptionString formatIntoEntryDescription(String string) =>
       EntryDescriptionString(string);
 
+  /// Joins mutually exclusive alternatives into a styled grammar fragment.
   OrString formatIntoOrString(
     String primaryMember,
     Iterable<String> alternativeMembers,
   ) => OrString(primaryMember, alternativeMembers);
 
+  /// Joins members that must be supplied together into a styled fragment.
   PairString formatIntoPairString(
     String primaryMember,
     Iterable<String> pairMembers,
   ) => PairString(primaryMember, pairMembers);
 
+  /// Joins independently selectable members into a styled fragment.
   SelectionString formatIntoSelectionString(
     String primaryMember,
     Iterable<String> selectableMembers,
@@ -140,7 +152,10 @@ abstract class HelpFormatter {
   String format(CommandRegistry registry);
 }
 
-/// The formatter and the registry an [Executor] resolved an invocation to.
+/// The internal formatter/registry bridge assigned to a selected group.
+///
+/// Applications customize [HelpFormatter] or implement [GroupHelp] instead;
+/// this bridge is not exported by `package:mamba/mamba.dart`.
 ///
 /// It is how a group answers a question it has no inputs for. A group
 /// selected without a child under it has nothing of its own to run, so it
@@ -164,6 +179,7 @@ final class CommandHelp implements GroupHelp {
 /// The output contains usage, an optional long description, and non-empty
 /// Arguments, Flags, Accessor flags, Options, and Commands sections. Hidden
 /// inputs are accepted by Mamba but omitted from this formatter's output.
+/// Intrinsic help/version controls are included without registered declarations.
 final class MambaHelpFormatter extends HelpFormatter {
   @override
   void formatLongDescription(StringBuffer buffer, String longDescription) {

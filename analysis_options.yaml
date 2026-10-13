@@ -25,6 +25,8 @@ linter:
     - no_dynamic_casts
     - no_raw_types
     - strict_top_level_inference
+    # API references must resolve in the declaration's documentation scope.
+    - comment_references
 
 # For more information about the core and recommended set of lints, see
 # https://dart.dev/go/core-lints

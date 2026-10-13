@@ -9,15 +9,30 @@ export 'completion_command.dart'
     show CompletionCommand, CompletionFileWriter, ShellCompletion;
 export 'processed_standard_input.dart' show ProcessedStandardInput;
 
-/// Metadata used by the parser, registry, help, and completion integrations.
+/// The name and help text of a declared command-line input.
 abstract interface class InputDefinition {
+  /// The declaration name, without leading dashes.
+  ///
+  /// Names are letter-led words separated by single hyphens or underscores.
+  /// Accessor paths join independently valid names with dots. Help and version
+  /// names and their short aliases are reserved.
   String get name;
+
+  /// The optional description displayed in help and completion metadata.
   String? get description;
 }
 
+/// A retained scalar or aggregate declaration readable through [ValueOf].
+///
+/// Keep the same instance used when registering the input or group; creating
+/// another declaration with an equal name does not produce a valid handle.
 abstract interface class ParsedValue<T>;
 
 /// An identity-based, typed handle for a parsed command value.
+///
+/// The declaration family is closed: applications use the concrete input types
+/// rather than adding new value codecs. Register a declaration before reading
+/// it through [ValueOf].
 sealed class Input<T> implements InputDefinition, ParsedValue<T> {
   const new();
 
@@ -25,36 +40,64 @@ sealed class Input<T> implements InputDefinition, ParsedValue<T> {
   Type get outputType => T;
 }
 
+/// A declaration that must be supplied and reads as a non-null [T].
 abstract interface class RequiredInput<T> implements Input<T>;
 
+/// A declaration that reads as `null` when omitted.
 abstract interface class OptionalInput<T> implements Input<T?>;
 
+/// A declaration that reads as a non-null [T], including when omitted.
 abstract interface class DefaultedInput<T> implements Input<T>;
 
+/// Internal validation metadata for whole-content regular-expression checks.
+///
+/// This mixin is not exported by `package:mamba/mamba.dart`.
 mixin RegExpValidated {
+  /// The pattern that must match the entire supplied string.
   RegExp get regex;
+
+  /// A pattern accepting every string, including empty and multiline values.
   static final RegExp anyToken = RegExp(r'[\s\S]*');
 }
 
-/// Opt in to exact enum-owned CLI choice spellings instead of [Enum.name].
+/// An enum-owned, exact CLI spelling instead of the enum member's `name`.
+///
+/// Implement this on an enum to opt in. Spellings are case-sensitive and must
+/// be unique among the choices offered by a declaration. Member names are not
+/// accepted as implicit aliases after opting in.
 abstract interface class MambaEnumValue {
+  /// The exact text accepted for this enum member.
   String get value;
 }
 
+/// Internal metadata for the enum members offered by a choice declaration.
 mixin ChoiceValidated<T extends Enum> {
+  /// The nonempty, immutable offered choices with unique CLI spellings.
   List<T> get choices;
 }
 
+/// Internal metadata for inclusive numeric bounds.
 mixin NumericRangeValidated<T extends num> {
+  /// The inclusive lower bound, or `null` for no lower bound.
   T? get min;
+
+  /// The inclusive upper bound, or `null` for no upper bound.
   T? get max;
 }
 
+/// Internal metadata for finite decimal increments anchored at the lower bound.
 mixin NumericStepValidated {
+  /// The finite positive increment, or `null` for no step constraint.
+  ///
+  /// A non-null step requires both finite, ordered bounds. Accepted values are
+  /// increments from the minimum, with floating-point tolerance applied by the
+  /// parser; an unreachable maximum is not an accepted stepped value.
   double? get step;
 }
 
+/// Internal metadata for a declaration's fallback value.
 abstract interface class DefaultValue<T> {
+  /// The value used only when the declaration is omitted.
   T get defaultValue;
 }
 
@@ -76,6 +119,11 @@ void _validateRepeatedTimes(int times) {
   }
 }
 
+/// A value assigned by its position before the first `--` delimiter.
+///
+/// Positionals are allocated in declaration order, not by validator matching.
+/// A supplied regex must match the entire assigned token. The default accepts
+/// empty and whitespace-containing strings; shell tokenization is already done.
 sealed class Positional<T> extends Input<T> with RegExpValidated {
   new(this.name, {this.description, RegExp? regex})
     : _regex = regex ?? RegExpValidated.anyToken;
@@ -88,28 +136,36 @@ sealed class Positional<T> extends Input<T> with RegExpValidated {
   RegExp get regex => _regex;
 }
 
+/// A positional that must receive at least one token.
 sealed class MandatoryPositional<T> extends Positional<T>
     implements RequiredInput<T> {
   new(super.name, {super.description, super.regex});
 }
 
+/// A positional that may be omitted, returning null or a declared default.
 sealed class DiscretionaryPositional<T> extends Positional<T> {
   new(super.name, {super.description, super.regex});
 }
 
+/// A positional whose omitted value is `null`.
 sealed class OptionalPositional<T> extends DiscretionaryPositional<T?>
     implements OptionalInput<T> {
   new(super.name, {super.description, super.regex});
 }
 
+/// A positional whose omitted value is its declared default.
 sealed class DefaultedPositional<T> extends DiscretionaryPositional<T>
     implements DefaultedInput<T> {
   new(super.name, {super.description, super.regex});
 }
 
+/// A required string positional validated against an optional whole-token regex.
+///
+/// Use [optional] when omission should read as `null` instead of failing.
 final class NormalPositional extends MandatoryPositional<String> {
   new(super.name, {super.description, super.regex});
 
+  /// Declares a string positional that reads as `null` when omitted.
   static OptionalPositional<String> optional(
     String name, {
     String? description,
@@ -121,11 +177,17 @@ final class _OptionalNormalPositional extends OptionalPositional<String> {
   new(super.name, {super.description, super.regex});
 }
 
+/// A required positional that resolves an exact spelling to an enum member.
+///
+/// Offered choices must be nonempty and have unique spellings. Ordinary enums
+/// use their member names; [MambaEnumValue] enums use their declared values.
+/// Choices are copied into an immutable list.
 final class ChoicePositional<T extends Enum> extends MandatoryPositional<T>
     with ChoiceValidated<T> {
   new(super.name, {super.description, required List<T> choices})
     : choices = List.unmodifiable(choices);
 
+  /// Declares an enum positional that reads as `null` when omitted.
   static OptionalPositional<T> optional<T extends Enum>(
     String name, {
     String? description,
@@ -136,6 +198,9 @@ final class ChoicePositional<T extends Enum> extends MandatoryPositional<T>
     choices: choices,
   );
 
+  /// Declares an enum positional with an offered [defaultValue] for omission.
+  ///
+  /// Registry creation rejects a default that is not in [choices].
   static DefaultedPositional<T> withDefault<T extends Enum>(
     String name, {
     String? description,
@@ -179,12 +244,18 @@ final class _DefaultedChoicePositional<T extends Enum>
   final T defaultValue;
 }
 
+/// Internal cardinality and immutable-storage metadata for repeated positionals.
 abstract interface class RepeatedPositionalDefinition
     implements InputDefinition {
   int get times;
   Object freezeValues(List<Object> values);
 }
 
+/// A required positional collecting one to [times] values into an immutable list.
+///
+/// [times] is a positive finite maximum, not an exact count. Allocation reserves
+/// one token for each following required positional before assigning this list.
+/// A validator rejects assigned values; it never discovers a boundary.
 sealed class RepeatedPositional<T> extends MandatoryPositional<List<T>>
     implements RepeatedPositionalDefinition {
   new(super.name, {super.description, super.regex, this.times = 1}) {
@@ -197,9 +268,16 @@ sealed class RepeatedPositional<T> extends MandatoryPositional<List<T>>
       List.unmodifiable(values.cast<T>());
 }
 
+/// A required, finite list of string positionals.
+///
+/// Each assigned token must match the supplied whole-token regex. See
+/// [RepeatedPositional] for allocation and maximum-cardinality rules.
 final class RepeatedStringPositional extends RepeatedPositional<String> {
   new(super.name, {super.description, super.regex, super.times = 1});
 
+  /// Declares a finite string list that reads as `null` when omitted.
+  ///
+  /// [times] must be positive; supplied lists are immutable.
   static OptionalPositional<List<String>> optional(
     String name, {
     String? description,
@@ -227,6 +305,10 @@ final class _OptionalRepeatedStringPositional
       List.unmodifiable(values.cast<String>());
 }
 
+/// A required, finite list of enum positionals using exact choice spellings.
+///
+/// Supplied lists and retained choices are immutable. See [ChoicePositional]
+/// for spelling rules and [RepeatedPositional] for token allocation.
 final class RepeatedChoicePositional<T extends Enum>
     extends RepeatedPositional<T>
     with ChoiceValidated<T> {
@@ -237,6 +319,7 @@ final class RepeatedChoicePositional<T extends Enum>
     super.times = 1,
   }) : choices = List.unmodifiable(choices);
 
+  /// Declares a finite enum list that reads as `null` when omitted.
   static OptionalPositional<List<T>> optional<T extends Enum>(
     String name, {
     String? description,
@@ -249,6 +332,10 @@ final class RepeatedChoicePositional<T extends Enum>
     times: times,
   );
 
+  /// Declares a finite enum list with an immutable fallback for omission.
+  ///
+  /// Every [defaultValue] member must be in [choices], and the default list
+  /// must fit within [times]. Explicit values replace the default list.
   static DefaultedPositional<List<T>> withDefault<T extends Enum>(
     String name, {
     String? description,
@@ -311,11 +398,20 @@ final class _DefaultedRepeatedChoicePositional<T extends Enum>
       List.unmodifiable(values.cast<T>());
 }
 
+/// Validation for the separate raw arguments after the first `--` delimiter.
+///
+/// Trailing arguments never satisfy ordinary positionals and are passed to
+/// [Command.run] as immutable strings, not read through [ValueOf]. Omission is
+/// always allowed. Without a variadic declaration, trailing strings are accepted
+/// without content validation.
 sealed class Variadic {
   const new({this.description});
   final String? description;
 }
 
+/// A trailing-argument validator accepting any number of whole-regex matches.
+///
+/// The default regex accepts every string. Later `--` tokens are literal values.
 final class NormalVariadic extends Variadic with RegExpValidated {
   new({super.description, RegExp? regex})
     : regex = regex ?? RegExpValidated.anyToken;
@@ -323,6 +419,10 @@ final class NormalVariadic extends Variadic with RegExpValidated {
   final RegExp regex;
 }
 
+/// A trailing-argument validator accepting at most one offered enum spelling.
+///
+/// The command still receives the raw spelling as a string, not an enum value.
+/// See [MambaEnumValue] for custom spellings.
 class ChoiceVariadic<T extends Enum> extends Variadic with ChoiceValidated<T> {
   new({super.description, required List<T> choices})
     : choices = List.unmodifiable(choices);
@@ -330,6 +430,11 @@ class ChoiceVariadic<T extends Enum> extends Variadic with ChoiceValidated<T> {
   final List<T> choices;
 }
 
+/// A valueless named switch, read as a boolean or occurrence count.
+///
+/// Long supply uses `--name`; a short alias uses `-x`. Flag-only short bundles
+/// are supported. Flags do not accept equals-attached values. Hidden flags are
+/// accepted normally but omitted from help and completion candidates.
 sealed class Flag<T> extends Input<T> {
   const new(
     this.name, {
@@ -345,6 +450,11 @@ sealed class Flag<T> extends Input<T> {
   final bool hidden;
 }
 
+/// A switch that reads as true when supplied and [defaultValue] when omitted.
+///
+/// [negatable] enables `--no-name`, which reads as false. The generated spelling
+/// must not collide with another declaration. When repeated, the last explicit
+/// occurrence wins.
 final class BooleanFlag extends Flag<bool> implements DefaultedInput<bool> {
   const new(
     super.name, {
@@ -354,14 +464,29 @@ final class BooleanFlag extends Flag<bool> implements DefaultedInput<bool> {
     this.defaultValue = false,
     this.negatable = false,
   });
+
+  /// The value read when neither positive nor negative spelling is supplied.
   final bool defaultValue;
+
+  /// Whether the generated `--no-name` spelling is accepted.
   final bool negatable;
 }
 
+/// A switch that counts explicit occurrences and reads as zero when omitted.
+///
+/// Each occurrence in a short bundle counts, so `-VV` contributes two when
+/// `V` is this declaration's short alias.
 final class CountFlag extends Flag<int> implements DefaultedInput<int> {
   const new(super.name, {super.short, super.description, super.hidden});
 }
 
+/// A named value supplied with `--name value` or `--name=value`.
+///
+/// Short aliases accept `-x value` and `-x=value`. In a mixed short bundle the
+/// value-taking option must be last and use equals supply, such as `-Vo=file`.
+/// Option-looking string values require inline supply, such as `--label=--help`.
+/// A hidden declaration remains accepted but is omitted from advertised help
+/// and completion candidates.
 sealed class Option<T> extends Input<T> {
   const new(
     this.name, {
@@ -379,6 +504,7 @@ sealed class Option<T> extends Input<T> {
   final bool hidden;
 }
 
+/// A named scalar value whose last explicit occurrence wins.
 sealed class SingleOption<T> extends Option<T> {
   const new(
     super.name, {
@@ -389,12 +515,24 @@ sealed class SingleOption<T> extends Option<T> {
   });
 }
 
+/// An optional string option that reads as `null` when omitted.
+///
+/// A regex must match the entire string, not just a substring. Without a regex,
+/// empty, whitespace-containing, and multiline strings are accepted.
+///
+/// ```dart
+/// final label = StringOption.withDefault('label', defaultValue: 'untitled');
+/// final token = StringOption.required('token', regex: RegExp(r'.+'));
+/// ```
+///
+/// Use [required] to reject omission or [withDefault] to supply a fallback.
 final class StringOption extends SingleOption<String?>
     with RegExpValidated
     implements OptionalInput<String> {
   new(super.name, {RegExp? regex, super.short, super.description, super.hidden})
     : _regex = regex ?? RegExpValidated.anyToken;
 
+  /// Declares a non-null string option that must be explicitly supplied.
   static RequiredOption<String> required(
     String name, {
     RegExp? regex,
@@ -409,6 +547,10 @@ final class StringOption extends SingleOption<String?>
     hidden: hidden,
   );
 
+  /// Declares a non-null string option with a fallback for omission.
+  ///
+  /// Registry creation rejects [defaultValue] unless it matches the entire
+  /// [regex], when a regex is supplied.
   static DefaultedOption<String> withDefault(
     String name, {
     required String defaultValue,
@@ -447,6 +589,7 @@ final class _DefaultedStringOption extends DefaultedOption<String>
   final RegExp regex;
 }
 
+/// A scalar option that rejects omission and reads as a non-null [T].
 sealed class RequiredOption<T> extends SingleOption<T>
     implements RequiredInput<T> {
   const new(super.name, {super.short, super.description, super.hidden})
@@ -463,6 +606,10 @@ final class _RequiredStringOption extends RequiredOption<String>
   RegExp get regex => _regex;
 }
 
+/// An optional signed-decimal integer with inclusive [min] and [max] bounds.
+///
+/// Omission reads as `null`. Bounds may be omitted, but a supplied minimum must
+/// not exceed the maximum. Hexadecimal and exponent syntax are not accepted.
 final class IntOption extends SingleOption<int?>
     with NumericRangeValidated<int>
     implements OptionalInput<int> {
@@ -475,6 +622,7 @@ final class IntOption extends SingleOption<int?>
     super.hidden,
   });
 
+  /// Declares an integer option that must be supplied within inclusive bounds.
   static RequiredOption<int> required(
     String name, {
     int? min,
@@ -493,6 +641,10 @@ final class IntOption extends SingleOption<int?>
 
   @override
   final int? min;
+
+  /// Declares an integer option whose omitted value is [defaultValue].
+  ///
+  /// Registry creation rejects a default outside the inclusive bounds.
   static DefaultedOption<int> withDefault(
     String name, {
     required int defaultValue,
@@ -552,6 +704,12 @@ final class _RequiredIntOption extends RequiredOption<int>
   final int? max;
 }
 
+/// An optional finite decimal with inclusive bounds and an optional step.
+///
+/// Omission reads as `null`. Signed integer or decimal syntax is accepted;
+/// exponent notation, NaN, and infinity are not. Bounds must be finite and
+/// ordered. A [step] must be finite and positive and requires both [min] and
+/// [max]; accepted increments start at [min], not zero.
 final class DoubleOption extends SingleOption<double?>
     with NumericRangeValidated<double>, NumericStepValidated
     implements OptionalInput<double> {
@@ -565,6 +723,7 @@ final class DoubleOption extends SingleOption<double?>
     super.hidden,
   });
 
+  /// Declares a required decimal using finite inclusive bounds and step rules.
   static RequiredOption<double> required(
     String name, {
     double? min,
@@ -587,6 +746,10 @@ final class DoubleOption extends SingleOption<double?>
   final double? min;
   @override
   final double? max;
+
+  /// Declares a decimal whose omitted value is [defaultValue].
+  ///
+  /// The default must be finite and satisfy the inclusive bounds and step.
   static DefaultedOption<double> withDefault(
     String name, {
     required double defaultValue,
@@ -654,6 +817,10 @@ final class _RequiredDoubleOption extends RequiredOption<double>
   final double? step;
 }
 
+/// An optional named enum value that reads as `null` when omitted.
+///
+/// Choices are copied into an immutable, nonempty list with unique spellings.
+/// Matching is exact and case-sensitive; see [MambaEnumValue] for custom text.
 final class ChoiceOption<T extends Enum> extends SingleOption<T?>
     with ChoiceValidated<T>
     implements OptionalInput<T> {
@@ -665,6 +832,7 @@ final class ChoiceOption<T extends Enum> extends SingleOption<T?>
     super.hidden,
   }) : choices = List.unmodifiable(choices);
 
+  /// Declares an enum option that must be supplied using an offered spelling.
   static RequiredOption<T> required<T extends Enum>(
     String name, {
     required List<T> choices,
@@ -679,6 +847,7 @@ final class ChoiceOption<T extends Enum> extends SingleOption<T?>
     hidden: hidden,
   );
 
+  /// Declares an enum option whose omitted value is the offered [defaultValue].
   static DefaultedOption<T> withDefault<T extends Enum>(
     String name, {
     required List<T> choices,
@@ -713,6 +882,7 @@ final class _RequiredChoiceOption<T extends Enum> extends RequiredOption<T>
   final List<T> choices;
 }
 
+/// A scalar option that returns a non-null fallback when omitted.
 sealed class DefaultedOption<T> extends SingleOption<T>
     implements DefaultedInput<T> {
   const new(super.name, {super.short, super.description, super.hidden});
@@ -736,11 +906,17 @@ final class _DefaultedChoiceOption<T extends Enum> extends DefaultedOption<T>
   final T defaultValue;
 }
 
+/// Internal accumulation and duplicate-policy metadata for repeated options.
 abstract interface class RepeatableOptionDefinition implements InputDefinition {
   bool get unique;
   Object appendValue(Object value, Object? existing);
 }
 
+/// An optional named list, collected in supply order and immutable when read.
+///
+/// Omission reads as `null`, not an empty list. Each occurrence supplies one
+/// value. Use a concrete type's `required` or `withDefault` creation method for
+/// non-null list handles.
 sealed class RepeatableOption<T> extends Option<List<T>?>
     implements OptionalInput<List<T>>, RepeatableOptionDefinition {
   const new(super.name, {super.short, super.description, super.hidden});
@@ -752,6 +928,9 @@ sealed class RepeatableOption<T> extends Option<List<T>?>
       List.unmodifiable([...?existing as List<T>?, value as T]);
 }
 
+/// A named list requiring at least one explicit value.
+///
+/// [ValueOf] returns an immutable list in supply order.
 sealed class RequiredRepeatableOption<T> extends Option<List<T>>
     implements RequiredInput<List<T>>, RepeatableOptionDefinition {
   const new(super.name, {super.short, super.description, super.hidden})
@@ -764,6 +943,10 @@ sealed class RequiredRepeatableOption<T> extends Option<List<T>>
       List.unmodifiable([...?existing as List<T>?, value as T]);
 }
 
+/// A named list with an immutable default used only when omitted.
+///
+/// Explicit occurrences replace, rather than extend, the default list. An empty
+/// default is allowed and remains a readable, non-null immutable list.
 sealed class DefaultedRepeatableOption<T> extends Option<List<T>>
     implements
         DefaultedInput<List<T>>,
@@ -786,11 +969,15 @@ sealed class DefaultedRepeatableOption<T> extends Option<List<T>>
       List.unmodifiable([...?existing as List<T>?, value as T]);
 }
 
+/// An optional list of strings, each checked against a whole-content regex.
+///
+/// See [RepeatableOption] for omission and ordering rules.
 final class RepeatableStringOption extends RepeatableOption<String>
     with RegExpValidated {
   new(super.name, {RegExp? regex, super.short, super.description, super.hidden})
     : regex = regex ?? RegExpValidated.anyToken;
 
+  /// Declares an immutable string list requiring at least one occurrence.
   static RequiredRepeatableOption<String> required(
     String name, {
     RegExp? regex,
@@ -805,6 +992,9 @@ final class RepeatableStringOption extends RepeatableOption<String>
     hidden: hidden,
   );
 
+  /// Declares a string list whose omission uses an immutable [defaultValue].
+  ///
+  /// Each default must satisfy [regex]. Explicit occurrences replace the list.
   static DefaultedRepeatableOption<String> withDefault(
     String name, {
     required List<String> defaultValue,
@@ -850,6 +1040,9 @@ final class _RequiredRepeatableStringOption
   final RegExp regex;
 }
 
+/// An optional immutable list of signed-decimal integers within inclusive bounds.
+///
+/// Each occurrence supplies one integer; omission reads as `null`.
 final class RepeatableIntOption extends RepeatableOption<int>
     with NumericRangeValidated<int> {
   const new(
@@ -861,6 +1054,7 @@ final class RepeatableIntOption extends RepeatableOption<int>
     super.hidden,
   });
 
+  /// Declares an integer list requiring at least one in-range occurrence.
   static RequiredRepeatableOption<int> required(
     String name, {
     int? min,
@@ -879,6 +1073,10 @@ final class RepeatableIntOption extends RepeatableOption<int>
 
   @override
   final int? min;
+
+  /// Declares an integer list with an immutable, in-range default for omission.
+  ///
+  /// Explicit occurrences replace [defaultValue], rather than extend it.
   static DefaultedRepeatableOption<int> withDefault(
     String name, {
     required List<int> defaultValue,
@@ -934,6 +1132,9 @@ final class _RequiredRepeatableIntOption extends RequiredRepeatableOption<int>
   final int? max;
 }
 
+/// An optional immutable list of finite decimals with inclusive bounds and steps.
+///
+/// Each occurrence follows [DoubleOption]'s numeric syntax and validation rules.
 final class RepeatableDoubleOption extends RepeatableOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
@@ -946,6 +1147,7 @@ final class RepeatableDoubleOption extends RepeatableOption<double>
     super.hidden,
   });
 
+  /// Declares a decimal list requiring at least one valid occurrence.
   static RequiredRepeatableOption<double> required(
     String name, {
     double? min,
@@ -968,6 +1170,11 @@ final class RepeatableDoubleOption extends RepeatableOption<double>
   final double? min;
   @override
   final double? max;
+
+  /// Declares a decimal list with an immutable, validated fallback for omission.
+  ///
+  /// All defaults must satisfy the finite bounds and step. Explicit occurrences
+  /// replace [defaultValue], rather than extend it.
   static DefaultedRepeatableOption<double> withDefault(
     String name, {
     required List<double> defaultValue,
@@ -1033,6 +1240,10 @@ final class _RequiredRepeatableDoubleOption
   final double? step;
 }
 
+/// An optional immutable list of enum values using exact offered spellings.
+///
+/// [unique] rejects duplicate explicitly supplied choices instead of silently
+/// deduplicating them. It also requires defaults without duplicates.
 final class RepeatableChoiceOption<T extends Enum> extends RepeatableOption<T>
     with ChoiceValidated<T> {
   new(
@@ -1044,6 +1255,9 @@ final class RepeatableChoiceOption<T extends Enum> extends RepeatableOption<T>
     this.unique = false,
   }) : choices = List.unmodifiable(choices);
 
+  /// Declares an enum list requiring at least one offered choice.
+  ///
+  /// [unique] rejects duplicate supplied values when enabled.
   static RequiredRepeatableOption<T> required<T extends Enum>(
     String name,
     List<T> choices, {
@@ -1060,6 +1274,10 @@ final class RepeatableChoiceOption<T extends Enum> extends RepeatableOption<T>
     unique: unique,
   );
 
+  /// Declares an enum list with an immutable fallback of offered choices.
+  ///
+  /// Explicit values replace [defaultValue]. When [unique] is enabled, both
+  /// default and supplied lists must contain no duplicate choices.
   static DefaultedRepeatableOption<T> withDefault<T extends Enum>(
     String name,
     List<T> choices, {
@@ -1120,6 +1338,10 @@ final class _RequiredRepeatableChoiceOption<T extends Enum>
   final bool unique;
 }
 
+/// Internal group-validation and aggregate-storage metadata.
+///
+/// Applications declare [PairedOptions] or [SelectedOptions], not implementations
+/// of this interface. It is not exported by `package:mamba/mamba.dart`.
 abstract interface class PairedOptionsDefinition {
   List<PairOption<Object?>> get options;
   String? get description;
@@ -1128,12 +1350,17 @@ abstract interface class PairedOptionsDefinition {
 }
 
 /// A group whose members must either all be supplied or all be omitted.
+///
+/// Read the retained group through [ValueOf] to obtain an immutable map keyed
+/// by member name. An omitted optional group reads as an empty map. Members
+/// cannot be read individually through [ValueOf].
 final class PairedOptions<T extends Object>
     implements PairedOptionsDefinition, ParsedValue<Map<String, T>> {
   new(List<PairOption<T>> options, {this.description})
     : options = List.unmodifiable(options),
       required = false;
 
+  /// Declares a group whose every member must be supplied.
   new required(List<PairOption<T>> options, {this.description})
     : options = List.unmodifiable(options),
       required = true;
@@ -1162,6 +1389,10 @@ Map<String, T> _valuesFrom<T extends Object>(
     if (parsed.containsKey(option)) option.name: parsed[option] as T,
 });
 
+/// A named value readable only through its paired or selected aggregate group.
+///
+/// Members use ordinary option syntax and validators, but are not independently
+/// readable handles. A scalar member cannot be supplied more than once.
 sealed class PairOption<T> implements InputDefinition {
   const new(this.name, {required this.short, this.description});
   @override
@@ -1171,6 +1402,7 @@ sealed class PairOption<T> implements InputDefinition {
   final String? description;
 }
 
+/// A grouped string option with optional whole-content regex validation.
 final class PairStringOption extends PairOption<String> with RegExpValidated {
   new(super.name, {RegExp? regex, super.short, super.description})
     : regex = regex ?? RegExpValidated.anyToken;
@@ -1178,6 +1410,7 @@ final class PairStringOption extends PairOption<String> with RegExpValidated {
   final RegExp regex;
 }
 
+/// A grouped signed-decimal integer with inclusive optional bounds.
 final class PairIntOption extends PairOption<int>
     with NumericRangeValidated<int> {
   const new(super.name, {this.min, this.max, super.short, super.description});
@@ -1187,6 +1420,7 @@ final class PairIntOption extends PairOption<int>
   final int? max;
 }
 
+/// A grouped finite decimal using [DoubleOption]'s bounds and step rules.
 final class PairDoubleOption extends PairOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
@@ -1205,6 +1439,7 @@ final class PairDoubleOption extends PairOption<double>
   final double? step;
 }
 
+/// A grouped enum option using exact, case-sensitive offered spellings.
 final class PairChoiceOption<T extends Enum> extends PairOption<T>
     with ChoiceValidated<T> {
   new(super.name, {required List<T> choices, super.short, super.description})
@@ -1213,10 +1448,14 @@ final class PairChoiceOption<T extends Enum> extends PairOption<T>
   final List<T> choices;
 }
 
+/// A grouped option collecting explicit occurrences into an immutable list.
+///
+/// The list is read as one member of the containing group's map.
 sealed class RepeatablePairOption<T> extends PairOption<List<T>> {
   const new(super.name, {super.short, super.description});
 }
 
+/// A grouped string list with whole-content validation for each occurrence.
 final class RepeatablePairStringOption extends RepeatablePairOption<String>
     with RegExpValidated {
   new(super.name, {RegExp? regex, super.short, super.description})
@@ -1225,6 +1464,7 @@ final class RepeatablePairStringOption extends RepeatablePairOption<String>
   final RegExp regex;
 }
 
+/// A grouped list of signed-decimal integers within inclusive optional bounds.
 final class RepeatablePairIntOption extends RepeatablePairOption<int>
     with NumericRangeValidated<int> {
   const new(super.name, {this.min, this.max, super.short, super.description});
@@ -1234,6 +1474,7 @@ final class RepeatablePairIntOption extends RepeatablePairOption<int>
   final int? max;
 }
 
+/// A grouped decimal list using [DoubleOption]'s bounds and step rules.
 final class RepeatablePairDoubleOption extends RepeatablePairOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
@@ -1252,13 +1493,24 @@ final class RepeatablePairDoubleOption extends RepeatablePairOption<double>
   final double? step;
 }
 
-/// A named collection of pair options that resolves to a map of supplied values.
+/// A selection of named options resolving to an immutable map of supplied values.
+///
+/// By default, zero or more members may be supplied; omission reads as an empty
+/// map. [SelectedOptions.required] requires at least one member. [single] limits
+/// either form to at most one member, making the required form exactly-one.
+/// Read the group through [ValueOf], not its individual members.
+///
+/// ```dart
+/// final format = SelectedOptions<String>.required(
+///   [PairStringOption('json'), PairStringOption('text')], single: true);
+/// ```
 final class SelectedOptions<T extends Object>
     implements PairedOptionsDefinition, ParsedValue<Map<String, T>> {
   new(List<PairOption<T>> options, {this.description, this.single = false})
     : options = List.unmodifiable(options),
       required = false;
 
+  /// Declares a selection requiring at least one member, or exactly one if single.
   new required(
     List<PairOption<T>> options, {
     this.description,
@@ -1268,6 +1520,8 @@ final class SelectedOptions<T extends Object>
 
   @override
   final String? description;
+
+  /// Whether at most one member may be explicitly supplied.
   final bool single;
   @override
   final bool required;
@@ -1291,6 +1545,7 @@ sealed class AccessorOption implements InputDefinition {
   String? get description;
 }
 
+/// A typed accessor leaf supplied through its containing dotted path.
 sealed class AccessorPrimitiveOption<T> extends Input<T>
     implements AccessorOption {
   const new(this.name, {this.description});
@@ -1300,6 +1555,13 @@ sealed class AccessorPrimitiveOption<T> extends Input<T>
   final String? description;
 }
 
+/// An accessor tree readable as an immutable map, including when empty.
+///
+/// Supply leaves with dotted paths such as `--database.port=5432`. Retain root,
+/// nested-container, and leaf declarations to read any of them through [ValueOf].
+/// Optional omitted leaves are absent from aggregate maps and read as `null`.
+/// Required and defaulted leaves keep their own omission rules. Hidden containers
+/// suppress advertisement of their entire subtree, not parsing.
 final class AccessorListOption extends Input<Map<String, Object?>>
     implements AccessorOption {
   new(
@@ -1317,11 +1579,16 @@ final class AccessorListOption extends Input<Map<String, Object?>>
   final List<AccessorOption> options;
 }
 
+/// An optional string leaf with whole-content regex validation.
+///
+/// Omission reads as `null`; use [required] or [withDefault] for non-null handles.
 final class AccessorStringOption extends AccessorPrimitiveOption<String?>
     with RegExpValidated
     implements OptionalInput<String> {
   new(super.name, {super.description, RegExp? regex})
     : _regex = regex ?? RegExpValidated.anyToken;
+
+  /// Declares a string leaf that must be supplied through its dotted path.
   static RequiredAccessorOption<String> required(
     String name, {
     RegExp? regex,
@@ -1332,6 +1599,7 @@ final class AccessorStringOption extends AccessorPrimitiveOption<String?>
     description: description,
   );
 
+  /// Declares a string leaf with a validated fallback for omission.
   static DefaultedAccessorOption<String> withDefault(
     String name, {
     required String defaultValue,
@@ -1349,6 +1617,7 @@ final class AccessorStringOption extends AccessorPrimitiveOption<String?>
   RegExp get regex => _regex;
 }
 
+/// An accessor leaf that rejects omission and reads as a non-null [T].
 sealed class RequiredAccessorOption<T> extends AccessorPrimitiveOption<T>
     implements RequiredInput<T> {
   const new(super.name, {super.description});
@@ -1378,19 +1647,23 @@ final class _DefaultedAccessorStringOption
   final RegExp regex;
 }
 
+/// An optional signed-decimal integer leaf without range constraints.
+///
+/// Omission reads as `null`. Hexadecimal and exponent syntax are not accepted.
 final class AccessorIntOption extends AccessorPrimitiveOption<int?>
     implements OptionalInput<int> {
   const new(super.name, {super.description});
 
-  /// The syntax [Parser] accepts for an int accessor, without a range to check
-  /// against. A field rather than a getter: the pattern is fixed, and building
-  /// it per access would allocate on every parse.
+  /// The whole-token signed-decimal syntax accepted for integer leaves.
   static final RegExp syntax = RegExp(r'[+-]?\d+');
 
+  /// Declares an integer leaf that must be supplied through its dotted path.
   static RequiredAccessorOption<int> required(
     String name, {
     String? description,
   }) => _RequiredAccessorIntOption(name, description: description);
+
+  /// Declares an integer leaf whose omission reads as [defaultValue].
   static DefaultedAccessorOption<int> withDefault(
     String name, {
     required int defaultValue,
@@ -1424,18 +1697,24 @@ final class _DefaultedAccessorIntOption extends DefaultedAccessorOption<int>
   int? get max => null;
 }
 
+/// An optional finite-decimal leaf without range or step constraints.
+///
+/// Omission reads as `null`. Signed integer or decimal syntax is accepted;
+/// exponent notation, NaN, and infinity are not.
 final class AccessorDoubleOption extends AccessorPrimitiveOption<double?>
     implements OptionalInput<double> {
   const new(super.name, {super.description});
 
-  /// The syntax [Parser] accepts for a double accessor, without a range or step
-  /// to check against.
+  /// The whole-token signed-decimal syntax accepted for decimal leaves.
   static final RegExp syntax = RegExp(r'[+-]?(?:\d+\.\d+|\d+)');
 
+  /// Declares a finite-decimal leaf that must be supplied through its dotted path.
   static RequiredAccessorOption<double> required(
     String name, {
     String? description,
   }) => _RequiredAccessorDoubleOption(name, description: description);
+
+  /// Declares a decimal leaf with a finite [defaultValue] for omission.
   static DefaultedAccessorOption<double> withDefault(
     String name, {
     required double defaultValue,
@@ -1474,11 +1753,15 @@ final class _DefaultedAccessorDoubleOption
   double? get step => null;
 }
 
+/// An accessor leaf that reads as its non-null fallback when omitted.
 sealed class DefaultedAccessorOption<T> extends AccessorPrimitiveOption<T>
     implements DefaultedInput<T> {
   const new(super.name, {super.description});
 }
 
+/// An optional enum leaf using exact, case-sensitive offered spellings.
+///
+/// Omission reads as `null`. See [MambaEnumValue] for custom spelling rules.
 final class AccessorChoiceOption<T extends Enum>
     extends AccessorPrimitiveOption<T?>
     with ChoiceValidated<T>
@@ -1486,6 +1769,7 @@ final class AccessorChoiceOption<T extends Enum>
   new(super.name, {required List<T> choices, super.description})
     : choices = List.unmodifiable(choices);
 
+  /// Declares an enum leaf requiring an explicitly supplied offered spelling.
   static RequiredAccessorOption<T> required<T extends Enum>(
     String name, {
     required List<T> choices,
@@ -1496,6 +1780,7 @@ final class AccessorChoiceOption<T extends Enum>
     description: description,
   );
 
+  /// Declares an enum leaf whose omitted value is the offered [defaultValue].
   static DefaultedAccessorOption<T> withDefault<T extends Enum>(
     String name, {
     required List<T> choices,
@@ -1542,23 +1827,66 @@ final class _DefaultedAccessorChoiceOption<T extends Enum>
 ///
 /// Commands and hooks receive this function directly. Optional declarations
 /// return null when omitted; required and defaulted declarations retain their
-/// non-null output types. Reading an unregistered declaration raises StateError.
-/// The reader exposes no parsed-value collection or presence query.
+/// non-null output types on a validated invocation. Reading an unregistered
+/// declaration raises [StateError]. On help/version parses, validation and some
+/// defaults are bypassed; reading an unsupplied non-null handle can also raise
+/// [StateError]. Commands and hooks are not run for these control requests.
+///
+/// A retained reader stays bound to its original invocation, even after another
+/// execution. Lists and aggregate maps are immutable. The reader exposes no
+/// parsed-value collection or explicit-occurrence query.
 typedef ValueOf = T Function<T>(ParsedValue<T> input);
 
+/// A command's local syntax, help metadata, and application-owned behavior.
+///
+/// Subclass this type and implement [name], [shortDescription], and [run]. Retain
+/// input declarations, register them in the constructor, and read those same
+/// handles through [ValueOf]. Input lists are copied into immutable collections.
+/// Local inputs are not available to descendants; groups can propagate inputs.
+///
+/// Command instances may be reused, but their mutable state and injected help
+/// or completion metadata are shared. Use fresh instances for isolation.
 abstract class Command {
+  /// Detailed help text, or `null` for no extended description.
   final String? longDescription;
+
+  /// Additional command spellings, copied into an immutable list.
   final List<String>? aliases;
+
+  /// Required positionals assigned before discretionary positionals.
   final List<MandatoryPositional<Object?>>? mandatoryPositionals;
+
+  /// Optional or defaulted positionals assigned after mandatory positionals.
   final List<DiscretionaryPositional<Object?>>? discretionaryPositionals;
+
+  /// Validation for the separate raw trailing-argument channel after `--`.
   final Variadic? variadic;
+
+  /// Valueless switches available only when this command is selected.
   final List<Flag<Object?>>? flags;
+
+  /// Named value options available only when this command is selected.
   final List<Option<Object?>>? options;
+
+  /// All-or-none groups read through their retained [PairedOptions] handles.
   final List<PairedOptionsDefinition>? pairedOptions;
+
+  /// Selection groups read through their retained [SelectedOptions] handles.
   final List<SelectedOptions>? selectedOptions;
+
+  /// Dotted input trees available only when this command is selected.
   final List<AccessorListOption>? accessors;
+
+  /// Inputs that cannot be explicitly supplied together, keyed by input name.
+  ///
+  /// Names refer to applicable flags, options, group members, or dotted accessor
+  /// leaves, never positionals or accessor containers. Defaults do not activate
+  /// conflicts; explicit negations do. Registry construction rejects unknown
+  /// endpoints and conflicts with required inputs. Edges inherit through
+  /// compatible overrides by declaration identity, not just matching names.
   final Map<String, List<String>>? conflicts;
 
+  /// Registers immutable copies of this command's input declarations.
   new({
     this.longDescription,
     List<String>? aliases,
@@ -1580,20 +1908,52 @@ abstract class Command {
        selectedOptions = _copyList(selectedOptions),
        accessors = _copyList(accessors),
        conflicts = _copyStringLists(conflicts);
+
+  /// The canonical command spelling, without the application name.
   String get name;
+
+  /// A brief, nonempty description displayed beside this command in help.
   String get shortDescription;
+
+  /// Runs the selected command after parsing, validation, and successful setup.
+  ///
+  /// [valueOf] reads retained declarations. [args] is the immutable raw list
+  /// after the first `--`; it never supplies ordinary positionals.
+  ///
+  /// Returns text for stdout, or `null` for no output. Production delivery writes
+  /// returned text unchanged, without adding a newline. Throw [MambaException]
+  /// for a user-facing nonzero failure rather than returning an error string.
+  /// Other exceptions are normalized by the executor; Dart [Error]s escape.
+  /// Effects and mandatory resource cleanup remain application responsibilities.
   FutureOr<String?> run(ValueOf valueOf, List<String> args);
 }
 
 /// A resolved help page supplied to a group that has no selected child.
 abstract interface class GroupHelp {
+  /// Renders the resolved group help page.
   String format();
 }
 
+/// A command owning children, optional propagated inputs, and a default path.
+///
+/// Without a selected child or default, [run] returns this group's help. Through
+/// an executor, defaults are resolved before parsing and run the selected
+/// child's full lifecycle. Help describes the explicitly selected group rather
+/// than its default child.
 abstract class GroupCommand extends Command {
+  /// The child path selected when no child is explicitly named at this group.
+  ///
+  /// The path excludes this group's name and the application name. Paths may
+  /// use aliases and nested defaults, but must resolve to an executable command.
   final List<String>? defaultSubCommandPath;
+
+  /// Propagated flags available to this group and all descendants.
   final List<Flag<Object?>>? inheritedFlags;
+
+  /// Propagated options available to this group and all descendants.
   final List<Option<Object?>>? inheritedOptions;
+
+  /// The immutable list of immediate child commands.
   final List<Command> commands;
 
   /// The help machinery the executor assigns before it runs this group.
@@ -1635,6 +1995,12 @@ abstract class GroupCommand extends Command {
     return List.unmodifiable(path);
   }
 
+  /// Calls a descendant's [Command.run] directly using the supplied reader.
+  ///
+  /// [path] is relative to this group and may contain aliases. This low-level
+  /// method does not parse inputs or invoke child hooks; use an executor for a
+  /// complete invocation. Throws [MambaException] for an empty path or
+  /// [MambaCommandNotFoundException] for a missing child.
   FutureOr<String?> runChildCommand(
     List<String> path,
     ValueOf valueOf,
@@ -1668,6 +2034,10 @@ abstract class GroupCommand extends Command {
     return current!.run(valueOf, args);
   }
 
+  /// Returns assigned group help or directly calls the configured default child.
+  ///
+  /// Calling this method yourself does not parse inputs or run child hooks.
+  /// Without a default it returns `null` if no help has been assigned.
   @override
   FutureOr<String?> run(ValueOf valueOf, List<String> args) {
     final path = defaultSubCommandPath;
@@ -1680,18 +2050,48 @@ abstract class GroupCommand extends Command {
   }
 }
 
+/// Setup and success-only post-processing around a selected command's [run].
+///
+/// The executor runs [preRun], then [run], then [postRun]. A failure skips later
+/// phases, including persistent post-hooks. These hooks are not `finally`-style
+/// cleanup: mandatory cleanup belongs in application-owned `try`/`finally`.
 mixin HookRunner on Command {
+  /// Runs after persistent setup and before this command's [run].
+  ///
+  /// [context] is read-only. [input] contains piped stdin, or `null` when absent;
+  /// fake execution supplies it explicitly. Help/version requests run no hooks.
   FutureOr<void> preRun(
     ValueOf valueOf,
     MambaReadContext context,
     ProcessedStandardInput? input,
   );
+
+  /// Runs only after this command's setup and [run] succeed.
+  ///
+  /// [context] is read-only. A failure preserves any returned command output
+  /// but skips persistent post-hooks. The default implementation does nothing.
   FutureOr<void> postRun(ValueOf valueOf, MambaReadContext context) {}
 }
 
+/// Group hooks participating in the selected group's or descendant's lifecycle.
+///
+/// Persistent pre-hooks run sequentially, outermost first. Post-hooks run
+/// concurrently only after all setup, the selected command, and its ordinary
+/// post-hook succeed. Any earlier failure skips the entire post-hook batch.
+/// Post-hooks are not guaranteed cleanup and must not depend on sibling order.
 mixin PersistentHookRunner on GroupCommand {
+  /// Establishes shared mutable scalar state before selected-command setup.
+  ///
+  /// [context] is retained across executions of the configured executor.
+  /// Failures skip remaining setup, the command, and every post-hook.
   FutureOr<void> prePersistentRun(ValueOf valueOf, MambaContext context);
 
-  /// Receives the same read-only context view as ordinary command hooks.
+  /// Runs concurrently with other participating persistent post-hooks.
+  ///
+  /// [context] is read-only. Success waits for all hooks. The first observed
+  /// exception returns a failure immediately; a first observed Dart [Error]
+  /// escapes instead. Siblings are not cancelled and may continue producing
+  /// effects after execution returns. Later failures do not replace the result.
+  /// The default implementation does nothing.
   FutureOr<void> postPersistentRun(ValueOf valueOf, MambaReadContext context) {}
 }

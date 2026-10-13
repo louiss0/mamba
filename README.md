@@ -8,7 +8,7 @@ CLI's syntax and the code that implements it.
 
 [![pub package](https://img.shields.io/pub/v/mamba.svg)](https://pub.dev/packages/mamba)
 [![downloads](https://img.shields.io/pub/dm/mamba.svg)](https://pub.dev/packages/mamba)
-[![license](https://img.shields.io/github/license/louiss0/mamba.svg)](LICENSE)
+[![license](https://img.shields.io/github/license/louiss0/mamba.svg)](https://github.com/louiss0/mamba/blob/main/LICENSE)
 [![release workflow](https://github.com/louiss0/mamba/actions/workflows/publish.yml/badge.svg)](https://github.com/louiss0/mamba/actions/workflows/publish.yml)
 
 ![Mamba logo](https://raw.githubusercontent.com/louiss0/mamba/main/assets/Mamba-CLI.png)
@@ -286,8 +286,8 @@ positionals. Trailing values are not read through `valueOf`.
 Choice declarations return typed enum members. Ordinary enums retain member-name
 syntax; enums implementing `MambaEnumValue` supply exact, case-sensitive `String`
 spellings through `value`, without implicit name aliases. Offered spellings must
-be unique. See the [options reference](docs/src/content/docs/reference/options.md)
-for a compiling `implements` example and [migration guidance](MIGRATION.md).
+be unique. See the [options reference](https://mamba-docs.onrender.com/reference/options/)
+for a compiling `implements` example and [migration guidance](https://github.com/louiss0/mamba/blob/main/MIGRATION.md).
 
 ### Conflicting inputs
 
@@ -412,7 +412,7 @@ The Bash artifact requires **bash 4 or newer**; it uses associative arrays to
 keep command names scoped to their parent. macOS still ships bash 3.2 as
 `/bin/bash`, and sourcing the artifact with it prints a one-line explanation
 instead of loading. The full support table is in the [completions
-guide](https://mamba.automation/docs/guides/completions/).
+guide](https://mamba-docs.onrender.com/guides/completions/).
 
 Mamba supports these shells:
 
@@ -477,13 +477,13 @@ and verbosity mean; `--version` prints the semantic version supplied to
 ## Examples
 
 The repository includes a persisted task-list CLI in
-[`example/example.dart`](example/example.dart):
+[`example/example.dart`](https://github.com/louiss0/mamba/blob/main/example/example.dart):
 
 ```sh
 dart run example/example.dart create \
   --title "Review pull request" \
   --description "Check the parser changes"
-dart run example/example.dart list --pending
+dart run example/example.dart list --status pending
 dart run example/example.dart complete 1
 ```
 
@@ -495,7 +495,10 @@ completion command.
 
 Use `fake()` in tests instead of the production executor. It returns a
 `MambaSuccessResult` or `MambaFailureResult` rather than writing to stdout or
-stderr. Pass `standardInput` when testing a command that reads piped input in
+stderr or setting the process exit code through Mamba's delivery boundary.
+Commands and hooks still execute: file, network, terminal, and other
+application-owned effects are not captured or mocked. Inject mocks for those
+services separately. Pass `standardInput` when testing a command that reads piped input in
 `HookRunner.preRun`:
 
 ```dart
@@ -530,10 +533,13 @@ dart test
 
 The complete guides and API reference are available at
 [https://mamba-docs.onrender.com/](https://mamba-docs.onrender.com/). The
-repository source for the documentation site is in [`docs/`](docs/).
+repository source for the documentation site is in
+[`docs/`](https://github.com/louiss0/mamba/tree/main/docs).
 
-The main library entry point is [`lib/mamba.dart`](lib/mamba.dart). The public
-API is organized around these components:
+The main library entry point is
+[`lib/mamba.dart`](https://github.com/louiss0/mamba/blob/main/lib/mamba.dart).
+It uses explicit export lists for the supported application and advanced APIs.
+The public API is organized around these components:
 
 - `Command` and `GroupCommand` define the CLI surface and behavior.
 - `CommandRegistry` validates and indexes declarations.
@@ -541,6 +547,20 @@ API is organized around these components:
 - `Executor` handles dispatch, help, output, hooks, and the process boundary.
 - `HelpFormatter` renders the selected command registry.
 - Integration converters translate registry records into completion artifacts.
+- Typed input handles include their required, optional, and defaulted base types
+  so application signatures can retain precise output types.
+- `MambaContext` and its scalar key/value types support hook state.
+- `ClixInput`, `ClixSelector`, `ClixDirectoryPicker`, and `ClixSpinnerWork` provide
+  the line-input and spinner helpers used by generated components.
+- Help fragment types and `MambaColors` support custom renderers.
+- Clix (excluding its colliding `Input` name), Chalk, and YAML remain intentional
+  third-party convenience exports.
+
+The main entry point does not export validation mixins, repetition/group storage
+interfaces, `valueKindOf`, `RegistryPositionalCardinality`, `CommandHelp`, or
+`isClosedPipeFileSystemException`. These are framework plumbing, not application
+extension points. The explicit `show` lists in `lib/mamba.dart` are the complete
+Mamba-owned export inventory; dedicated source imports are unchanged.
 
 ## Development
 
@@ -550,15 +570,20 @@ For the Dart package:
 dart pub get
 dart format .
 dart analyze --fatal-infos
+dart run tool/check_api_docs.dart
 dart test
 dart run tool/check_examples.dart
 ```
+
+The API documentation checker generates dartdoc pages in a temporary directory
+and rejects warnings as well as errors, including broken links and unresolved
+references. Tests compile and execute the Dart fences in public API comments.
 
 The example checker compiles every Dart code block in this README, `docs/`,
 and `skills/`, then executes the example assertions. Context templates under
 `tool/doc_examples/` provide imports and application-owned declarations;
 a new block without a template fails the check. See
-[`tool/doc_examples/README.md`](tool/doc_examples/README.md) for the format.
+[`tool/doc_examples/README.md`](https://github.com/louiss0/mamba/blob/main/tool/doc_examples/README.md) for the format.
 
 The documentation site is an Astro Starlight project. To work on it locally:
 
@@ -569,7 +594,7 @@ pnpm dev
 ```
 
 Other documentation commands are `pnpm build`, `pnpm preview`, and `pnpm
-test`. See [`docs/README.md`](docs/README.md) for the page generator workflow.
+test`. See [`docs/README.md`](https://github.com/louiss0/mamba/blob/main/docs/README.md) for the page generator workflow.
 
 ## Contributing
 
@@ -580,4 +605,5 @@ and be checked with the documentation build.
 
 ## License
 
-Mamba is released under the [MIT License](LICENSE).
+Mamba is released under the
+[MIT License](https://github.com/louiss0/mamba/blob/main/LICENSE).

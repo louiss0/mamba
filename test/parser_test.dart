@@ -1,3 +1,4 @@
+import 'package:mamba/command.dart' show PairedOptionsDefinition;
 import 'package:mamba/mamba.dart';
 import 'package:test/test.dart';
 

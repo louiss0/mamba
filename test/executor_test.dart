@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:mamba/executor.dart' show isClosedPipeFileSystemException;
 import 'package:mamba/mamba.dart';
 import 'package:test/test.dart';
 

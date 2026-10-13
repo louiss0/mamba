@@ -10,6 +10,20 @@ typedef _ConflictEdge = ({
   InputDefinition target,
 });
 
+/// A declaration snapshot for help and completion integrations.
+///
+/// Obtain records through [CommandRegistry.toRecord] rather than constructing
+/// them manually: consumers assume valid spellings, constraints, and paths.
+/// Records contain declared inputs, not intrinsic help/version controls;
+/// completion converters and the default help renderer add those controls.
+///
+/// `commands` holds child snapshots. `flags`, `options`, and `accessors` describe
+/// applicable inputs at this scope. The nullable `persistentFlags` and
+/// `persistentOptions` fields support manually supplied propagated metadata;
+/// registry-produced records already resolve propagation and leave them null.
+/// `conflicts` names incompatible explicit occurrences, and `defaultCommandPath`
+/// is a canonical path relative to this scope. Nullable sections mean no entries.
+/// Descriptions combine short and long help; records are metadata, not handles.
 typedef RegistryRecord = ({
   String name,
   String description,
@@ -25,6 +39,12 @@ typedef RegistryRecord = ({
   Map<String, List<String>> conflicts,
   List<String>? defaultCommandPath,
 });
+
+/// Metadata for a valueless switch, without a readable declaration identity.
+///
+/// A null `defaultValue` identifies a count flag; otherwise it is the boolean
+/// fallback. `negatable` describes generated negative supply. `hidden` affects
+/// advertisement, not acceptance; `short` omits its leading dash.
 typedef RegistryFlag = ({
   String name,
   String? short,
@@ -33,6 +53,16 @@ typedef RegistryFlag = ({
   bool hidden,
   String? description,
 });
+
+/// Metadata for a named scalar or repeatable value option.
+///
+/// `valueType` is `string`, `int`, `double`, or `choice`. Nullable constraints
+/// are absent when not applicable; numeric bounds are inclusive and `step` is
+/// anchored at `min`. `choices` contains exact CLI spellings. `defaultValue`
+/// is display text, with lists comma-joined, not a lossless serialized value.
+/// `repeatable` and `unique` describe accumulation and duplicate rejection.
+/// `pairedOptions` lists paired members, is empty for selected members, and is
+/// null for ordinary options. Group-level requiredness lives in option groups.
 typedef RegistryOption = ({
   String name,
   String? short,
@@ -50,6 +80,13 @@ typedef RegistryOption = ({
   num? step,
   List<String>? pairedOptions,
 });
+
+/// Metadata for one positional declaration, including finite repetition.
+///
+/// `times` is the positive maximum when `repeatable` is true, otherwise null.
+/// Required repeated declarations need at least one value, not exactly `times`.
+/// `pattern` applies to the entire assigned token. Choices and defaults use
+/// CLI spelling text; default lists are comma-joined for display.
 typedef RegistryPositional = ({
   String name,
   bool required,
@@ -61,10 +98,18 @@ typedef RegistryPositional = ({
   String? pattern,
 });
 
+/// Internal slot-count interpretation of registry positional metadata.
+///
+/// This extension is not exported by `package:mamba/mamba.dart`.
 extension RegistryPositionalCardinality on RegistryPositional {
+  /// The maximum token slots represented by a valid positional record.
   int get slots => repeatable == true ? times! : 1;
 }
 
+/// Validation metadata for the separate raw trailing-argument channel.
+///
+/// A non-null `choices` list describes at most one offered spelling. A `pattern`
+/// validates every trailing string; absent metadata accepts raw strings.
 typedef RegistryVariadic = ({
   String? description,
   List<String>? choices,
@@ -73,8 +118,8 @@ typedef RegistryVariadic = ({
 
 /// One group of related options: a paired set or a selected set.
 ///
-/// [required] requires all paired members or at least one selected member.
-/// [single] limits a selected group to at most one member and is false for a
+/// `required` requires all paired members or at least one selected member.
+/// `single` limits a selected group to at most one member and is false for a
 /// paired group. In registry-produced records, a member's `pairedOptions` is
 /// empty for a selected group and lists the partners for a paired group.
 typedef RegistryOptionGroup = ({
@@ -83,6 +128,11 @@ typedef RegistryOptionGroup = ({
   List<String> members,
 });
 
+/// A child command snapshot using [RegistryRecord]'s metadata conventions.
+///
+/// [aliases] are additional command spellings. Paths are relative to this
+/// command. Manual construction does not validate or defensively copy supplied
+/// collections; prefer snapshots from [CommandRegistry.toRecord].
 final class RegistryCommand {
   new({
     required this.name,
@@ -116,17 +166,29 @@ final class RegistryCommand {
   final List<String>? defaultCommandPath;
 }
 
+/// The supported input value kinds used by integration metadata.
 enum RegistryValueKind {
+  /// Whole-content validated text.
   string('string'),
+
+  /// A signed-decimal integer.
   integer('int'),
+
+  /// A finite signed-decimal number.
   decimal('double'),
+
+  /// An exact offered enum spelling.
   choice('choice');
 
   const new(this.wireName);
+
+  /// The spelling used in record `valueType` fields.
   final String wireName;
 }
 
-/// One interpretation of an input's value across parsing and registry output.
+/// Internal interpretation shared by parsing and registry output.
+///
+/// This helper is not exported by `package:mamba/mamba.dart`.
 RegistryValueKind valueKindOf(InputDefinition input) {
   if (input is ChoiceValidated) return RegistryValueKind.choice;
   if (input is AccessorIntOption || input is NumericRangeValidated<int>) {
@@ -138,8 +200,15 @@ RegistryValueKind valueKindOf(InputDefinition input) {
   return RegistryValueKind.string;
 }
 
+/// A group or leaf snapshot in a dotted accessor tree.
+///
+/// A group's [options] contain nested records; a leaf has [valueType] and optional
+/// choices, defaults, and validation metadata. Use pattern matching on
+/// [RegistryAccessorGroup] and [RegistryAccessorValue] to access variant fields.
 sealed class RegistryAccessor {
   const new(this.name, this.description);
+
+  /// Creates a container snapshot with an immutable copy of [options].
   factory group({
     required String name,
     required bool hidden,
@@ -151,6 +220,11 @@ sealed class RegistryAccessor {
     description: description,
     options: options,
   );
+
+  /// Creates a leaf snapshot with an immutable copy of [choices], if supplied.
+  ///
+  /// [valueType] must be `string`, `int`, `double`, or `choice`; other spellings
+  /// throw [ArgumentError]. This factory does not validate other constraints.
   factory value({
     required String name,
     required String valueType,
@@ -174,18 +248,41 @@ sealed class RegistryAccessor {
     defaultValue: defaultValue,
     pattern: pattern,
   );
+
+  /// This path segment, without its parent path or leading dashes.
   final String name;
+
+  /// Optional help text for this node.
   final String? description;
+
+  /// The variant spelling: `group` or `value`.
   String get kind;
+
+  /// Whether a leaf must be supplied; always false for containers.
   bool get required => false;
+
+  /// Whether a container hides its subtree; null for leaves.
   bool? get hidden => null;
+
+  /// The leaf's wire value kind, or null for containers.
   String? get valueType => null;
+
+  /// Exact offered leaf spellings, or null when not applicable.
   List<String>? get choices => null;
+
+  /// Display text for the leaf's fallback, or null when absent.
   String? get defaultValue => null;
+
+  /// The leaf's whole-content regex pattern, or null when absent.
   String? get pattern => null;
+
+  /// Nested nodes, or null for leaves.
   List<RegistryAccessor>? get options => null;
 }
 
+/// An accessor container snapshot with immutable children.
+///
+/// Hiding the container suppresses advertisement of every descendant leaf.
 final class RegistryAccessorGroup extends RegistryAccessor {
   new({
     required String name,
@@ -202,6 +299,9 @@ final class RegistryAccessorGroup extends RegistryAccessor {
   final List<RegistryAccessor> options;
 }
 
+/// An accessor leaf snapshot with requiredness and value metadata.
+///
+/// Manual construction copies choices but does not validate declaration rules.
 final class RegistryAccessorValue extends RegistryAccessor {
   new({
     required String name,
@@ -215,6 +315,8 @@ final class RegistryAccessorValue extends RegistryAccessor {
        super(name, description);
   @override
   String get kind => 'value';
+
+  /// The typed value kind represented by this leaf.
   final RegistryValueKind valueKind;
   @override
   final bool required;
@@ -228,6 +330,10 @@ final class RegistryAccessorValue extends RegistryAccessor {
   final String? pattern;
 }
 
+/// An explicitly resolved command scope and the argv indices naming its path.
+///
+/// Parser-produced paths and index sets are immutable. This result does not
+/// include implicitly selected defaults or prove that all arguments are valid.
 final class CommandResolution {
   const new({
     required this.registry,
@@ -235,11 +341,17 @@ final class CommandResolution {
     required this.tokenIndices,
   });
 
+  /// The deepest explicitly selected scope, or the application root.
   final CommandRegistry registry;
+
+  /// Canonical command names excluding the application name.
   final List<String> path;
+
+  /// Indices of command tokens in the original argument list.
   final Set<int> tokenIndices;
 }
 
+/// A recoverable missing-child failure listing the available command names.
 final class MambaCommandNotFoundException extends MambaException {
   new(String name, List<String> parentPath, List<String> available)
     : super(
@@ -247,6 +359,7 @@ final class MambaCommandNotFoundException extends MambaException {
       );
 }
 
+/// A recoverable rejection of an application name supplied as a root command.
 final class MambaApplicationNameException extends MambaException {
   new(String name)
     : super(
@@ -254,6 +367,16 @@ final class MambaApplicationNameException extends MambaException {
       );
 }
 
+/// A validated command tree resolving scopes, inputs, and integration metadata.
+///
+/// Build it with [CommandRegistry.create] before using a parser or converter.
+/// Declaration errors
+/// are [MambaRegistryError]s, distinct from recoverable invocation failures.
+/// Root inputs and propagated group inputs apply to descendants; command-local
+/// inputs do not. Compatible overrides preserve retained input types.
+///
+/// Paths passed to [descendant] and [canonicalCommandPath] are relative to this
+/// registry. [registryForPath] instead requires this registry's name first.
 final class CommandRegistry {
   new _({
     required this.name,
@@ -298,17 +421,41 @@ final class CommandRegistry {
     _validateEffectiveSpellings();
     _effectiveConflictEdges;
   }
+
+  /// This scope's canonical application or command name.
   final String name;
+
+  /// This scope's brief help description.
   final String shortDescription;
+
+  /// The configured default path relative to this scope, or null when absent.
   final List<String>? defaultCommandPath;
+
+  /// Extended help text, or null when absent.
   final String? longDescription;
+
+  /// This command's aliases; null for the application root.
   final List<String>? commandAliases;
+
+  /// The containing registry, or null for the application root.
   final CommandRegistry? parent;
+
+  /// Locally declared flags; see [applicableFlags] for effective inputs.
   final List<Flag<Object?>> flags;
+
+  /// Locally declared options; see [applicableOptions] for effective inputs.
   final List<Option<Object?>> options;
+
+  /// Locally declared all-or-none option groups.
   final List<PairedOptionsDefinition> pairedOptionGroups;
+
+  /// Locally declared selection groups.
   final List<SelectedOptions> selectedOptions;
   final Map<String, List<String>> _declaredConflicts;
+
+  /// Immutable conflict names resolved through applicable declaration identities.
+  ///
+  /// These relationships reject explicit supply, not defaulted values.
   Map<String, List<String>> get conflicts {
     final result = <String, List<String>>{};
     for (final edge in _effectiveConflictEdges) {
@@ -403,17 +550,36 @@ final class CommandRegistry {
     return List.unmodifiable(edges);
   }
 
+  /// Required positionals in allocation order.
   final List<MandatoryPositional<Object?>> mandatoryPositionals;
+
+  /// Optional or defaulted positionals after the required declarations.
   final List<DiscretionaryPositional<Object?>> discretionaryPositionals;
+
+  /// Optional validation for raw arguments after `--`.
   final Variadic? variadic;
+
+  /// Local accessor trees; see [applicableAccessors] for effective trees.
   final List<AccessorListOption> accessors;
+
+  /// Flags propagated from this scope to itself and descendants.
   final List<Flag<Object?>> publishedFlags;
+
+  /// Options propagated from this scope to itself and descendants.
   final List<Option<Object?>> publishedOptions;
+
+  /// Accessor trees propagated from the application root.
   final List<AccessorListOption> publishedAccessors;
+
+  /// Immediate child command instances.
   final List<Command> commands;
+
+  /// Validated immediate child registries; treat the returned tree as read-only.
   late final List<CommandRegistry> commandRegistries = [
     for (final command in commands) _fromCommand(command, this),
   ];
+
+  /// This scope's canonical path including the application name.
   List<String> get fullPath => [...?parent?.fullPath, name];
 
   /// [fullPath] as an invocation names it: without the application name.
@@ -423,6 +589,8 @@ final class CommandRegistry {
   /// [fullPath] is what stops the two spellings drifting apart.
   List<String> get relativePath =>
       parent == null ? const [] : fullPath.skip(1).toList();
+
+  /// Immutable effective flags after propagation and compatible local overrides.
   List<Flag<Object?>> get applicableFlags {
     final resolved = <String, Flag<Object?>>{
       for (final flag in [
@@ -439,6 +607,8 @@ final class CommandRegistry {
     ...?parent?._publishedFlagsToHere,
     ...publishedFlags,
   ];
+
+  /// Immutable effective options after propagation and compatible local overrides.
   List<Option<Object?>> get applicableOptions => List.unmodifiable(
     {
       for (final option in [
@@ -453,6 +623,8 @@ final class CommandRegistry {
     ...?parent?._publishedOptionsToHere,
     ...publishedOptions,
   ];
+
+  /// Immutable effective accessor roots after compatible whole-tree overrides.
   List<AccessorListOption> get applicableAccessors => List.unmodifiable(
     {
       for (final accessor in [
@@ -467,6 +639,17 @@ final class CommandRegistry {
     ...?parent?._publishedAccessorsToHere,
     ...publishedAccessors,
   ];
+
+  /// Builds and validates an application root and all its descendants.
+  ///
+  /// Root [flags], [options], and [accessors] apply at every command scope.
+  /// Collections are defensively copied. Names, aliases, reserved spellings,
+  /// collisions, defaults, bounds, steps, groups, and conflicts are validated.
+  /// [defaultCommandPath] is relative to the root and may use command aliases.
+  ///
+  /// Throws [MambaRegistryError] for invalid declarations or default paths.
+  /// Group default paths may resolve to another group here; executable-terminal
+  /// default chains are additionally checked when constructing an executor.
   factory create(
     String name,
     String shortDescription, {
@@ -570,6 +753,10 @@ final class CommandRegistry {
     );
   }
 
+  /// Looks up a canonical [path] beginning with this registry's [name].
+  ///
+  /// Throws [ArgumentError] for an empty path or different prefix, and
+  /// [StateError] for a missing descendant. Aliases are not accepted.
   CommandRegistry registryForPath(List<String> path) {
     if (path.isEmpty || path.first != name) {
       throw ArgumentError.value(path, 'path', 'must start with $name');
@@ -580,7 +767,8 @@ final class CommandRegistry {
   /// The registry [path] names below this one, empty path being this registry.
   ///
   /// A command path never begins with the application name, so this is the
-  /// shape an invocation resolves to.
+  /// shape an invocation resolves to. Only canonical names are accepted;
+  /// throws [StateError] for a missing descendant.
   CommandRegistry descendant(Iterable<String> path) {
     var registry = this;
     for (final segment in path) {
@@ -591,6 +779,11 @@ final class CommandRegistry {
     return registry;
   }
 
+  /// Resolves a nonempty relative [path], accepting aliases, to canonical names.
+  ///
+  /// Returns an immutable list. Unless [allowGroup] is true, the final registry
+  /// must have no child commands. Throws [MambaRegistryError] for an empty,
+  /// unknown, or disallowed group path.
   List<String> canonicalCommandPath(
     List<String> path, {
     bool allowGroup = false,
@@ -647,6 +840,9 @@ final class CommandRegistry {
     return current is AccessorPrimitiveOption ? current : null;
   }
 
+  /// The effective named conflict endpoint, or null when [name] is unavailable.
+  ///
+  /// Only flags, options, group members, and dotted accessor leaves qualify.
   InputDefinition? conflictInput(String name) =>
       applicableFlags.where((input) => input.name == name).firstOrNull ??
       _allValueInputs.where((input) => input.name == name).firstOrNull ??
@@ -716,7 +912,10 @@ final class CommandRegistry {
   }
 
   /// Maps actual applicable declaration identities to their effective handles.
+  ///
   /// Names alone never connect declarations from an unavailable local scope.
+  /// Treat this validation/parser metadata as read-only; application value reads
+  /// should use [ValueOf] instead.
   late final Map<InputDefinition, InputDefinition> inputLineage =
       _resolveInputLineage();
 
@@ -812,6 +1011,12 @@ final class CommandRegistry {
     PairOption(:final short) => short,
     _ => null,
   };
+
+  /// Snapshots declared input metadata and canonical default paths for converters.
+  ///
+  /// Produced collections are immutable. Applicable propagation and compatible
+  /// overrides are already resolved. Intrinsic help/version controls are not
+  /// included; completion converters add them independently.
   RegistryRecord toRecord() => _record(this);
   static RegistryRecord _record(CommandRegistry registry) {
     final options = [

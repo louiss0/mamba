@@ -127,9 +127,17 @@ List<String> _steppedDoubleValues(double min, double max, double step) {
 }
 
 /// Converts a typed registry description into an integration-specific artifact.
+///
+/// Prefer [CommandRegistry.toRecord] for validated metadata. Conversion is static
+/// and performs no filesystem or shell installation. Consumers add intrinsic
+/// help/version controls automatically. Completion enforcement is best-effort;
+/// command parsing remains authoritative. Regenerate artifacts after changing
+/// declarations. Large stepped-decimal ranges can materialize many candidates;
+/// conversion has no shared enumeration cap.
 abstract class RegistryRecordConverter {
   new(this.registry);
 
+  /// The declaration snapshot to convert, retained without revalidation.
   final RegistryRecord registry;
 
   RegistryCommand get _root => RegistryCommand(
@@ -165,13 +173,19 @@ abstract class RegistryRecordConverter {
     defaultCommandPath: command.defaultCommandPath,
   );
 
+  /// Generates the artifact text without writing files or invoking a shell.
+  ///
+  /// Throws [MambaIntegrationException] for rejected integration constraints.
+  /// Caller-constructed malformed metadata may also cause ordinary runtime errors.
   String convert();
 }
 
 /// Compiles a registry record into a portable Bash completion script.
 ///
-/// Bash associative-array values are strings, not arrays. Each option map
-/// therefore points at an indexed array containing its finite value choices.
+/// The script requires Bash 4 or newer and refuses to load on older versions.
+/// Save it as a `.bash` file and source it from shell startup to install it.
+/// Bash associative-array values are strings, not arrays; each option map points
+/// at an indexed array containing its finite value choices.
 final class ToBashCompletionConverter extends RegistryRecordConverter {
   new(super.registry);
 
@@ -1559,7 +1573,10 @@ end''';
 
 /// Converts a typed registry record into a Carapace completion spec.
 ///
-/// Only the generated Carapace document is represented as a map.
+/// Use [CarapaceSpecWriter] to install it in the platform's spec directory, or
+/// write the returned YAML elsewhere. Carapace's native macro, modifier, and
+/// environment interpretation still applies to values; YAML quoting does not
+/// make such values literal. Applications own those semantics.
 final class CarapaceSpecConverter extends RegistryRecordConverter {
   new(super.registry);
 
@@ -2648,11 +2665,20 @@ final class CarapaceSpecWriter {
     : path =
           outputPath ?? _carapaceSpecPath(converter.registry.name, development);
 
+  /// The converter producing the YAML document.
   final CarapaceSpecConverter converter;
+
+  /// Whether the default destination is under the system temporary directory.
   final bool development;
+
+  /// The resolved destination, or the exact explicit output path if supplied.
   final String path;
 
   /// Writes the converted registry record and returns the created file.
+  ///
+  /// Creates missing parent directories and overwrites an existing spec at
+  /// [path]. Throws [MambaIntegrationException] for filesystem failures.
+  /// Conversion failures propagate without being changed.
   File write() {
     try {
       final file = File(path);
