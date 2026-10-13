@@ -1354,6 +1354,44 @@ abstract interface class PairedOptionsDefinition {
 /// Read the retained group through [ValueOf] to obtain an immutable map keyed
 /// by member name. An omitted optional group reads as an empty map. Members
 /// cannot be read individually through [ValueOf].
+///
+/// Register the group on a command, then read the group rather than its members.
+/// This example accepts either both credentials or neither; supplying only
+/// `--user` is rejected before `run` is called.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class PublishCommand() extends Command {
+///   static final credentials = PairedOptions<String>([
+///     PairStringOption('user'),
+///     PairStringOption('token'),
+///   ]);
+///   this : super(pairedOptions: [credentials]);
+///
+///   @override
+///   String get name => 'publish';
+///   @override
+///   String get shortDescription => 'Choose a publishing identity.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) {
+///     final identity = valueOf(credentials);
+///     return identity.isEmpty
+///         ? 'Anonymous publish.\n'
+///         : 'Publish as ${identity['user']}.\n';
+///   }
+/// }
+///
+/// Future<void> main() async {
+///   final cli = Executor('packages', 'Package tools.', '1.0.0', [
+///     PublishCommand(),
+///   ]).create();
+///   await cli.execute(['publish']); // Anonymous publish.
+///   await cli.execute([
+///     'publish', '--user', 'ada', '--token', 'example-only',
+///   ]); // Publish as ada.
+/// }
+/// ```
 final class PairedOptions<T extends Object>
     implements PairedOptionsDefinition, ParsedValue<Map<String, T>> {
   new(List<PairOption<T>> options, {this.description})
@@ -1500,9 +1538,35 @@ final class RepeatablePairDoubleOption extends RepeatablePairOption<double>
 /// either form to at most one member, making the required form exactly-one.
 /// Read the group through [ValueOf], not its individual members.
 ///
+/// Use a required single selection when the caller must choose exactly one
+/// output destination. Each member still takes a value: `--json report.json`,
+/// not a valueless `--json` switch. Supplying both destinations is rejected.
+///
 /// ```dart
-/// final format = SelectedOptions<String>.required(
-///   [PairStringOption('json'), PairStringOption('text')], single: true);
+/// import 'package:mamba/mamba.dart';
+///
+/// final class ExportCommand() extends Command {
+///   static final destination = SelectedOptions<String>.required([
+///     PairStringOption('json'),
+///     PairStringOption('text'),
+///   ], single: true);
+///   this : super(selectedOptions: [destination]);
+///
+///   @override
+///   String get name => 'export';
+///   @override
+///   String get shortDescription => 'Choose an export destination.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) {
+///     final selected = valueOf(destination).entries.single;
+///     return 'Selected ${selected.key} destination: ${selected.value}.\n';
+///   }
+/// }
+///
+/// Future<void> main() => Executor('reports', 'Report tools.', '1.0.0', [
+///   ExportCommand(),
+/// ]).create().execute(['export', '--json', 'report.json']);
+/// // Selected json destination: report.json.
 /// ```
 final class SelectedOptions<T extends Object>
     implements PairedOptionsDefinition, ParsedValue<Map<String, T>> {
@@ -1562,6 +1626,39 @@ sealed class AccessorPrimitiveOption<T> extends Input<T>
 /// Optional omitted leaves are absent from aggregate maps and read as `null`.
 /// Required and defaulted leaves keep their own omission rules. Hidden containers
 /// suppress advertisement of their entire subtree, not parsing.
+///
+/// For a less common nested configuration, register the container but retain
+/// and read its typed leaves. The container name becomes part of the CLI path;
+/// the leaf's own name stays `port`, not `server.port`.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class EndpointCommand() extends Command {
+///   static final host = AccessorStringOption.withDefault(
+///     'host', defaultValue: 'localhost',
+///   );
+///   static final port = AccessorIntOption.withDefault('port', defaultValue: 8080);
+///   static final server = AccessorListOption('server', [host, port]);
+///   this : super(accessors: [server]);
+///
+///   @override
+///   String get name => 'endpoint';
+///   @override
+///   String get shortDescription => 'Display the configured endpoint.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) =>
+///       '${valueOf(host)}:${valueOf(port)}\n';
+/// }
+///
+/// Future<void> main() => Executor('network', 'Network tools.', '1.0.0', [
+///   EndpointCommand(),
+/// ]).create().execute(['endpoint', '--server.port', '9000']);
+/// // localhost:9000
+/// ```
+///
+/// For application-wide configuration, register `accessors: [EndpointCommand.server]`
+/// on `Executor` instead of on the command; reads still use the same leaf handles.
 final class AccessorListOption extends Input<Map<String, Object?>>
     implements AccessorOption {
   new(
@@ -1846,6 +1943,46 @@ typedef ValueOf = T Function<T>(ParsedValue<T> input);
 ///
 /// Command instances may be reused, but their mutable state and injected help
 /// or completion metadata are shared. Use fresh instances for isolation.
+///
+/// A practical command combines a positional, a defaulted option, and a switch.
+/// Register only the inputs it needs; the executor supplies parsed values to
+/// `run`. Ordinary positionals come from [ValueOf], not the raw `args` list.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class GreetCommand() extends Command {
+///   static final recipient = NormalPositional('recipient');
+///   static final greeting = StringOption.withDefault(
+///     'greeting', defaultValue: 'Hello',
+///   );
+///   static const shout = BooleanFlag('shout', short: 's');
+///   this : super(
+///     mandatoryPositionals: [recipient],
+///     options: [greeting],
+///     flags: [shout],
+///   );
+///
+///   @override
+///   String get name => 'greet';
+///   @override
+///   String get shortDescription => 'Greet someone.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) {
+///     final message = '${valueOf(greeting)}, ${valueOf(recipient)}!';
+///     return '${valueOf(shout) ? message.toUpperCase() : message}\n';
+///   }
+/// }
+///
+/// Future<void> main() => Executor('hello', 'Greeting tools.', '1.0.0', [
+///   GreetCommand(),
+/// ]).create().execute(['greet', 'Dart', '--greeting', 'Ahoy', '-s']);
+/// // AHOY, DART!
+/// ```
+///
+/// Command registration keeps the inputs local. To make an option or flag
+/// application-wide, move its registration to `Executor.options` or
+/// `Executor.flags` and keep reading the same declaration in `run`.
 abstract class Command {
   /// Detailed help text, or `null` for no extended description.
   final String? longDescription;
