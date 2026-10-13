@@ -1988,6 +1988,9 @@ abstract class Command {
   final String? longDescription;
 
   /// Additional command spellings, copied into an immutable list.
+  ///
+  /// Set `aliases: ['r']` in the constructor to accept `r` as well as [name].
+  /// The [conflicts] example combines an alias with help and validation settings.
   final List<String>? aliases;
 
   /// Required positionals assigned before discretionary positionals.
@@ -2021,6 +2024,38 @@ abstract class Command {
   /// conflicts; explicit negations do. Registry construction rejects unknown
   /// endpoints and conflicts with required inputs. Edges inherit through
   /// compatible overrides by declaration identity, not just matching names.
+  ///
+  /// This less common configuration rejects incompatible output switches. The
+  /// constructor also sets an alias and extended help without changing [run].
+  /// `reports r --json` selects this command; adding `--text` fails validation.
+  /// One edge is sufficient to reject both switches together.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class ReportCommand() extends Command {
+  ///   static const json = BooleanFlag('json');
+  ///   static const text = BooleanFlag('text');
+  ///   this : super(
+  ///     aliases: ['r'],
+  ///     longDescription: 'Choose --json or --text, but not both.',
+  ///     flags: [json, text],
+  ///     conflicts: {'json': ['text']},
+  ///   );
+  ///
+  ///   @override
+  ///   String get name => 'report';
+  ///   @override
+  ///   String get shortDescription => 'Choose a report format.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       '${valueOf(json) ? 'JSON' : 'Text'} report.\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor('reports', 'Report tools.', '1.0.0', [
+  ///   ReportCommand(),
+  /// ]).create().execute(['r', '--json']); // JSON report.
+  /// ```
   final Map<String, List<String>>? conflicts;
 
   /// Registers immutable copies of this command's input declarations.
@@ -2082,9 +2117,49 @@ abstract class GroupCommand extends Command {
   ///
   /// The path excludes this group's name and the application name. Paths may
   /// use aliases and nested defaults, but must resolve to an executable command.
+  ///
+  /// Configure `defaultSubCommandPath` to make `tasks` behave like `tasks list`.
+  /// Use `propagatedFlags`, rather than the group's local `flags`, when children
+  /// must be able to read a group setting. An explicitly named child overrides
+  /// the default; `tasks --help` still describes the group.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class TasksCommand() extends GroupCommand {
+  ///   static const quiet = BooleanFlag('quiet');
+  ///   this : super(
+  ///     [ListTasksCommand()],
+  ///     defaultSubCommandPath: ['list'],
+  ///     propagatedFlags: [quiet],
+  ///   );
+  ///
+  ///   @override
+  ///   String get name => 'tasks';
+  ///   @override
+  ///   String get shortDescription => 'Manage tasks.';
+  /// }
+  ///
+  /// final class ListTasksCommand() extends Command {
+  ///   @override
+  ///   String get name => 'list';
+  ///   @override
+  ///   String get shortDescription => 'List tasks.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       valueOf(TasksCommand.quiet) ? 'Quiet listing.\n' : 'Listing tasks.\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor('todo', 'Task tools.', '1.0.0', [
+  ///   TasksCommand(),
+  /// ]).create().execute(['tasks', '--quiet']); // Quiet listing.
+  /// ```
   final List<String>? defaultSubCommandPath;
 
   /// Propagated flags available to this group and all descendants.
+  ///
+  /// Configure these with the constructor's `propagatedFlags` parameter.
+  /// See [defaultSubCommandPath] for registration and child-command reads.
   final List<Flag<Object?>>? inheritedFlags;
 
   /// Propagated options available to this group and all descendants.

@@ -179,14 +179,53 @@ final class Executor {
   final List<AccessorListOption> accessors;
 
   /// Immutable, explicitly registered global flags; empty by default.
+  ///
+  /// Pass `flags: [...]` to the constructor for application-wide switches,
+  /// rather than registering them on just one command. See [defaultCommandPath]
+  /// for a complete global-flag configuration example.
   final List<Flag<Object?>> flags;
 
   /// Immutable root options available at every command scope.
+  ///
+  /// Pass `options: [...]` to the constructor and read those same handles in
+  /// command implementations. See [defaultCommandPath] for an example.
   final List<Option<Object?>> options;
 
   /// The command path selected when no root child is explicitly named.
   ///
   /// Excludes the application name. Help describes the explicit scope instead.
+  ///
+  /// Configure root inputs here when all commands should share them. This
+  /// example also sets a default command, so `service --profile production -V`
+  /// runs `status` without requiring the caller to name it. An explicit command
+  /// overrides that default; `service --help` still displays application help.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class StatusCommand() extends Command {
+  ///   static final profile = StringOption.withDefault(
+  ///     'profile', defaultValue: 'development',
+  ///   );
+  ///   static const verbose = BooleanFlag('verbose', short: 'V');
+  ///
+  ///   @override
+  ///   String get name => 'status';
+  ///   @override
+  ///   String get shortDescription => 'Display service status.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       '${valueOf(profile)}: ${valueOf(verbose) ? 'verbose' : 'brief'}\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor(
+  ///   'service', 'Service tools.', '1.0.0', [StatusCommand()],
+  ///   flags: [StatusCommand.verbose],
+  ///   options: [StatusCommand.profile],
+  ///   defaultCommandPath: ['status'],
+  /// ).create().execute(['--profile', 'production', '-V']);
+  /// // production: verbose
+  /// ```
   final List<String>? defaultCommandPath;
 
   /// The immutable list of root commands.
@@ -196,6 +235,31 @@ final class Executor {
   final MambaContext? context;
 
   /// The supplied renderer, or `null` to use [MambaHelpFormatter].
+  ///
+  /// Set `helpFormatter` for less common application-wide help customization.
+  /// Extend [HelpFormatter], not the final [MambaHelpFormatter]; delegate to a
+  /// default formatter to preserve its existing command and input rendering.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class SupportHelp() extends HelpFormatter {
+  ///   final _default = MambaHelpFormatter();
+  ///
+  ///   @override
+  ///   String format(registry) =>
+  ///       'Support: support@example.com\n${_default.format(registry)}';
+  ///   @override
+  ///   void formatLongDescription(StringBuffer buffer, String description) =>
+  ///       _default.formatLongDescription(buffer, description);
+  /// }
+  ///
+  /// Future<void> main() => Executor(
+  ///   'service', 'Service tools.', '1.0.0', [],
+  ///   helpFormatter: SupportHelp(),
+  /// ).create().execute(['--help']);
+  /// // Help begins with: Support: support@example.com
+  /// ```
   final HelpFormatter? helpFormatter;
   static final RegExp _semanticVersion = RegExp(
     r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
