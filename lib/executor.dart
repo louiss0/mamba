@@ -180,15 +180,57 @@ final class Executor {
 
   /// Immutable, explicitly registered global flags; empty by default.
   ///
-  /// Pass `flags: [...]` to the constructor for application-wide switches,
-  /// rather than registering them on just one command. See [defaultCommandPath]
-  /// for a complete global-flag configuration example.
+  /// Register at the executor to make a flag available to every command. The
+  /// command below reads the global handle without registering a local flag.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class GlobalDiagnosticsCommand() extends Command {
+  ///   static const verbose = BooleanFlag('verbose', short: 'V');
+  ///   @override
+  ///   String get name => 'diagnose';
+  ///   @override
+  ///   String get shortDescription => 'Display the global diagnostic mode.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       'Verbose: ${valueOf(verbose)}\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor(
+  ///   'system', 'System tools.', '1.0.0', [GlobalDiagnosticsCommand()],
+  ///   flags: [GlobalDiagnosticsCommand.verbose],
+  /// ).create().execute(['diagnose', '-V']); // Verbose: true
+  /// ```
   final List<Flag<Object?>> flags;
 
   /// Immutable root options available at every command scope.
   ///
-  /// Pass `options: [...]` to the constructor and read those same handles in
-  /// command implementations. See [defaultCommandPath] for an example.
+  /// Register shared value-taking settings at the executor, rather than on each
+  /// command. Reads use the same declaration; omission uses its declared default.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class GlobalProfileCommand() extends Command {
+  ///   static final profile = StringOption.withDefault(
+  ///     'profile', defaultValue: 'development',
+  ///   );
+  ///   @override
+  ///   String get name => 'status';
+  ///   @override
+  ///   String get shortDescription => 'Display the application profile.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       'Profile: ${valueOf(profile)}\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor(
+  ///   'service', 'Service tools.', '1.0.0', [GlobalProfileCommand()],
+  ///   options: [GlobalProfileCommand.profile],
+  /// ).create().execute(['status', '--profile', 'production']);
+  /// // Profile: production
+  /// ```
   final List<Option<Object?>> options;
 
   /// The command path selected when no root child is explicitly named.

@@ -1994,18 +1994,120 @@ abstract class Command {
   final List<String>? aliases;
 
   /// Required positionals assigned before discretionary positionals.
+  ///
+  /// Register handles in CLI order; both tokens are required in this example.
+  /// Read them through [ValueOf], not through [run]'s trailing `args` channel.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class CopyCommand() extends Command {
+  ///   static final source = NormalPositional('source');
+  ///   static final destination = NormalPositional('destination');
+  ///   this : super(mandatoryPositionals: [source, destination]);
+  ///
+  ///   @override
+  ///   String get name => 'copy';
+  ///   @override
+  ///   String get shortDescription => 'Display a copy plan.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       '${valueOf(source)} -> ${valueOf(destination)}\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor('files', 'File tools.', '1.0.0', [
+  ///   CopyCommand(),
+  /// ]).create().execute(['copy', 'input.txt', 'output.txt']);
+  /// // input.txt -> output.txt
+  /// ```
   final List<MandatoryPositional<Object?>>? mandatoryPositionals;
 
   /// Optional or defaulted positionals assigned after mandatory positionals.
+  ///
+  /// Register an optional handle here when the token may be omitted. Its read
+  /// is nullable; choose an application fallback or use a defaulted declaration.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class OptionalGreetingCommand() extends Command {
+  ///   static final recipient = NormalPositional.optional('recipient');
+  ///   this : super(discretionaryPositionals: [recipient]);
+  ///
+  ///   @override
+  ///   String get name => 'greet';
+  ///   @override
+  ///   String get shortDescription => 'Greet an optional recipient.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       'Hello, ${valueOf(recipient) ?? 'world'}!\n';
+  /// }
+  ///
+  /// Future<void> main() async {
+  ///   final cli = Executor('hello', 'Greeting tools.', '1.0.0', [
+  ///     OptionalGreetingCommand(),
+  ///   ]).create();
+  ///   await cli.execute(['greet']); // Hello, world!
+  ///   await cli.execute(['greet', 'Dart']); // Hello, Dart!
+  /// }
+  /// ```
   final List<DiscretionaryPositional<Object?>>? discretionaryPositionals;
 
   /// Validation for the separate raw trailing-argument channel after `--`.
   final Variadic? variadic;
 
   /// Valueless switches available only when this command is selected.
+  ///
+  /// Register a switch in `super(flags: [...])` and retain its handle for reads.
+  /// This flag belongs to `diagnose`, not sibling commands or group descendants.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class DiagnosticsCommand() extends Command {
+  ///   static const verbose = BooleanFlag('verbose', short: 'V');
+  ///   this : super(flags: [verbose]);
+  ///
+  ///   @override
+  ///   String get name => 'diagnose';
+  ///   @override
+  ///   String get shortDescription => 'Display diagnostics.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       valueOf(verbose) ? 'Verbose diagnostics.\n' : 'Diagnostics.\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor('system', 'System tools.', '1.0.0', [
+  ///   DiagnosticsCommand(),
+  /// ]).create().execute(['diagnose', '-V']); // Verbose diagnostics.
+  /// ```
   final List<Flag<Object?>>? flags;
 
   /// Named value options available only when this command is selected.
+  ///
+  /// Register a value-taking option in `super(options: [...])`. The required
+  /// declaration below rejects omission before [run]; its read is a `String`.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class TargetCommand() extends Command {
+  ///   static final target = StringOption.required('target', short: 't');
+  ///   this : super(options: [target]);
+  ///
+  ///   @override
+  ///   String get name => 'target';
+  ///   @override
+  ///   String get shortDescription => 'Display the selected target.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       'Target: ${valueOf(target)}\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor('deploy', 'Deployment tools.', '1.0.0', [
+  ///   TargetCommand(),
+  /// ]).create().execute(['target', '--target', 'staging']); // Target: staging
+  /// ```
   final List<Option<Object?>>? options;
 
   /// All-or-none groups read through their retained [PairedOptions] handles.
@@ -2158,11 +2260,71 @@ abstract class GroupCommand extends Command {
 
   /// Propagated flags available to this group and all descendants.
   ///
-  /// Configure these with the constructor's `propagatedFlags` parameter.
-  /// See [defaultSubCommandPath] for registration and child-command reads.
+  /// Register with `propagatedFlags`, not the group's local `flags`, to make a
+  /// switch available to children. It does not become application-wide.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class ServerCommands() extends GroupCommand {
+  ///   static const verbose = BooleanFlag('verbose');
+  ///   this : super([PingCommand()], propagatedFlags: [verbose]);
+  ///   @override
+  ///   String get name => 'server';
+  ///   @override
+  ///   String get shortDescription => 'Server tools.';
+  /// }
+  ///
+  /// final class PingCommand() extends Command {
+  ///   @override
+  ///   String get name => 'ping';
+  ///   @override
+  ///   String get shortDescription => 'Display a ping mode.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       valueOf(ServerCommands.verbose) ? 'Verbose ping.\n' : 'Ping.\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor('network', 'Network tools.', '1.0.0', [
+  ///   ServerCommands(),
+  /// ]).create().execute(['server', 'ping', '--verbose']); // Verbose ping.
+  /// ```
   final List<Flag<Object?>>? inheritedFlags;
 
   /// Propagated options available to this group and all descendants.
+  ///
+  /// Register with `propagatedOptions` so a child can read a group setting
+  /// through the same handle, without registering another local declaration.
+  ///
+  /// ```dart
+  /// import 'package:mamba/mamba.dart';
+  ///
+  /// final class ConfigCommands() extends GroupCommand {
+  ///   static final profile = StringOption.withDefault(
+  ///     'profile', defaultValue: 'development',
+  ///   );
+  ///   this : super([ShowProfileCommand()], propagatedOptions: [profile]);
+  ///   @override
+  ///   String get name => 'config';
+  ///   @override
+  ///   String get shortDescription => 'Configuration tools.';
+  /// }
+  ///
+  /// final class ShowProfileCommand() extends Command {
+  ///   @override
+  ///   String get name => 'show';
+  ///   @override
+  ///   String get shortDescription => 'Display the group profile.';
+  ///   @override
+  ///   String run(ValueOf valueOf, List<String> args) =>
+  ///       'Profile: ${valueOf(ConfigCommands.profile)}\n';
+  /// }
+  ///
+  /// Future<void> main() => Executor('service', 'Service tools.', '1.0.0', [
+  ///   ConfigCommands(),
+  /// ]).create().execute(['config', 'show', '--profile', 'production']);
+  /// // Profile: production
+  /// ```
   final List<Option<Object?>>? inheritedOptions;
 
   /// The immutable list of immediate child commands.
