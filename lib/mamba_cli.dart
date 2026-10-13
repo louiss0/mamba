@@ -720,7 +720,7 @@ final class ScaffoldTestCommand extends Command {
       // directives are ordered rather than written in a fixed sequence.
       final directives = [
         'package:$packageName/$libraryPath',
-        'package:mamba/mamba.dart',
+        'package:mamba/executor.dart',
         'package:test/test.dart',
       ]..sort();
 

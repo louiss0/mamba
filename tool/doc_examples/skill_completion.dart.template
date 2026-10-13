@@ -1,4 +1,4 @@
-import 'package:mamba/mamba.dart';
+import 'api_context.dart';
 {{skills/mamba-framework/references/completion-commands.md#1}}
 {{skills/mamba-framework/references/completion-commands.md#2}}
 void convert(ShellCompletion shell, RegistryRecord registryRecord) {

@@ -1,5 +1,8 @@
-import 'package:mamba/command.dart' show PairedOptionsDefinition;
-import 'package:mamba/mamba.dart';
+import 'package:mamba/built_in_flags.dart';
+import 'package:mamba/command.dart';
+import 'package:mamba/errors.dart';
+import 'package:mamba/parser.dart';
+import 'package:mamba/registry.dart';
 import 'package:test/test.dart';
 
 enum Format { text, json }

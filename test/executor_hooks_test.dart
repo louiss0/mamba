@@ -1,6 +1,11 @@
 import 'dart:async';
 
-import 'package:mamba/mamba.dart';
+import 'package:mamba/command.dart';
+import 'package:mamba/context.dart';
+import 'package:mamba/errors.dart';
+import 'package:mamba/executor.dart';
+import 'package:mamba/parser.dart';
+import 'package:mamba/registry.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 

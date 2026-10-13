@@ -1,0 +1,13 @@
+// Documentation fragments get explicit optional-API imports from their context,
+// not from the application's main barrel. Client export tests separately verify
+// that package:mamba/mamba.dart alone exposes only the application API.
+export 'package:mamba/mamba.dart';
+export 'package:mamba/command.dart';
+export 'package:mamba/context.dart';
+export 'package:mamba/processed_standard_input.dart';
+export 'package:mamba/errors.dart';
+export 'package:mamba/executor.dart';
+export 'package:mamba/parser.dart';
+export 'package:mamba/registry.dart';
+export 'package:mamba/help_formatter.dart';
+export 'package:mamba/integrations.dart';

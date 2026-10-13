@@ -1,13 +1,37 @@
 # Migration
 
-## Unreleased: curated main library exports
+## Unreleased: application-only main library exports
 
-`package:mamba/mamba.dart` now explicitly exports application authoring,
-input handles, context, execution/results/errors, prompt helpers, custom-help
-APIs, parser/registry metadata, and completion converters. Clix (except its
-colliding `Input` name), Chalk, and YAML remain intentional convenience exports.
+`package:mamba/mamba.dart` exports command/input authoring, `ValueOf`,
+`Executor`/`MambaExecutor`, built-in declarations and the completion command,
+help customization types, plus UI conveniences. `ValueOf` stays because command authors use it in typed
+`Command.run` overrides. Clix (except its colliding `Input` name), Chalk, and
+YAML remain intentional convenience exports.
 
-The main entry point no longer exports these implementation helpers:
+Move optional and advanced APIs to dedicated imports:
+
+- Hooks and `GroupHelp`: `package:mamba/command.dart`.
+- Context, keys, and scalar wrappers: `package:mamba/context.dart`.
+- Buffered stdin: `package:mamba/processed_standard_input.dart`.
+- Fake-execution results, phases, and exception metadata:
+  `package:mamba/executor.dart`.
+- User-facing and integration exceptions: `package:mamba/errors.dart`.
+- Parser and parse exceptions: `package:mamba/parser.dart`.
+- Registry, record metadata, and path exceptions: `package:mamba/registry.dart`.
+- Direct completion converters and Carapace writer:
+  `package:mamba/integrations.dart`.
+
+`PairedOptions`, `SelectedOptions`, `HelpFormatter`, `MambaHelpFormatter`, styled
+help fragments, and `MambaColors` remain available from the main barrel. Import
+`package:mamba/registry.dart` only when naming a custom help callback's registry
+parameter explicitly; overridden parameters may also infer that type.
+
+Context and stdin remain optional production features. Only their convenience
+exports move; their behavior and direct source imports do not change. Existing
+tests need the executor import to name `MambaSuccessResult`/`MambaFailureResult`.
+Newly scaffolded tests include that import automatically.
+
+The main entry point also excludes these implementation helpers:
 
 - `RegExpValidated`, `ChoiceValidated`, `NumericRangeValidated`,
   `NumericStepValidated`, and `DefaultValue`;
@@ -17,11 +41,10 @@ The main entry point no longer exports these implementation helpers:
   `isClosedPipeFileSystemException`.
 
 Use concrete declarations and their exported handle types, `ValueOf` for reads,
-`PairedOptions`/`SelectedOptions` for groups, `HelpFormatter`/`GroupHelp` for help
-customization, and `RegistryValueKind` for typed metadata. Dedicated source
-imports are unchanged, but these helpers are not supported extension points of
-the main entry point. No parsing or execution behavior changes with this export
-restriction. See the explicit `show` lists in `lib/mamba.dart` for the inventory.
+and `PairedOptions`/`SelectedOptions` for groups. These implementation helpers
+are not supported extension points of the main entry point. No parsing or
+execution behavior changes with this restriction. See the explicit `show`
+lists in `lib/mamba.dart` for the main-entry-point inventory.
 
 ## Unreleased: explicit ordinary flag registration
 

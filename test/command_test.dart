@@ -976,6 +976,7 @@ void main() {
         await expectAnalysis(
           r'''
 import 'package:mamba/mamba.dart';
+import 'package:mamba/registry.dart';
 
 void invalid(ValueOf valueOf) {
   final optional = StringOption('name');

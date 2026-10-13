@@ -1,4 +1,4 @@
-import 'package:mamba/mamba.dart';
+import 'package:mamba/context.dart';
 import 'package:test/test.dart';
 
 import 'fixtures.dart';
@@ -95,7 +95,7 @@ void main() {
   group('Analyzer contracts', () {
     test('accepts all supported context value bindings', () async {
       await expectAnalysis(r'''
-import 'package:mamba/mamba.dart';
+import 'package:mamba/context.dart';
 
 void main() {
   final context = MambaContext();
@@ -121,7 +121,7 @@ void main() {
     test('rejects unsupported context values and variants', () async {
       await expectAnalysis(
         r'''
-import 'package:mamba/mamba.dart';
+import 'package:mamba/context.dart';
 
 enum Mode { local }
 

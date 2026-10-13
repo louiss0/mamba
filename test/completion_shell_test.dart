@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:mamba/integrations.dart';
 import 'package:mamba/mamba.dart';
+import 'package:mamba/parser.dart';
+import 'package:mamba/registry.dart';
 import 'package:test/test.dart';
 
 import 'fixtures.dart';

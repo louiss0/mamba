@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:mamba/executor.dart' show isClosedPipeFileSystemException;
-import 'package:mamba/mamba.dart';
+import 'package:mamba/built_in_flags.dart';
+import 'package:mamba/command.dart';
+import 'package:mamba/context.dart';
+import 'package:mamba/errors.dart';
+import 'package:mamba/executor.dart';
 import 'package:test/test.dart';
 
 import 'fixtures.dart';

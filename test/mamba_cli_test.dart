@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:mamba/mamba.dart';
+import 'package:mamba/executor.dart';
 import 'package:mamba/mamba_cli.dart';
 import 'package:test/test.dart';
 
@@ -1030,7 +1030,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     expect(
       File('${projectDirectory.path}/test/greet_test.dart').readAsStringSync(),
       startsWith(
-        "import 'package:mamba/mamba.dart';\n"
+        "import 'package:mamba/executor.dart';\n"
         "import 'package:test/test.dart';\n"
         "import 'package:zzztool/greet.dart';\n",
       ),

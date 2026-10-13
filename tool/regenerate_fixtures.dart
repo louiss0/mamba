@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:mamba/mamba.dart';
+import 'package:mamba/integrations.dart';
+import 'package:mamba/registry.dart';
 
 import '../fixtures/rig/rig.dart';
 

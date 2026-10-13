@@ -1,4 +1,4 @@
-import 'package:mamba/mamba.dart';
+import 'api_context.dart';
 {{skills/mamba-framework/references/flags.md#1}}
 void constructors() {
   const name = 'force';

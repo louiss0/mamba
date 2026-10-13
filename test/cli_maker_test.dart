@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:mamba/mamba.dart';
+import 'package:mamba/executor.dart';
 import 'package:mamba/mamba_cli.dart';
 import 'package:test/test.dart';
 
