@@ -73,6 +73,14 @@ Map<String, String> selected(mamba.ValueOf reader,
     mamba.SelectedOptions<String> input) => reader(input);
 Future<T> spin<T>(mamba.Spinner spinner, Future<T> Function() work) =>
     spinner.whileRunning(work);
+final class CustomHelp extends mamba.HelpFormatter {
+  final _default = mamba.MambaHelpFormatter();
+  @override
+  String format(mamba.CommandRegistry registry) => _default.format(registry);
+  @override
+  void formatLongDescription(StringBuffer buffer, String description) =>
+      _default.formatLongDescription(buffer, description);
+}
 ''');
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
     });

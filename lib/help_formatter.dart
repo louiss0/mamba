@@ -107,9 +107,11 @@ extension type EntryDescriptionString._(FormattedString string)
 
 /// The customization boundary for rendering a [CommandRegistry] as help text.
 ///
-/// Implement [format] and [formatLongDescription], or extend [MambaHelpFormatter]
-/// to retain the default layout. Formatting helpers produce ANSI-styled fragments;
-/// raw text must be styled before constructing [RequiredString] or [OptionalString].
+/// Extend this class and implement [format] and [formatLongDescription]. To
+/// retain the default layout, delegate those methods to a [MambaHelpFormatter]
+/// instance; that final class cannot be subclassed. Formatting helpers produce
+/// ANSI-styled fragments; raw text must be styled before constructing
+/// [RequiredString] or [OptionalString].
 abstract class HelpFormatter {
   /// Styles a required grammar fragment and surrounds it with angle brackets.
   RequiredString formatIntoRequiredString(String string) =>
