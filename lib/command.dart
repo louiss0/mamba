@@ -162,6 +162,28 @@ sealed class DefaultedPositional<T> extends DiscretionaryPositional<T>
 /// A required string positional validated against an optional whole-token regex.
 ///
 /// Use [optional] when omission should read as `null` instead of failing.
+///
+/// Register this declaration as a mandatory positional. A regex can constrain
+/// the whole token; retain the declaration to read its validated string.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class SlugCommand() extends Command {
+///   static final slug = NormalPositional('slug', regex: RegExp(r'[a-z][a-z0-9-]*'));
+///   this : super(mandatoryPositionals: [slug]);
+///   @override
+///   String get name => 'slug';
+///   @override
+///   String get shortDescription => 'Display a validated slug.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Slug: ${valueOf(slug)}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Slug tools.', '1.0.0', [
+///   SlugCommand(),
+/// ]).create().execute(['slug', 'release-1']); // Slug: release-1
+/// ```
 final class NormalPositional extends MandatoryPositional<String> {
   new(super.name, {super.description, super.regex});
 
@@ -182,6 +204,28 @@ final class _OptionalNormalPositional extends OptionalPositional<String> {
 /// Offered choices must be nonempty and have unique spellings. Ordinary enums
 /// use their member names; [MambaEnumValue] enums use their declared values.
 /// Choices are copied into an immutable list.
+///
+/// The positional spelling resolves to an enum member, not a raw string.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// enum Format { json, text }
+/// final class FormatCommand() extends Command {
+///   static final format = ChoicePositional<Format>('format', choices: Format.values);
+///   this : super(mandatoryPositionals: [format]);
+///   @override
+///   String get name => 'format';
+///   @override
+///   String get shortDescription => 'Display a format choice.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Format: ${valueOf(format).name}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Format tools.', '1.0.0', [
+///   FormatCommand(),
+/// ]).create().execute(['format', 'json']); // Format: json
+/// ```
 final class ChoicePositional<T extends Enum> extends MandatoryPositional<T>
     with ChoiceValidated<T> {
   new(super.name, {super.description, required List<T> choices})
@@ -272,6 +316,28 @@ sealed class RepeatedPositional<T> extends MandatoryPositional<List<T>>
 ///
 /// Each assigned token must match the supplied whole-token regex. See
 /// [RepeatedPositional] for allocation and maximum-cardinality rules.
+///
+/// Set `times` to the maximum number of positional tokens to collect. This
+/// invocation supplies two files even though the maximum is three.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class FilesCommand() extends Command {
+///   static final files = RepeatedStringPositional('files', times: 3);
+///   this : super(mandatoryPositionals: [files]);
+///   @override
+///   String get name => 'files';
+///   @override
+///   String get shortDescription => 'Display selected files.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => '${valueOf(files).join(', ')}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'File tools.', '1.0.0', [
+///   FilesCommand(),
+/// ]).create().execute(['files', 'one.txt', 'two.txt']); // one.txt, two.txt
+/// ```
 final class RepeatedStringPositional extends RepeatedPositional<String> {
   new(super.name, {super.description, super.regex, super.times = 1});
 
@@ -309,6 +375,31 @@ final class _OptionalRepeatedStringPositional
 ///
 /// Supplied lists and retained choices are immutable. See [ChoicePositional]
 /// for spelling rules and [RepeatedPositional] for token allocation.
+///
+/// Register a bounded list of enum positionals and read the resulting members.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// enum Platform { linux, windows }
+/// final class PlatformsCommand() extends Command {
+///   static final platforms = RepeatedChoicePositional<Platform>(
+///     'platforms', choices: Platform.values, times: 2,
+///   );
+///   this : super(mandatoryPositionals: [platforms]);
+///   @override
+///   String get name => 'platforms';
+///   @override
+///   String get shortDescription => 'Display selected platforms.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) =>
+///       '${valueOf(platforms).map((platform) => platform.name).join(', ')}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Platform tools.', '1.0.0', [
+///   PlatformsCommand(),
+/// ]).create().execute(['platforms', 'linux', 'windows']); // linux, windows
+/// ```
 final class RepeatedChoicePositional<T extends Enum>
     extends RepeatedPositional<T>
     with ChoiceValidated<T> {
@@ -412,6 +503,28 @@ sealed class Variadic {
 /// A trailing-argument validator accepting any number of whole-regex matches.
 ///
 /// The default regex accepts every string. Later `--` tokens are literal values.
+///
+/// Register this validator on `Command.variadic`. Values after `--` arrive in
+/// `run`'s raw `args` list, not through `ValueOf`; the regex validates each one.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class ForwardCommand() extends Command {
+///   this : super(variadic: NormalVariadic(regex: RegExp(r'\S+')));
+///   @override
+///   String get name => 'forward';
+///   @override
+///   String get shortDescription => 'Display forwarded arguments.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => '${args.join(' ')}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Forwarding tools.', '1.0.0', [
+///   ForwardCommand(),
+/// ]).create().execute(['forward', '--', '--dry-run', 'input.txt']);
+/// // --dry-run input.txt
+/// ```
 final class NormalVariadic extends Variadic with RegExpValidated {
   new({super.description, RegExp? regex})
     : regex = regex ?? RegExpValidated.anyToken;
@@ -423,6 +536,29 @@ final class NormalVariadic extends Variadic with RegExpValidated {
 ///
 /// The command still receives the raw spelling as a string, not an enum value.
 /// See [MambaEnumValue] for custom spellings.
+///
+/// A choice variadic validates at most one trailing spelling. Unlike a choice
+/// positional, it leaves that spelling as a string in `args`; omission is valid.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// enum Action { start, stop }
+/// final class ActionCommand() extends Command {
+///   this : super(variadic: ChoiceVariadic<Action>(choices: Action.values));
+///   @override
+///   String get name => 'action';
+///   @override
+///   String get shortDescription => 'Display a trailing action.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) =>
+///       args.isEmpty ? 'No action.\n' : 'Action: ${args.single}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Action tools.', '1.0.0', [
+///   ActionCommand(),
+/// ]).create().execute(['action', '--', 'start']); // Action: start
+/// ```
 class ChoiceVariadic<T extends Enum> extends Variadic with ChoiceValidated<T> {
   new({super.description, required List<T> choices})
     : choices = List.unmodifiable(choices);
@@ -455,6 +591,27 @@ sealed class Flag<T> extends Input<T> {
 /// [negatable] enables `--no-name`, which reads as false. The generated spelling
 /// must not collide with another declaration. When repeated, the last explicit
 /// occurrence wins.
+///
+/// Use `negatable` when callers need to disable a switch that defaults to true.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class ColorCommand() extends Command {
+///   static const color = BooleanFlag('color', defaultValue: true, negatable: true);
+///   this : super(flags: [color]);
+///   @override
+///   String get name => 'color';
+///   @override
+///   String get shortDescription => 'Display the color setting.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Color: ${valueOf(color)}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Color tools.', '1.0.0', [
+///   ColorCommand(),
+/// ]).create().execute(['color', '--no-color']); // Color: false
+/// ```
 final class BooleanFlag extends Flag<bool> implements DefaultedInput<bool> {
   const new(
     super.name, {
@@ -476,6 +633,28 @@ final class BooleanFlag extends Flag<bool> implements DefaultedInput<bool> {
 ///
 /// Each occurrence in a short bundle counts, so `-VV` contributes two when
 /// `V` is this declaration's short alias.
+///
+/// Register a count flag globally on `Executor` when every command may read it.
+/// A repeated short alias increases the integer value rather than toggling it.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class VerbosityCommand() extends Command {
+///   static const verbose = CountFlag('verbose', short: 'V');
+///   @override
+///   String get name => 'verbosity';
+///   @override
+///   String get shortDescription => 'Display the verbosity level.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Verbosity: ${valueOf(verbose)}\n';
+/// }
+///
+/// Future<void> main() => Executor(
+///   'tool', 'Diagnostic tools.', '1.0.0', [VerbosityCommand()],
+///   flags: [VerbosityCommand.verbose],
+/// ).create().execute(['verbosity', '-VV']); // Verbosity: 2
+/// ```
 final class CountFlag extends Flag<int> implements DefaultedInput<int> {
   const new(super.name, {super.short, super.description, super.hidden});
 }
@@ -520,9 +699,28 @@ sealed class SingleOption<T> extends Option<T> {
 /// A regex must match the entire string, not just a substring. Without a regex,
 /// empty, whitespace-containing, and multiline strings are accepted.
 ///
+/// Register a retained string declaration on the command. This defaulted form
+/// reads as a non-null string, and its regex also validates the fallback.
+///
 /// ```dart
-/// final label = StringOption.withDefault('label', defaultValue: 'untitled');
-/// final token = StringOption.required('token', regex: RegExp(r'.+'));
+/// import 'package:mamba/mamba.dart';
+///
+/// final class LabelCommand() extends Command {
+///   static final label = StringOption.withDefault(
+///     'label', defaultValue: 'untitled', regex: RegExp(r'.+'),
+///   );
+///   this : super(options: [label]);
+///   @override
+///   String get name => 'label';
+///   @override
+///   String get shortDescription => 'Display a label.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Label: ${valueOf(label)}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Label tools.', '1.0.0', [
+///   LabelCommand(),
+/// ]).create().execute(['label', '--label', 'release-1']); // Label: release-1
 /// ```
 ///
 /// Use [required] to reject omission or [withDefault] to supply a fallback.
@@ -610,6 +808,28 @@ final class _RequiredStringOption extends RequiredOption<String>
 ///
 /// Omission reads as `null`. Bounds may be omitted, but a supplied minimum must
 /// not exceed the maximum. Hexadecimal and exponent syntax are not accepted.
+///
+/// Use a required, bounded declaration when omission or an out-of-range value
+/// should prevent command execution. Its retained handle reads as an integer.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class WorkersCommand() extends Command {
+///   static final jobs = IntOption.required('jobs', short: 'j', min: 1, max: 16);
+///   this : super(options: [jobs]);
+///   @override
+///   String get name => 'workers';
+///   @override
+///   String get shortDescription => 'Display a worker count.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Workers: ${valueOf(jobs)}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Worker tools.', '1.0.0', [
+///   WorkersCommand(),
+/// ]).create().execute(['workers', '-j', '4']); // Workers: 4
+/// ```
 final class IntOption extends SingleOption<int?>
     with NumericRangeValidated<int>
     implements OptionalInput<int> {
@@ -710,6 +930,30 @@ final class _RequiredIntOption extends RequiredOption<int>
 /// exponent notation, NaN, and infinity are not. Bounds must be finite and
 /// ordered. A [step] must be finite and positive and requires both [min] and
 /// [max]; accepted increments start at [min], not zero.
+///
+/// A stepped decimal declaration can constrain accepted values while providing
+/// a non-null fallback. The step is anchored at the minimum.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class ThresholdCommand() extends Command {
+///   static final threshold = DoubleOption.withDefault(
+///     'threshold', defaultValue: 0.5, min: 0, max: 1, step: 0.1,
+///   );
+///   this : super(options: [threshold]);
+///   @override
+///   String get name => 'threshold';
+///   @override
+///   String get shortDescription => 'Display a validated threshold.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Threshold: ${valueOf(threshold)}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Threshold tools.', '1.0.0', [
+///   ThresholdCommand(),
+/// ]).create().execute(['threshold', '--threshold', '0.7']); // Threshold: 0.7
+/// ```
 final class DoubleOption extends SingleOption<double?>
     with NumericRangeValidated<double>, NumericStepValidated
     implements OptionalInput<double> {
@@ -821,6 +1065,31 @@ final class _RequiredDoubleOption extends RequiredOption<double>
 ///
 /// Choices are copied into an immutable, nonempty list with unique spellings.
 /// Matching is exact and case-sensitive; see [MambaEnumValue] for custom text.
+///
+/// Register the enum declaration, then read an enum member rather than parsing
+/// its CLI spelling yourself. The default must be one of the offered choices.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// enum Mode { fast, safe }
+/// final class ModeCommand() extends Command {
+///   static final mode = ChoiceOption.withDefault<Mode>(
+///     'mode', choices: Mode.values, defaultValue: Mode.safe,
+///   );
+///   this : super(options: [mode]);
+///   @override
+///   String get name => 'mode';
+///   @override
+///   String get shortDescription => 'Display an execution mode.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Mode: ${valueOf(mode).name}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Mode tools.', '1.0.0', [
+///   ModeCommand(),
+/// ]).create().execute(['mode', '--mode', 'fast']); // Mode: fast
+/// ```
 final class ChoiceOption<T extends Enum> extends SingleOption<T?>
     with ChoiceValidated<T>
     implements OptionalInput<T> {
@@ -972,6 +1241,31 @@ sealed class DefaultedRepeatableOption<T> extends Option<List<T>>
 /// An optional list of strings, each checked against a whole-content regex.
 ///
 /// See [RepeatableOption] for omission and ordering rules.
+///
+/// Repeat the option for each string. Explicit occurrences replace this
+/// declaration's default list, so the result contains `lib` and `test`, not `src`.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class IncludesCommand() extends Command {
+///   static final includes = RepeatableStringOption.withDefault(
+///     'include', defaultValue: ['src'], regex: RegExp(r'.+'),
+///   );
+///   this : super(options: [includes]);
+///   @override
+///   String get name => 'includes';
+///   @override
+///   String get shortDescription => 'Display included paths.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => '${valueOf(includes).join(', ')}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Path tools.', '1.0.0', [
+///   IncludesCommand(),
+/// ]).create().execute(['includes', '--include', 'lib', '--include', 'test']);
+/// // lib, test
+/// ```
 final class RepeatableStringOption extends RepeatableOption<String>
     with RegExpValidated {
   new(super.name, {RegExp? regex, super.short, super.description, super.hidden})
@@ -1043,6 +1337,28 @@ final class _RequiredRepeatableStringOption
 /// An optional immutable list of signed-decimal integers within inclusive bounds.
 ///
 /// Each occurrence supplies one integer; omission reads as `null`.
+///
+/// Require at least one occurrence and validate every integer against the
+/// bounds. Repeated occurrences produce a typed list in supply order.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class PortsCommand() extends Command {
+///   static final ports = RepeatableIntOption.required('port', min: 1, max: 65535);
+///   this : super(options: [ports]);
+///   @override
+///   String get name => 'ports';
+///   @override
+///   String get shortDescription => 'Display selected ports.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => '${valueOf(ports).join(', ')}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Port tools.', '1.0.0', [
+///   PortsCommand(),
+/// ]).create().execute(['ports', '--port', '8080', '--port', '9000']); // 8080, 9000
+/// ```
 final class RepeatableIntOption extends RepeatableOption<int>
     with NumericRangeValidated<int> {
   const new(
@@ -1135,6 +1451,31 @@ final class _RequiredRepeatableIntOption extends RequiredRepeatableOption<int>
 /// An optional immutable list of finite decimals with inclusive bounds and steps.
 ///
 /// Each occurrence follows [DoubleOption]'s numeric syntax and validation rules.
+///
+/// Each occurrence follows the same stepped-decimal rules. A defaulted list
+/// stays non-null, and explicit values replace its fallback list.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class WeightsCommand() extends Command {
+///   static final weights = RepeatableDoubleOption.withDefault(
+///     'weight', defaultValue: [0.5], min: 0, max: 1, step: 0.25,
+///   );
+///   this : super(options: [weights]);
+///   @override
+///   String get name => 'weights';
+///   @override
+///   String get shortDescription => 'Display selected weights.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => '${valueOf(weights).join(', ')}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Weight tools.', '1.0.0', [
+///   WeightsCommand(),
+/// ]).create().execute(['weights', '--weight', '0.25', '--weight', '0.75']);
+/// // 0.25, 0.75
+/// ```
 final class RepeatableDoubleOption extends RepeatableOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
@@ -1244,6 +1585,33 @@ final class _RequiredRepeatableDoubleOption
 ///
 /// [unique] rejects duplicate explicitly supplied choices instead of silently
 /// deduplicating them. It also requires defaults without duplicates.
+///
+/// Use `unique` when repeating the same offered choice should be an error.
+/// Reads return enum members; there is no need to decode their spellings again.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// enum Platform { linux, windows }
+/// final class TargetsCommand() extends Command {
+///   static final targets = RepeatableChoiceOption.required<Platform>(
+///     'target', Platform.values, unique: true,
+///   );
+///   this : super(options: [targets]);
+///   @override
+///   String get name => 'targets';
+///   @override
+///   String get shortDescription => 'Display distinct target platforms.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) =>
+///       '${valueOf(targets).map((target) => target.name).join(', ')}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Target tools.', '1.0.0', [
+///   TargetsCommand(),
+/// ]).create().execute(['targets', '--target', 'linux', '--target', 'windows']);
+/// // linux, windows
+/// ```
 final class RepeatableChoiceOption<T extends Enum> extends RepeatableOption<T>
     with ChoiceValidated<T> {
   new(
@@ -1441,6 +1809,35 @@ sealed class PairOption<T> implements InputDefinition {
 }
 
 /// A grouped string option with optional whole-content regex validation.
+///
+/// Place grouped string members inside a retained pair, not `Command.options`.
+/// Read the group's map; individual members are not readable handles.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class StorageCommand() extends Command {
+///   static final target = PairedOptions<String>.required([
+///     PairStringOption('bucket', regex: RegExp(r'[a-z][a-z0-9-]*')),
+///     PairStringOption('path'),
+///   ]);
+///   this : super(pairedOptions: [target]);
+///   @override
+///   String get name => 'storage';
+///   @override
+///   String get shortDescription => 'Display a storage target.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) {
+///     final fields = valueOf(target);
+///     return '${fields['bucket']}/${fields['path']}\n';
+///   }
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Storage tools.', '1.0.0', [
+///   StorageCommand(),
+/// ]).create().execute(['storage', '--bucket', 'assets', '--path', 'logo.png']);
+/// // assets/logo.png
+/// ```
 final class PairStringOption extends PairOption<String> with RegExpValidated {
   new(super.name, {RegExp? regex, super.short, super.description})
     : regex = regex ?? RegExpValidated.anyToken;
@@ -1449,6 +1846,34 @@ final class PairStringOption extends PairOption<String> with RegExpValidated {
 }
 
 /// A grouped signed-decimal integer with inclusive optional bounds.
+///
+/// Bound each integer member, register the containing pair, and read its map.
+/// This required pair ensures both dimensions are supplied before `run`.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class SizeCommand() extends Command {
+///   static final size = PairedOptions<int>.required([
+///     PairIntOption('width', min: 1, max: 4096),
+///     PairIntOption('height', min: 1, max: 4096),
+///   ]);
+///   this : super(pairedOptions: [size]);
+///   @override
+///   String get name => 'size';
+///   @override
+///   String get shortDescription => 'Display validated dimensions.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) {
+///     final dimensions = valueOf(size);
+///     return '${dimensions['width']} x ${dimensions['height']}\n';
+///   }
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Size tools.', '1.0.0', [
+///   SizeCommand(),
+/// ]).create().execute(['size', '--width', '640', '--height', '480']); // 640 x 480
+/// ```
 final class PairIntOption extends PairOption<int>
     with NumericRangeValidated<int> {
   const new(super.name, {this.min, this.max, super.short, super.description});
@@ -1459,6 +1884,31 @@ final class PairIntOption extends PairOption<int>
 }
 
 /// A grouped finite decimal using [DoubleOption]'s bounds and step rules.
+///
+/// Numeric step validation applies to each member before the group is read.
+/// Register the pair once and use its immutable aggregate, not member reads.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class IntervalCommand() extends Command {
+///   static final interval = PairedOptions<double>.required([
+///     PairDoubleOption('start', min: 0, max: 1, step: 0.1),
+///     PairDoubleOption('end', min: 0, max: 1, step: 0.1),
+///   ]);
+///   this : super(pairedOptions: [interval]);
+///   @override
+///   String get name => 'interval';
+///   @override
+///   String get shortDescription => 'Display interval endpoints.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => '${valueOf(interval).values.join('..')}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Interval tools.', '1.0.0', [
+///   IntervalCommand(),
+/// ]).create().execute(['interval', '--start', '0.2', '--end', '0.8']); // 0.2..0.8
+/// ```
 final class PairDoubleOption extends PairOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
@@ -1478,6 +1928,34 @@ final class PairDoubleOption extends PairOption<double>
 }
 
 /// A grouped enum option using exact, case-sensitive offered spellings.
+///
+/// Enum members resolve inside the group's map. Retain and register the pair,
+/// rather than trying to read a `PairChoiceOption` independently.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// enum Format { json, text }
+/// final class FormatsCommand() extends Command {
+///   static final formats = PairedOptions<Format>.required([
+///     PairChoiceOption<Format>('primary', choices: Format.values),
+///     PairChoiceOption<Format>('backup', choices: Format.values),
+///   ]);
+///   this : super(pairedOptions: [formats]);
+///   @override
+///   String get name => 'formats';
+///   @override
+///   String get shortDescription => 'Display primary and backup formats.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) =>
+///       '${valueOf(formats).values.map((format) => format.name).join(', ')}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Format tools.', '1.0.0', [
+///   FormatsCommand(),
+/// ]).create().execute(['formats', '--primary', 'json', '--backup', 'text']);
+/// // json, text
+/// ```
 final class PairChoiceOption<T extends Enum> extends PairOption<T>
     with ChoiceValidated<T> {
   new(super.name, {required List<T> choices, super.short, super.description})
@@ -1494,6 +1972,35 @@ sealed class RepeatablePairOption<T> extends PairOption<List<T>> {
 }
 
 /// A grouped string list with whole-content validation for each occurrence.
+///
+/// A repeatable member contributes one list to its containing selection. Here
+/// exactly one member is selected, but that member may occur multiple times.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class PathsCommand() extends Command {
+///   static final paths = SelectedOptions<List<String>>.required([
+///     RepeatablePairStringOption('include', regex: RegExp(r'.+')),
+///     RepeatablePairStringOption('exclude', regex: RegExp(r'.+')),
+///   ], single: true);
+///   this : super(selectedOptions: [paths]);
+///   @override
+///   String get name => 'paths';
+///   @override
+///   String get shortDescription => 'Display one selected path list.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) {
+///     final selected = valueOf(paths).entries.single;
+///     return '${selected.key}: ${selected.value.join(', ')}\n';
+///   }
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Path tools.', '1.0.0', [
+///   PathsCommand(),
+/// ]).create().execute(['paths', '--include', 'lib', '--include', 'test']);
+/// // include: lib, test
+/// ```
 final class RepeatablePairStringOption extends RepeatablePairOption<String>
     with RegExpValidated {
   new(super.name, {RegExp? regex, super.short, super.description})
@@ -1503,6 +2010,35 @@ final class RepeatablePairStringOption extends RepeatablePairOption<String>
 }
 
 /// A grouped list of signed-decimal integers within inclusive optional bounds.
+///
+/// Select one protocol while supplying several bounded ports for that member.
+/// The group reads as a map whose selected value is an immutable integer list.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class ProtocolCommand() extends Command {
+///   static final ports = SelectedOptions<List<int>>.required([
+///     RepeatablePairIntOption('tcp', min: 1, max: 65535),
+///     RepeatablePairIntOption('udp', min: 1, max: 65535),
+///   ], single: true);
+///   this : super(selectedOptions: [ports]);
+///   @override
+///   String get name => 'protocol';
+///   @override
+///   String get shortDescription => 'Display a protocol and its ports.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) {
+///     final selected = valueOf(ports).entries.single;
+///     return '${selected.key}: ${selected.value.join(', ')}\n';
+///   }
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Protocol tools.', '1.0.0', [
+///   ProtocolCommand(),
+/// ]).create().execute(['protocol', '--tcp', '8080', '--tcp', '9000']);
+/// // tcp: 8080, 9000
+/// ```
 final class RepeatablePairIntOption extends RepeatablePairOption<int>
     with NumericRangeValidated<int> {
   const new(super.name, {this.min, this.max, super.short, super.description});
@@ -1513,6 +2049,35 @@ final class RepeatablePairIntOption extends RepeatablePairOption<int>
 }
 
 /// A grouped decimal list using [DoubleOption]'s bounds and step rules.
+///
+/// Repeat a selected member to collect validated, stepped decimals. Read the
+/// retained selection's map, not the individual repeatable member.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class MeasurementsCommand() extends Command {
+///   static final values = SelectedOptions<List<double>>.required([
+///     RepeatablePairDoubleOption('weights', min: 0, max: 1, step: 0.25),
+///     RepeatablePairDoubleOption('thresholds', min: 0, max: 1, step: 0.25),
+///   ], single: true);
+///   this : super(selectedOptions: [values]);
+///   @override
+///   String get name => 'measurements';
+///   @override
+///   String get shortDescription => 'Display one measurement list.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) {
+///     final selected = valueOf(values).entries.single;
+///     return '${selected.key}: ${selected.value.join(', ')}\n';
+///   }
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Measurement tools.', '1.0.0', [
+///   MeasurementsCommand(),
+/// ]).create().execute(['measurements', '--weights', '0.25', '--weights', '0.75']);
+/// // weights: 0.25, 0.75
+/// ```
 final class RepeatablePairDoubleOption extends RepeatablePairOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
@@ -1679,6 +2244,32 @@ final class AccessorListOption extends Input<Map<String, Object?>>
 /// An optional string leaf with whole-content regex validation.
 ///
 /// Omission reads as `null`; use [required] or [withDefault] for non-null handles.
+///
+/// Retain a typed leaf, place it inside a container, and register that container.
+/// Registering it on `Executor` makes the dotted path available to every command.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class HostCommand() extends Command {
+///   static final host = AccessorStringOption.required(
+///     'host', regex: RegExp(r'[a-z0-9.-]+'),
+///   );
+///   static final server = AccessorListOption('server', [host]);
+///   @override
+///   String get name => 'host';
+///   @override
+///   String get shortDescription => 'Display the configured host.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Host: ${valueOf(host)}\n';
+/// }
+///
+/// Future<void> main() => Executor(
+///   'tool', 'Host tools.', '1.0.0', [HostCommand()],
+///   accessors: [HostCommand.server],
+/// ).create().execute(['host', '--server.host', 'api.example.com']);
+/// // Host: api.example.com
+/// ```
 final class AccessorStringOption extends AccessorPrimitiveOption<String?>
     with RegExpValidated
     implements OptionalInput<String> {
@@ -1747,6 +2338,29 @@ final class _DefaultedAccessorStringOption
 /// An optional signed-decimal integer leaf without range constraints.
 ///
 /// Omission reads as `null`. Hexadecimal and exponent syntax are not accepted.
+///
+/// The container supplies the dotted CLI path; reads use the retained integer
+/// leaf. A defaulted leaf remains non-null when its dotted option is omitted.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class PortCommand() extends Command {
+///   static final port = AccessorIntOption.withDefault('port', defaultValue: 8080);
+///   static final server = AccessorListOption('server', [port]);
+///   this : super(accessors: [server]);
+///   @override
+///   String get name => 'port';
+///   @override
+///   String get shortDescription => 'Display the configured port.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Port: ${valueOf(port)}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Port tools.', '1.0.0', [
+///   PortCommand(),
+/// ]).create().execute(['port', '--server.port', '9000']); // Port: 9000
+/// ```
 final class AccessorIntOption extends AccessorPrimitiveOption<int?>
     implements OptionalInput<int> {
   const new(super.name, {super.description});
@@ -1798,6 +2412,30 @@ final class _DefaultedAccessorIntOption extends DefaultedAccessorOption<int>
 ///
 /// Omission reads as `null`. Signed integer or decimal syntax is accepted;
 /// exponent notation, NaN, and infinity are not.
+///
+/// Register the container and read its defaulted decimal leaf without casting
+/// the container's aggregate map. Accessor decimals do not have range or step
+/// parameters; use a flat `DoubleOption` when those constraints are needed.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// final class RatioCommand() extends Command {
+///   static final ratio = AccessorDoubleOption.withDefault('ratio', defaultValue: 0.5);
+///   static final tuning = AccessorListOption('tuning', [ratio]);
+///   this : super(accessors: [tuning]);
+///   @override
+///   String get name => 'ratio';
+///   @override
+///   String get shortDescription => 'Display the configured ratio.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Ratio: ${valueOf(ratio)}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Ratio tools.', '1.0.0', [
+///   RatioCommand(),
+/// ]).create().execute(['ratio', '--tuning.ratio', '0.75']); // Ratio: 0.75
+/// ```
 final class AccessorDoubleOption extends AccessorPrimitiveOption<double?>
     implements OptionalInput<double> {
   const new(super.name, {super.description});
@@ -1859,6 +2497,32 @@ sealed class DefaultedAccessorOption<T> extends AccessorPrimitiveOption<T>
 /// An optional enum leaf using exact, case-sensitive offered spellings.
 ///
 /// Omission reads as `null`. See [MambaEnumValue] for custom spelling rules.
+///
+/// An enum leaf uses its container's dotted spelling but returns a typed member.
+/// Register the tree and retain this defaulted leaf for non-null reads.
+///
+/// ```dart
+/// import 'package:mamba/mamba.dart';
+///
+/// enum Mode { fast, safe }
+/// final class BuildModeCommand() extends Command {
+///   static final mode = AccessorChoiceOption.withDefault<Mode>(
+///     'mode', choices: Mode.values, defaultValue: Mode.safe,
+///   );
+///   static final build = AccessorListOption('build', [mode]);
+///   this : super(accessors: [build]);
+///   @override
+///   String get name => 'build-mode';
+///   @override
+///   String get shortDescription => 'Display the configured build mode.';
+///   @override
+///   String run(ValueOf valueOf, List<String> args) => 'Build mode: ${valueOf(mode).name}\n';
+/// }
+///
+/// Future<void> main() => Executor('tool', 'Build tools.', '1.0.0', [
+///   BuildModeCommand(),
+/// ]).create().execute(['build-mode', '--build.mode', 'fast']); // Build mode: fast
+/// ```
 final class AccessorChoiceOption<T extends Enum>
     extends AccessorPrimitiveOption<T?>
     with ChoiceValidated<T>
