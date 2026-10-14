@@ -8,8 +8,8 @@ Flags are named inputs that do not take values. Register them in
 tree, or in `GroupCommand.propagatedFlags` for the declaring group and all its
 descendants. Local declarations apply only when their declaring command is
 selected, regardless of token placement. The executor registers no ordinary
-flags by default. See [Built-in flags](#built-in-flags) for Mamba's reusable
-verbosity and dry-run declarations, and [Help and version controls](#help-and-version-controls)
+flags by default. See [Prepared flags](#prepared-flags) for Mamba's reusable
+verbosity and dry-run declarations, and [Built-in flags](#built-in-flags)
 for the automatic `--help` / `-h` and `--version` / `-v` paths.
 
 The examples below show help without its ANSI colors.
@@ -128,15 +128,15 @@ entry is omitted.
 
 :::
 
-## Built-in flags
+## Prepared flags
 
-`MambaBuiltInFlags` supplies reusable ordinary declarations and is exported
+`MambaPreparedFlags` supplies reusable ordinary declarations and is exported
 from `package:mamba/mamba.dart`:
 
 | Declaration | Type | Spellings | Value when omitted |
 | --- | --- | --- | --- |
-| `MambaBuiltInFlags.verbose` | `CountFlag` | `--verbose`, `-V` | `0` |
-| `MambaBuiltInFlags.dryRun` | `BooleanFlag` | `--dry-run` | `false` |
+| `MambaPreparedFlags.verbose` | `CountFlag` | `--verbose`, `-V` | `0` |
+| `MambaPreparedFlags.dryRun` | `BooleanFlag` | `--dry-run` | `false` |
 
 Both are **opt-in**. Register them in `Executor.flags` to make them global,
 `Command.flags` for one command, or `GroupCommand.propagatedFlags` for the
@@ -145,7 +145,7 @@ through `valueOf`; reading an unregistered handle raises `StateError`.
 
 Mamba does not automatically enable logging, print extra diagnostics, or
 suppress effects when these flags are supplied. Application code implements
-that behavior. The built-in dry-run flag has no short alias and is not
+that behavior. The prepared dry-run flag has no short alias and is not
 negatable, so it does not accept `--no-dry-run`.
 
 For example, register both globally and use their values in a command:
@@ -162,8 +162,8 @@ final class PublishCommand extends Command {
 
   @override
   String run(ValueOf valueOf, List<String> args) {
-    final dryRun = valueOf(MambaBuiltInFlags.dryRun);
-    final verbosity = valueOf(MambaBuiltInFlags.verbose);
+    final dryRun = valueOf(MambaPreparedFlags.dryRun);
+    final verbosity = valueOf(MambaPreparedFlags.verbose);
     // Real publishing effects would also need to respect dryRun here.
     final action = dryRun ? 'Would publish' : 'Publish';
     return '$action (verbosity: $verbosity).';
@@ -175,7 +175,7 @@ final executor = Executor(
   'Manage application releases.',
   '1.0.0',
   [PublishCommand()],
-  flags: [MambaBuiltInFlags.verbose, MambaBuiltInFlags.dryRun],
+  flags: [MambaPreparedFlags.verbose, MambaPreparedFlags.dryRun],
 );
 
 Future<void> main(List<String> args) => executor.create().execute(args);
@@ -190,14 +190,14 @@ my-cli publish --verbose --verbose
 # Publish (verbosity: 2).
 ```
 
-Use uppercase `-V` for verbosity: lowercase `-v` requests version output.
+Use uppercase `-V` for verbosity: lowercase `-v` requests built-in version output.
 Without registering the verbosity declaration, `--verbose` and `-V` are
 rejected rather than implicitly enabling it.
 
-## Help and version controls
+## Built-in flags
 
 Help and version look like flags in help output, but are intrinsic parser
-controls, not `MambaBuiltInFlags` declarations:
+controls, not declared flags:
 
 | Control | Spellings | Executor behavior |
 | --- | --- | --- |
@@ -211,7 +211,7 @@ requested together.
 
 The registry reserves the names `help` and `version` and short aliases `h` and
 `v`; application declarations cannot claim them. There are no
-`MambaBuiltInFlags.help` or `.version` handles to register or read.
+`MambaPreparedFlags.help` or `.version` handles to register, and built-in help/version controls are not declarations.
 
 For low-level parsing, import `package:mamba/parser.dart` and inspect
 `ParsedArguments.help` and `.version`, not `valueOf`. Help and completion

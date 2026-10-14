@@ -24,8 +24,8 @@ Future<void> main(List<String> args) => Executor(
 The version must be semantic. Every parser recognizes help (`--help` / `-h`)
 and version (`--version` / `-v`) as intrinsic controls, not registered flags.
 The executor registers no ordinary flags by default. Explicitly register
-`MambaBuiltInFlags.verbose` for `--verbose` / `-V`, or
-`MambaBuiltInFlags.dryRun` for `--dry-run`; application code defines their behavior.
+`MambaPreparedFlags.verbose` for `--verbose` / `-V`, or
+`MambaPreparedFlags.dryRun` for `--dry-run`; application code defines their behavior.
 
 ## Define a command
 

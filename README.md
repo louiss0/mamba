@@ -491,8 +491,8 @@ flag declarations. These controls are reported by `ParsedArguments.help` and
 `ParsedArguments.version`; their spellings are reserved by the registry.
 Help and shell completion consumers advertise them using `Parser.controlFlags`.
 The executor registers no ordinary flags by default. Register
-`MambaBuiltInFlags.verbose` through `flags` to support `--verbose`/`-V`, and
-`MambaBuiltInFlags.dryRun` to support `--dry-run`. Command-local and propagated
+`MambaPreparedFlags.verbose` through `flags` to support `--verbose`/`-V`, and
+`MambaPreparedFlags.dryRun` to support `--dry-run`. Command-local and propagated
 flag declarations are also supported. Application code decides what dry-run
 and verbosity mean; `--version` prints the application name followed by the
 semantic version supplied to `Executor`.
@@ -568,7 +568,7 @@ It uses explicit export lists for ordinary application authoring:
 - `Command`, `GroupCommand`, typed input declarations and their handle types;
 - `ValueOf`, the typed callback used when implementing `Command.run`;
 - `Executor` and `MambaExecutor` for production invocation delivery;
-- `MambaBuiltInFlags`, `MambaEnumValue`, and the built-in completion command;
+- `MambaPreparedFlags`, `MambaEnumValue`, and the built-in completion command;
 - `HelpFormatter`, `MambaHelpFormatter`, their styled fragments, and `MambaColors`;
 - `ClixInput`, `ClixSelector`, `ClixDirectoryPicker`, and `ClixSpinnerWork`;
 - intentional Clix (excluding its colliding `Input` name), Chalk, and YAML

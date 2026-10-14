@@ -85,11 +85,11 @@ Mamba provides these reusable declarations:
 
 | Declaration | Spelling | Value |
 | --- | --- | --- |
-| `MambaBuiltInFlags.dryRun` | `--dry-run` | `bool` |
-| `MambaBuiltInFlags.verbose` | `--verbose`, `-V` | `int` |
+| `MambaPreparedFlags.dryRun` | `--dry-run` | `bool` |
+| `MambaPreparedFlags.verbose` | `--verbose`, `-V` | `int` |
 
 The executor registers no ordinary flags by default. Register
-`MambaBuiltInFlags.verbose` or `.dryRun` through `Executor.flags` when the
+`MambaPreparedFlags.verbose` or `.dryRun` through `Executor.flags` when the
 application supports verbosity or dry-run behavior, respectively. Register
 them on a command or as propagated group flags when narrower scope is needed.
 Always register the declaration before reading it through `valueOf`.

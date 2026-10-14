@@ -149,9 +149,11 @@ Help (`--help` / `-h`) and version (`--version` / `-v`) are intrinsic parser
 controls at every command scope, not registered flags. The executor registers
 no ordinary flags by default.
 
-To support `--verbose` / `-V`, add `MambaBuiltInFlags.verbose` to the executor's
+## Prepared flags
+
+To support `--verbose` / `-V`, add `MambaPreparedFlags.verbose` to the executor's
 `flags` list, then read that same declaration through `valueOf`. To support
-`--dry-run`, register `MambaBuiltInFlags.dryRun` likewise. Command-local and
+`--dry-run`, register `MambaPreparedFlags.dryRun` likewise. Command-local and
 propagated registrations are also supported. Application behavior decides
 what these ordinary flags mean.
 
