@@ -1,14 +1,14 @@
 # Path and URL value options
 
-Status: Approved for implementation — public test seams and review baseline confirmed by the user.
+Status: Implemented and independently reviewed; locally verified on Windows. Cross-platform CI is configured but was not executed here. See [implementation.md](implementation.md).
 
-## Current-source findings
+## Baseline findings (before implementation)
 
-The current declaration family has no dedicated path or URL options. `StringOption` can carry their text but does not provide these semantics. Registry value kinds are string, integer, decimal and choice. Carapace conversion and writing already exist, without dedicated path/URL completion semantics.
+The baseline declaration family had no dedicated path or URL options. `StringOption` can carry their text but does not provide these semantics. Registry value kinds are string, integer, decimal and choice. Carapace conversion and writing already exist, without dedicated path/URL completion semantics.
 
 Evidence: `lib/command.dart:697–779`, `lib/parser.dart:498–519`, `lib/registry.dart:170–201`, `lib/integrations.dart:1798–1857`.
 
-No tests have been run as part of this design interview.
+The original design audit did not run tests. Final implementation results and review dispositions are recorded in [implementation.md](implementation.md).
 
 ## Agreed decisions
 
@@ -87,7 +87,7 @@ See [input-forms.md](input-forms.md) for **25 path forms and 25 URL forms**, eac
 
 Scoped IPv6 zone identifiers and IPvFuture literals are rejected in this initial implementation. This scope was included in the public-seam approval.
 
-## Proposed acceptance test matrix
+## Acceptance test matrix
 
 ### Path validation and preservation
 
