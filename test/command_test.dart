@@ -1,15 +1,18 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/help_formatter.dart';
+import 'package:mamba/integrations.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
 import 'fixtures.dart';
+import 'fixtures.dart' as fixtures show TestCommand, TestGroupCommand;
 
 class TestGroupCommand extends GroupCommand {
   @override
@@ -160,8 +163,883 @@ class TestCompletionCommand extends CompletionCommand {
   }
 }
 
+// Literal acceptance examples from .scratch/path-url-options/input-forms.md.
+const _pathForms = <String, String>{
+  'POSIX root': '/',
+  'POSIX absolute': '/etc/mamba/config.yaml',
+  'relative filename': 'config.yaml',
+  'nested relative': 'configs/dev/config.yaml',
+  'current directory': './config.yaml',
+  'parent directory': '../configs/config.yaml',
+  'navigation only': '.',
+  'trailing separator': '/var/log/mamba/',
+  'hidden entries': '.config/mamba/.settings',
+  'spaces': '/home/Ada/My Documents/report final.txt',
+  'Unicode': '/home/用户/資料/résumé.txt',
+  'POSIX literal backslash': r'/tmp/literal\name.txt',
+  'POSIX punctuation': '/tmp/report:final?.txt',
+  'unexpanded home': '~/Downloads/report.txt',
+  'Windows absolute': r'C:\Users\Ada\report.txt',
+  'Windows forward slashes': 'C:/Users/Ada/report.txt',
+  'Windows drive relative': r'C:reports\report.txt',
+  'Windows drive root': r'C:\',
+  'Windows current drive rooted': r'\reports\report.txt',
+  'Windows current directory': r'.\reports\report.txt',
+  'Windows parent directory': r'..\reports\report.txt',
+  'UNC file': r'\\server\share\reports\report.txt',
+  'UNC root': r'\\server\share\',
+  'extended drive': r'\\?\C:\very-long\reports\report.txt',
+  'extended UNC': r'\\?\UNC\server\share\reports\report.txt',
+};
+
+Map<String, String> get _urlForms {
+  // Synthetic user-info constructed here; no real credentials in fixtures.
+  final userInfo =
+      '${Uri.encodeComponent('fixture-user')}:'
+      '${Uri.encodeComponent('fixture-credential')}';
+  final encodedInfo =
+      '${Uri.encodeComponent('fixture-user')}:'
+      '${Uri.encodeComponent('fixture@credential:part')}';
+  return {
+    'HTTPS empty path': 'https://example.com',
+    'HTTP root': 'http://example.com/',
+    'FTP': 'ftp://files.example.com/releases/mamba.zip',
+    'SSH username': 'ssh://git@example.com/project/repo.git',
+    'custom scheme': 'mamba+v1://service.example.com/resource',
+    'localhost port': 'http://localhost:8080/health',
+    'single label': 'https://build-server/status',
+    'nested host': 'https://api.eu-west.example.com/v1',
+    'punycode': 'https://xn--bcher-kva.example/catalog',
+    'IPv4': 'http://192.0.2.10/status',
+    'IPv6': 'https://[2001:db8::1]/status',
+    'boundary port': 'https://example.com:65535/status',
+    'credentials': 'https://$userInfo@example.com/private',
+    'encoded user info': 'https://$encodedInfo@example.com/private',
+    'directory URL': 'https://example.com/docs/reference/',
+    'encoded path': 'https://example.com/files/a%2Fb%20c.txt',
+    'Unicode URL components': 'https://example.com/日本語?q=café#概要',
+    'dot segments': 'https://example.com/a/../b/./c',
+    'single query': 'https://example.com/search?q=mamba',
+    'ordered query': 'https://example.com/search?q=mamba&page=2&sort=name',
+    'repeated query keys': 'https://example.com/search?tag=dart&tag=cli',
+    'empty query fields': 'https://example.com/search?flag&empty=&q=mamba',
+    'encoded query':
+        'https://example.com/search?q=a+b&literal=%2B&next=%2Fdocs%3Fx%3D1',
+    'fragment': 'https://example.com/docs#installation',
+    'combined components':
+        'custom+v1://$encodedInfo@[2001:db8::1]:8443/a%2Fb?tag=one&tag=two&empty=#section-2',
+  };
+}
+
+CommandRegistry _pathUrlRegistry(List<Option<Object?>> options) =>
+    CommandRegistry.create('tool', 'Test tool.', options: options);
+
+Parser _pathUrlParser(List<Option<Object?>> options) =>
+    Parser(_pathUrlRegistry(options));
+
 void main() {
   registerFallbackValue(valueOfWithoutValues);
+
+  group('URL values', () {
+    for (final entry in _urlForms.entries) {
+      test('URL structure: ${entry.key}', () {
+        final value = UrlValue.parse(entry.value);
+        expect(value.original, entry.value);
+        expect(value.uri.hasScheme, isTrue);
+        expect(value.uri.host, isNotEmpty);
+      });
+    }
+
+    test(
+      'URL value equality and display use exact text and redact all data',
+      () {
+        final first = UrlValue.parse('https://EXAMPLE.com/?token=fixture');
+        final same = UrlValue.parse(first.original);
+        final normalized = UrlValue.parse('https://example.com/?token=fixture');
+        expect(first, same);
+        expect(first.hashCode, same.hashCode);
+        expect(first, isNot(normalized));
+        expect(first, isNot('https://EXAMPLE.com/?token=fixture'));
+        expect(first.toString(), '[URL]');
+        expect(
+          () => UrlValue.parse('https://example.com/?token=fixture%'),
+          throwsA(
+            isA<FormatException>()
+                .having((error) => error.source, 'source', isNull)
+                .having(
+                  (error) => error.toString(),
+                  'safe display',
+                  isNot(contains('fixture')),
+                ),
+          ),
+        );
+      },
+    );
+
+    test('URL structural delimiters remain unchanged in original text', () {
+      for (final text in [
+        'https://example.com?',
+        'https://example.com#',
+        'https://example.com?#',
+        'HTTPS://EXAMPLE.COM./a%2fb?x=1&x=&flag&&#',
+        'custom-1.2://localhost:0/?next=/path?x=1',
+        'https://[::1]:00080/',
+        'https://[::ffff:192.0.2.1]/',
+        'ssh://用户@example.com/路径',
+      ]) {
+        expect(UrlValue.parse(text).original, text);
+      }
+    });
+
+    test(
+      'URL validation rejects malformed and unsupported structures safely',
+      () {
+        final invalid = [
+          '',
+          'example.com/path',
+          '//example.com/path',
+          '/path?q=x',
+          'mailto:user@example.com',
+          'urn:isbn:123',
+          'https:///path',
+          'https://',
+          'https://example.com:',
+          'https://example.com:-1',
+          'https://example.com:65536',
+          'https://example.com:abc',
+          'https://example.com/%',
+          'https://example.com/%2',
+          'https://example.com/%GG',
+          'https://example.com/a b',
+          'https://example.com/\t',
+          'https://example.com/\n',
+          'https://example.com/\u0000',
+          'https://example.com/\u0085',
+          'https://example.com/\u00a0',
+          r'https://example.com/a\b',
+          'https://bücher.example/path',
+          'https://exa_mple.com',
+          'https://-example.com',
+          'https://example-.com',
+          'https://a..com',
+          'https://256.1.1.1',
+          'https://1.2.3',
+          'https://[::1',
+          'https://::1/',
+          'https://[not-ip]/',
+          'https://[fe80::1%25eth0]/',
+          'https://[v1.ab]/',
+          'https://user@@example.com/',
+          'https://example.com/a[bad]',
+          'https://example.com/{bad}',
+          'https://example.com/\uD800',
+          'https://[::1]extra/',
+          'https://[::1]:bad/',
+          'https://./',
+          'https://${'a' * 64}.example/',
+          'https://${List.filled(4, 'a' * 63).join('.')}/',
+          'https://example.com:${'9' * 100}/',
+          '1bad://example.com',
+          'bad_scheme://example.com',
+        ];
+        for (final text in invalid) {
+          expect(
+            () => UrlValue.parse(text),
+            throwsFormatException,
+            reason: text,
+          );
+        }
+      },
+    );
+
+    test('DNS and port limits accept their valid boundary neighbors', () {
+      final maximumHost = '${'a' * 63}.${'b' * 63}.${'c' * 63}.${'d' * 61}';
+      for (final text in [
+        'https://${'a' * 63}.example/',
+        'https://$maximumHost/',
+        'https://$maximumHost./',
+        'https://127.0.0.1/',
+        'https://[0:0:0:0:0:0:0:1]/',
+        'https://example.com:0',
+        'https://example.com:1',
+        'https://example.com:65535',
+      ]) {
+        expect(UrlValue.parse(text).original, text);
+      }
+    });
+
+    test(
+      'URL value retains original spelling and exposes parsed components',
+      () {
+        final value = UrlValue.parse(
+          'HTTPS://EXAMPLE.com/search?q=mamba#results',
+        );
+        expect(value.original, 'HTTPS://EXAMPLE.com/search?q=mamba#results');
+        expect(value.uri.scheme, 'https');
+        expect(value.uri.host, 'example.com');
+        expect(value.uri.path, '/search');
+        expect(value.uri.query, 'q=mamba');
+        expect(value.uri.fragment, 'results');
+      },
+    );
+  });
+
+  group('Path options', () {
+    for (final entry in _pathForms.entries) {
+      test(
+        'path structure through scalar and repeated forms: ${entry.key}',
+        () {
+          final path = PathOption('path');
+          final paths = RepeatablePathOption('paths');
+          final requiredPath = PathOption.required('source');
+          final requiredPaths = RepeatablePathOption.required('sources');
+          final defaultPath = PathOption.withDefault(
+            'output',
+            defaultValue: entry.value,
+          );
+          final defaultPaths = RepeatablePathOption.withDefault(
+            'outputs',
+            defaultValue: [entry.value],
+          );
+          final values =
+              _pathUrlParser([
+                path,
+                paths,
+                requiredPath,
+                requiredPaths,
+                defaultPath,
+                defaultPaths,
+              ]).parse([
+                '--path=${entry.value}',
+                '--paths=${entry.value}',
+                '--source=${entry.value}',
+                '--sources=${entry.value}',
+              ]).$2;
+          expect(values(path), entry.value);
+          expect(values(paths), [entry.value]);
+          expect(values(requiredPath), entry.value);
+          expect(values(requiredPaths), [entry.value]);
+          expect(values(defaultPath), entry.value);
+          expect(values(defaultPaths), [entry.value]);
+        },
+      );
+    }
+
+    test('path option rejects malformed paths in the inferred dialect', () {
+      final path = PathOption('file');
+      final parser = _pathUrlParser([path]);
+      for (final text in [
+        '',
+        '\u0000',
+        '/tmp/a\u0000b',
+        r'C:\bad<name.txt',
+        r'C:\NUL.txt',
+        r'C:\COM¹.txt',
+        'C:\\trailing.',
+        'C:\\trailing ',
+        r'C:\bad:name',
+        r'C:\bad?name',
+        r'C:\bad"name',
+        'C:\\bad\nname',
+        r'\\server',
+        r'\\server\',
+        r'\\\share\file',
+        r'\\?\relative\file',
+        r'\\?\C:/file',
+        r'\\.\PhysicalDrive0',
+        r'\\?\GLOBALROOT\Device\file',
+        r'folder\bad:name',
+      ]) {
+        expect(
+          () => parser.parse(['--file=$text']),
+          throwsA(isA<MambaParseException>()),
+          reason: text,
+        );
+      }
+    });
+
+    test(
+      'path option preserves Windows path text through its retained handle',
+      () {
+        final path = PathOption('file', short: 'f');
+        final valueOf = _pathUrlParser([path])
+            .parse(['--file', r'C:\Users\Ada\My Documents\report.txt'])
+            .$2;
+        final String? result = valueOf(path);
+        expect(result, r'C:\Users\Ada\My Documents\report.txt');
+      },
+    );
+  });
+
+  group('URL options', () {
+    for (final entry in _urlForms.entries) {
+      test('URL structure through scalar and repeated forms: ${entry.key}', () {
+        final url = UrlOption('url');
+        final urls = RepeatableUrlOption('urls');
+        final requiredUrl = UrlOption.required('endpoint');
+        final requiredUrls = RepeatableUrlOption.required('endpoints');
+        final value = UrlValue.parse(entry.value);
+        final defaultUrl = UrlOption.withDefault('remote', defaultValue: value);
+        final defaultUrls = RepeatableUrlOption.withDefault(
+          'remotes',
+          defaultValue: [value],
+        );
+        final values =
+            _pathUrlParser([
+              url,
+              urls,
+              requiredUrl,
+              requiredUrls,
+              defaultUrl,
+              defaultUrls,
+            ]).parse([
+              '--url=${entry.value}',
+              '--urls=${entry.value}',
+              '--endpoint=${entry.value}',
+              '--endpoints=${entry.value}',
+            ]).$2;
+        expect(values(url)?.original, entry.value);
+        expect(values(urls)?.single.original, entry.value);
+        expect(values(requiredUrl).original, entry.value);
+        expect(values(requiredUrls).single.original, entry.value);
+        expect(values(defaultUrl).original, entry.value);
+        expect(values(defaultUrls).single.original, entry.value);
+      });
+    }
+  });
+
+  group('Path/URL integration', () {
+    test(
+      'unique repeated options reject duplicates without echoing values',
+      () {
+        final paths = RepeatablePathOption('path', unique: true);
+        final urls = RepeatableUrlOption('url', unique: true);
+        final parser = _pathUrlParser([paths, urls]);
+        for (final args in [
+          ['--path=./one', '--path=./one'],
+          [
+            '--url=https://example.com/?token=private',
+            '--url=https://example.com/?token=private',
+          ],
+        ]) {
+          expect(
+            () => parser.parse(args),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.message,
+                'safe message',
+                isNot(contains('private')),
+              ),
+            ),
+          );
+        }
+        final values = parser.parse([
+          '--url=https://EXAMPLE.com',
+          '--url=https://example.com',
+          '--path=./one',
+          '--path=one',
+        ]).$2;
+        expect(values(paths), ['./one', 'one']);
+        expect(values(urls), hasLength(2));
+      },
+    );
+
+    test('registry rejects invalid paths and duplicate unique defaults', () {
+      final duplicate = UrlValue.parse('https://example.com');
+      for (final option in <Option<Object?>>[
+        PathOption.withDefault('path', defaultValue: ''),
+        PathOption.withDefault('path', defaultValue: r'C:\NUL.txt'),
+        RepeatablePathOption.withDefault('paths', defaultValue: ['./ok', '']),
+        RepeatablePathOption.withDefault(
+          'paths',
+          unique: true,
+          defaultValue: ['./same', './same'],
+        ),
+        RepeatableUrlOption.withDefault(
+          'urls',
+          unique: true,
+          defaultValue: [duplicate, UrlValue.parse(duplicate.original)],
+        ),
+      ]) {
+        expect(
+          () => _pathUrlParser([option]),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+
+    test('scalar and repeated declarations retain typed omission and default rules', () {
+      final path = PathOption('path');
+      final url = UrlOption('url');
+      final requiredPath = PathOption.required('source');
+      final requiredUrl = UrlOption.required('endpoint');
+      final fallbackPath = PathOption.withDefault(
+        'output',
+        defaultValue: './out',
+      );
+      final fallbackUrl = UrlOption.withDefault(
+        'remote',
+        defaultValue: UrlValue.parse('https://example.com/default'),
+      );
+      final paths = RepeatablePathOption('include');
+      final urls = RepeatableUrlOption('mirror');
+      final requiredPaths = RepeatablePathOption.required('sources');
+      final requiredUrls = RepeatableUrlOption.required('endpoints');
+      final defaultPaths = RepeatablePathOption.withDefault(
+        'outputs',
+        defaultValue: ['./fallback'],
+      );
+      final defaultUrls = RepeatableUrlOption.withDefault(
+        'remotes',
+        defaultValue: [UrlValue.parse('https://example.com/fallback')],
+      );
+      final parser = _pathUrlParser([
+        path,
+        url,
+        requiredPath,
+        requiredUrl,
+        fallbackPath,
+        fallbackUrl,
+        paths,
+        urls,
+        requiredPaths,
+        requiredUrls,
+        defaultPaths,
+        defaultUrls,
+      ]);
+      final args = [
+        '--source=./in',
+        '--endpoint=https://example.com',
+        '--sources=./one',
+        '--endpoints=https://example.com/one',
+      ];
+      final valueOf = parser.parse(args).$2;
+      final String? absentPath = valueOf(path);
+      final UrlValue? absentUrl = valueOf(url);
+      final String source = valueOf(requiredPath);
+      final UrlValue endpoint = valueOf(requiredUrl);
+      final List<String>? absentPaths = valueOf(paths);
+      final List<UrlValue>? absentUrls = valueOf(urls);
+      final List<String> sources = valueOf(requiredPaths);
+      final List<UrlValue> endpoints = valueOf(requiredUrls);
+      expect([
+        absentPath,
+        absentUrl,
+        absentPaths,
+        absentUrls,
+      ], everyElement(isNull));
+      expect(source, './in');
+      expect(endpoint.original, 'https://example.com');
+      expect(valueOf(fallbackPath), './out');
+      expect(valueOf(fallbackUrl).original, 'https://example.com/default');
+      expect(sources, ['./one']);
+      expect(endpoints.single.original, 'https://example.com/one');
+      expect(valueOf(defaultPaths), ['./fallback']);
+      expect(
+        valueOf(defaultUrls).single.original,
+        'https://example.com/fallback',
+      );
+      final explicit = parser.parse([
+        ...args,
+        '--outputs=./a',
+        '--outputs=./b',
+        '--remotes=https://example.com/a',
+        '--remotes=https://example.com/b',
+      ]).$2;
+      expect(explicit(defaultPaths), ['./a', './b']);
+      expect(explicit(defaultUrls).map((value) => value.original), [
+        'https://example.com/a',
+        'https://example.com/b',
+      ]);
+      expect(() => explicit(defaultPaths).add('./c'), throwsUnsupportedError);
+      expect(() => explicit(defaultUrls).clear(), throwsUnsupportedError);
+    });
+
+    test('metadata and converters distinguish path/URL without disclosing defaults', () {
+      final text = 'https://example.com/private?token=fixture-private';
+      final registry = _pathUrlRegistry([
+        PathOption.withDefault('file', defaultValue: './output', short: 'f'),
+        UrlOption.withDefault(
+          'url',
+          defaultValue: UrlValue.parse(text),
+          short: 'u',
+        ),
+        RepeatablePathOption('include', unique: true),
+        RepeatableUrlOption.withDefault(
+          'mirrors',
+          unique: true,
+          defaultValue: [UrlValue.parse(text)],
+        ),
+        const PathOption('hidden-path', hidden: true),
+        const UrlOption('hidden-url', hidden: true),
+      ]);
+      final record = registry.toRecord();
+      expect(record.options!.map((item) => item.valueType), [
+        'path',
+        'url',
+        'path',
+        'url',
+        'path',
+        'url',
+      ]);
+      expect(record.options![0].defaultValue, './output');
+      expect(record.options![1].defaultValue, '[URL]');
+      expect(record.options![2].unique, isTrue);
+      expect(record.options![2].repeatable, isTrue);
+      expect(record.options![3].defaultValue, '[URL]');
+      expect(record.options![0].pattern, isNull);
+      final outputs = [
+        stripAnsi(MambaHelpFormatter().format(registry)),
+        ToBashCompletionConverter(record).convert(),
+        ToZshCompletionConverter(record).convert(),
+        ToFishCompletionConverter(record).convert(),
+        ToPowerShellCompletionConverter(record).convert(),
+        CarapaceSpecConverter(record).convert(),
+      ];
+      for (final output in outputs) {
+        expect(output, contains('file'));
+        expect(output, contains('url'));
+        expect(output, isNot(contains('fixture-private')));
+      }
+      // Shell routing can retain hidden options; Carapace marks them with &.
+      // Neither representation means the spelling is advertised as a candidate.
+      expect(outputs.first, isNot(contains('hidden-path')));
+      expect(outputs.first, isNot(contains('hidden-url')));
+      expect(outputs.last, contains('--hidden-path?&='));
+      expect(outputs.last, contains('--hidden-url?&='));
+      expect(
+        CarapaceSpecConverter(record).convert(),
+        isNot(contains(r'$files')),
+      );
+    });
+
+    test('compatible propagation overrides preserve both retained handles', () {
+      final inheritedPath = PathOption('path');
+      final inheritedUrl = RepeatableUrlOption('url');
+      final localPath = PathOption('path');
+      final localUrl = RepeatableUrlOption('url');
+      final registry = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [
+          fixtures.TestGroupCommand(
+            'group',
+            [
+              fixtures.TestCommand(
+                'child',
+                'Child.',
+                options: [localPath, localUrl],
+              ),
+            ],
+            'Group.',
+            propagatedOptions: [inheritedPath, inheritedUrl],
+          ),
+        ],
+      );
+      final values = Parser(registry).parse([
+        'group',
+        '--path=./input',
+        'child',
+        '--url=https://example.com',
+      ]).$2;
+      expect(values(inheritedPath), './input');
+      expect(values(localPath), './input');
+      expect(values(inheritedUrl)?.single.original, 'https://example.com');
+      expect(values(localUrl), values(inheritedUrl));
+    });
+
+    test(
+      'same String output cannot override path semantics with plain text',
+      () {
+        for (final replacement in <Option<Object?>>[
+          StringOption('path'),
+          RepeatablePathOption('path'),
+          UrlOption('path'),
+          PathOption.required('path'),
+        ]) {
+          expect(
+            () => CommandRegistry.create(
+              'tool',
+              'Tool.',
+              commands: [
+                fixtures.TestGroupCommand(
+                  'group',
+                  [
+                    fixtures.TestCommand(
+                      'child',
+                      'Child.',
+                      options: [replacement],
+                    ),
+                  ],
+                  'Group.',
+                  propagatedOptions: [PathOption('path')],
+                ),
+              ],
+            ),
+            throwsA(isA<MambaRegistryError>()),
+          );
+        }
+      },
+    );
+
+    test('required forms reject omission and invalid repeated occurrences', () {
+      for (final option in <Option<Object?>>[
+        PathOption.required('input'),
+        UrlOption.required('input'),
+        RepeatablePathOption.required('input'),
+        RepeatableUrlOption.required('input'),
+      ]) {
+        final parser = Parser(_pathUrlRegistry([option]));
+        expect(() => parser.parse([]), throwsA(isA<MambaParseException>()));
+        expect(parser.parse(['--help']).help, isTrue);
+      }
+      final parser = Parser(
+        _pathUrlRegistry([
+          RepeatablePathOption('path'),
+          RepeatableUrlOption('url'),
+        ]),
+      );
+      expect(
+        () => parser.parse(['--path=./ok', r'--path=C:\NUL']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(
+        () => parser.parse(['--url=https://example.com', '--url=not-a-url']),
+        throwsA(isA<MambaParseException>()),
+      );
+    });
+
+    test(
+      'supply syntax, scalar last occurrence and repeated order are unchanged',
+      () {
+        final path = PathOption('path', short: 'p');
+        final url = UrlOption('url', short: 'u');
+        final paths = RepeatablePathOption('paths', short: 'i');
+        final urls = RepeatableUrlOption('urls', short: 'm');
+        final values = Parser(_pathUrlRegistry([path, url, paths, urls]))
+            .parse([
+              '-p',
+              './first',
+              '--path=./last',
+              '--url',
+              'ftp://example.com/first',
+              '-u=https://example.com/last',
+              '-i=--help',
+              '--paths',
+              './two',
+              '--paths=./two',
+              '-m',
+              'https://example.com/a',
+              '--urls=https://example.com/a',
+            ])
+            .$2;
+        expect(values(path), './last');
+        expect(values(url)?.original, 'https://example.com/last');
+        expect(values(paths), ['--help', './two', './two']);
+        expect(values(urls)?.map((value) => value.original), [
+          'https://example.com/a',
+          'https://example.com/a',
+        ]);
+        expect(() => values(paths)!.clear(), throwsUnsupportedError);
+        expect(() => values(urls)!.clear(), throwsUnsupportedError);
+      },
+    );
+
+    test('fallback lists are copied and optional unique lists reject exact duplicates', () {
+      final originalPaths = ['./fallback'];
+      final originalUrls = [UrlValue.parse('https://example.com/fallback')];
+      final paths = RepeatablePathOption.withDefault(
+        'paths',
+        defaultValue: originalPaths,
+      );
+      final urls = RepeatableUrlOption.withDefault(
+        'urls',
+        defaultValue: originalUrls,
+      );
+      originalPaths.clear();
+      originalUrls.clear();
+      final values = Parser(_pathUrlRegistry([paths, urls])).parse([]).$2;
+      expect(values(paths), ['./fallback']);
+      expect(values(urls).single.original, 'https://example.com/fallback');
+      expect(() => values(paths).clear(), throwsUnsupportedError);
+      expect(() => values(urls).clear(), throwsUnsupportedError);
+      final emptyPaths = RepeatablePathOption.withDefault(
+        'paths',
+        defaultValue: [],
+      );
+      final emptyUrls = RepeatableUrlOption.withDefault(
+        'urls',
+        defaultValue: [],
+      );
+      final empty = Parser(_pathUrlRegistry([emptyPaths, emptyUrls]))
+          .parse([])
+          .$2;
+      expect(empty(emptyPaths), isEmpty);
+      expect(empty(emptyUrls), isEmpty);
+    });
+
+    test('extended filesystem paths reject empty interior components', () {
+      final path = PathOption('path');
+      final parser = Parser(_pathUrlRegistry([path]));
+      for (final text in [
+        r'\\?\C:\a\\b',
+        r'\\?\C:\\a',
+        r'\\?\C:\a\\',
+        r'\\?\UNC\server\share\a\\b',
+        r'\\?\UNC\server\share\\a',
+        r'\\?\UNC\server\share\\',
+      ]) {
+        expect(
+          () => parser.parse(['--path=$text']),
+          throwsA(isA<MambaParseException>()),
+        );
+        expect(
+          () => _pathUrlRegistry([
+            PathOption.withDefault('path', defaultValue: text),
+          ]),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+      for (final text in [
+        r'\\?\C:\',
+        r'\\?\C:\a\',
+        r'\\?\UNC\server\share',
+        r'\\?\UNC\server\share\',
+        r'\\?\UNC\server\share\a\',
+      ]) {
+        expect(parser.parse(['--path=$text']).$2(path), text);
+      }
+    });
+
+    test(
+      'Windows device-name checks preserve significant Unicode whitespace',
+      () {
+        final path = PathOption('path');
+        final parser = Parser(_pathUrlRegistry([path]));
+        for (final text in [
+          'C:\\NUL\u00a0.txt',
+          'C:\\COM1\u2003.txt',
+          'C:\\NUL\u00a0',
+          'C:\\report\u00a0.txt',
+        ]) {
+          expect(parser.parse(['--path=$text']).$2(path), text);
+          final fallback = PathOption.withDefault('path', defaultValue: text);
+          expect(
+            Parser(_pathUrlRegistry([fallback])).parse([]).$2(fallback),
+            text,
+          );
+        }
+        expect(
+          () => parser.parse(['--path=C:\\NUL .txt']),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+
+    test(
+      'path inference preserves ambiguous POSIX and extended Windows spellings',
+      () {
+        final option = PathOption('path');
+        final parser = Parser(_pathUrlRegistry([option]));
+        for (final text in [
+          'CON',
+          ' ',
+          '"literal quotes"',
+          '/tmp/tab\tnewline\n',
+          r'/tmp/folder\bad:name',
+          r'./folder\bad:name',
+          r'../folder\bad:name',
+          r'$HOME/reports',
+          r'%USERPROFILE%\reports',
+          r'C:\reports/2026\report.txt',
+          r'C:report.txt',
+          'C:',
+          r'\\?\C:\NUL.txt',
+          r'\\?\C:\trailing.',
+          '\\\\?\\C:\\trailing ',
+          r'\\?\unc\server\share\trailing.',
+          '/tmp/${'long' * 300}/file',
+          'C:\\${'long' * 300}\\file',
+        ]) {
+          expect(parser.parse(['--path=$text']).$2(option), text);
+        }
+      },
+    );
+
+    test(
+      'URL parse failures and duplicate errors never advertise raw values',
+      () {
+        final sensitive = 'https://example.com/?token=fixture-sensitive';
+        for (final option in <Option<Object?>>[
+          UrlOption('url'),
+          UrlOption.required('url'),
+          RepeatableUrlOption('url'),
+          RepeatableUrlOption.required('url'),
+        ]) {
+          expect(
+            () =>
+                Parser(_pathUrlRegistry([option])).parse(['--url=$sensitive%']),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.toString(),
+                'safe error',
+                allOf(
+                  isNot(contains('fixture-sensitive')),
+                  isNot(contains('example.com')),
+                ),
+              ),
+            ),
+          );
+        }
+        for (final option in <Option<Object?>>[
+          RepeatableUrlOption.required('url', unique: true),
+          RepeatableUrlOption.withDefault(
+            'url',
+            unique: true,
+            defaultValue: [],
+          ),
+        ]) {
+          expect(
+            () =>
+                Parser(_pathUrlRegistry([option]))
+                    .parse(['--url=$sensitive', '--url=$sensitive']),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      },
+    );
+
+    test('seeded generated paths and URLs preserve text and reject invalid mutations', () {
+      final random = Random(7751);
+      final path = PathOption('path');
+      final url = UrlOption('url');
+      final parser = Parser(_pathUrlRegistry([path, url]));
+      const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      String word() => List.generate(
+        12,
+        (_) => letters[random.nextInt(letters.length)],
+      ).join();
+      for (var index = 0; index < 200; index++) {
+        final name = word();
+        final posix = '/tmp/$name/資料 with spaces.txt';
+        final windows = 'C:\\$name\\資料 with spaces.txt';
+        final port = random.nextInt(65536);
+        final text =
+            'test+v1://h-$name.example:$port/a%2Fb?tag=$name&tag=&x=%2B#part';
+        expect(parser.parse(['--path=$posix']).$2(path), posix);
+        expect(parser.parse(['--path=$windows']).$2(path), windows);
+        expect(parser.parse(['--url=$text']).$2(url)?.original, text);
+        expect(
+          () => parser.parse(['--path=$windows\u0000']),
+          throwsA(isA<MambaParseException>()),
+        );
+        expect(
+          () => parser.parse(['--url=$text%GG']),
+          throwsA(isA<MambaParseException>()),
+        );
+      }
+    });
+  });
 
   group('CompletionCommand', () {
     group('metadata', () {

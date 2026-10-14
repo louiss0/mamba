@@ -64,7 +64,7 @@ Executed locally on Windows; no remote CI was dispatched or claimed as passed.
 
 The six full-suite skips are existing shell-completion checks: one because pwsh is unavailable locally and five marked as requiring CI. The new path/URL suites were not skipped. The documentation build reported chunk-size and missing-site/sitemap warnings; neither prevented the build.
 
-Key commands:
+Original validation commands (historical test layout; see the current layout below):
 
 - `dart test test/url_value_test.dart test/path_url_options_test.dart test/path_url_integration_test.dart --coverage=.dart_tool/path-url-reviewed-coverage --reporter=expanded`
 - `dart test --coverage=.dart_tool/path-url-final-coverage --reporter=expanded`
@@ -79,3 +79,16 @@ At the user's request, the path/URL declarations, `UrlValue`, and path-spelling 
 Follow-up checks passed: analyzer; 100 focused/API tests; full suite (700 passed, the same 6 existing shell skips); coverage (3350 measurable library lines, 0 uncovered); global formatting (63 Dart files); API docs (14 public libraries, 0 warnings/errors); and diff whitespace checks. Logs and coverage use the `.dart_tool/path-url-consolidated-*` prefix. The full suite was run once for this consolidation after focused checks.
 
 The release-audit deletion mentioned in the initial delivery was subsequently committed separately at the user's request in `b25ee80`; it is not part of this consolidation.
+
+## Follow-up: consolidate tests in command_test.dart
+
+After confirming the intended destination with the user, moved the dedicated path/URL tests and their acceptance fixtures into `test/command_test.dart`. Named groups are `URL values`, `Path options`, `URL options`, and `Path/URL integration`. The propagation cases retain the real command fixtures through an explicit import prefix, rather than accidentally using the mock classes already declared in this test file. No production code changed.
+
+Removed `test/url_value_test.dart`, `test/path_url_options_test.dart`, `test/path_url_integration_test.dart`, and `test/path_url_fixtures.dart`. The general public export/type-safety checks remain in `test/public_api_test.dart`. The cross-platform CI step now runs `test/command_test.dart`.
+
+Current commands:
+
+- Path/URL groups only: `dart test test/command_test.dart --name '^(URL values|Path options|URL options|Path/URL integration) '`
+- Command and public API suites: `dart test test/command_test.dart test/public_api_test.dart`
+
+Verification passed locally on Windows: 96 path/URL tests; 160 combined command/API tests; full suite (700 passed, the same 6 existing shell skips); library coverage (3350 measurable lines, 0 uncovered); analyzer (no issues); global formatting (59 files, no changes); and diff whitespace checks. The full suite was run once after focused checks. Logs and coverage use the `.dart_tool/path-url-grouped-*` prefix. Linux/macOS execution still awaits CI evidence.
