@@ -84,6 +84,13 @@ see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
 
 ### Added
 
+- Add `PathOption`, `UrlOption`, and their repeatable variants with optional,
+  required and defaulted typed handles. Paths preserve text and validate inferred
+  Windows/POSIX syntax without filesystem access. `UrlValue` retains original
+  text and parsed components for explicit-scheme, host-bearing URLs; automatic
+  display and validation errors do not expose URL secrets. Registry records
+  distinguish `path` and `url` for future integrations; dedicated Carapace
+  producers remain deferred.
 - Add the optional `mamba-cli-maker` CLI-design skill. `mamba create` asks
   whether to install it (Enter means no); `--cli-maker` accepts and
   `--no-cli-maker` declines without that prompt. Reject the two flags together.

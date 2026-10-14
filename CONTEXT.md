@@ -53,6 +53,17 @@ The applicable declaration owning a spelling after propagation and compatible lo
 A typed input declaration whose values are read through nested leaves addressed by dot-separated path segments. Each leaf is independently optional, required, or defaulted.
 _Avoid_: Accessor flag (it takes values)
 
+**Path option**:
+A typed input declaration for a file or directory path. Acceptance concerns its spelling rather than the target's existence or accessibility, and the supplied path text is preserved.
+_Avoid_: File flag
+
+**URL option**:
+A typed input declaration for a URL with an explicit scheme and a nonempty host. The host may be a domain name, a single-label name such as localhost, or an IP address.
+_Avoid_: URL flag, domain-required URL
+
+**URL value**:
+An accepted URL retaining its original spelling alongside its parsed components. Distinct original spellings remain distinct values even when they refer to the same resource.
+
 **Trailing arguments**:
 The tokens after the first `--`, kept separate from positional inputs and never used to satisfy their declarations.
 _Avoid_: Escaped positionals, positional continuation

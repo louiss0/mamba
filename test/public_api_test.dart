@@ -22,6 +22,8 @@ void main() {
     mamba.Flag, mamba.BooleanFlag, mamba.CountFlag,
     mamba.Option, mamba.SingleOption, mamba.RequiredOption, mamba.DefaultedOption,
     mamba.StringOption, mamba.IntOption, mamba.DoubleOption, mamba.ChoiceOption,
+    mamba.PathOption, mamba.UrlOption, mamba.UrlValue,
+    mamba.RepeatablePathOption, mamba.RepeatableUrlOption,
     mamba.RepeatableOption, mamba.RequiredRepeatableOption,
     mamba.DefaultedRepeatableOption, mamba.RepeatableStringOption,
     mamba.RepeatableIntOption, mamba.RepeatableDoubleOption,
@@ -48,6 +50,9 @@ void main() {
   print(types.length);
 }
 String? optional(mamba.ValueOf reader, mamba.StringOption input) => reader(input);
+String? path(mamba.ValueOf reader, mamba.PathOption input) => reader(input);
+mamba.UrlValue? url(mamba.ValueOf reader, mamba.UrlOption input) => reader(input);
+List<mamba.UrlValue>? urls(mamba.ValueOf reader, mamba.RepeatableUrlOption input) => reader(input);
 String required(mamba.ValueOf reader, mamba.RequiredOption<String> input) => reader(input);
 List<String> defaulted(mamba.ValueOf reader,
     mamba.DefaultedRepeatableOption<String> input) => reader(input);
@@ -78,6 +83,23 @@ final class CustomApplicationHelp extends mamba.HelpFormatter {
 ''');
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
     });
+
+    test(
+      'URL values cannot bypass validation or use unchecked string defaults',
+      () async {
+        final result = await _analyze('''
+import 'package:mamba/mamba.dart';
+void main() {
+  print(UrlValue('https://example.com'));
+  print(UrlValue._('https://example.com', Uri.parse('https://example.com')));
+  print(UrlOption.withDefault('url', defaultValue: 'https://example.com'));
+}
+''');
+        expect(result.exitCode, isNot(0));
+        expect(result.stdout, contains('NEW_WITH_UNDEFINED_CONSTRUCTOR'));
+        expect(result.stdout, contains('ARGUMENT_TYPE_NOT_ASSIGNABLE'));
+      },
+    );
 
     test('optional and advanced APIs work with dedicated imports', () async {
       final result = await _analyze('''
@@ -174,6 +196,8 @@ int slots(RegistryPositional positional) => positional.slots;
         'CarapaceSpecConverter',
         'CarapaceSpecWriter',
         'RegExpValidated',
+        'PathValidated',
+        'UrlValidated',
         'ChoiceValidated',
         'NumericRangeValidated',
         'NumericStepValidated',

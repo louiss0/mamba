@@ -121,6 +121,8 @@ jobs:
       - name: Drive a real bash completion
         if: runner.os != 'Windows'
         run: dart test test/completion_shell_test.dart --reporter=expanded
+      - name: Check path and URL parser APIs on every operating system
+        run: dart test test/url_value_test.dart test/path_url_options_test.dart test/path_url_integration_test.dart
       - name: Check every script the local shell can parse
         run: dart test test/integrations_test.dart
       - name: Parse the checked-in Bash artifact

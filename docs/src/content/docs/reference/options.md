@@ -99,6 +99,61 @@ ChoiceOption.withDefault(
 
 Generic factories infer their type from `choices` and `defaultValue`.
 
+### `PathOption`
+
+`PathOption('file')` reads as `String?`; `.required('file')` reads as `String`.
+`.withDefault('file', defaultValue: './output')` validates its string fallback
+when the registry is created. No filesystem access or existence checks occur.
+
+Paths retain their exact text: no trimming, quote stripping, separator changes,
+relative resolution or home/environment expansion. A drive prefix or leading
+backslash selects Windows. Otherwise `/`, `./` or `../` selects POSIX; then any
+backslash selects Windows, with POSIX as the fallback. This inference does not
+depend on the host OS and does not retry failed Windows validation as POSIX.
+For example, `/tmp/a\\b` is POSIX, but `a\\b:bad` selects Windows and fails even
+though that text could be a POSIX filename. There is no dialect override.
+
+Windows drive-absolute/relative, root-relative, relative, UNC and extended
+`\\\\?\\C:\\...` / `\\\\?\\UNC\\server\\share\\...` filesystem forms are supported.
+Raw device namespaces are excluded. Ordinary Windows rules reject reserved
+device names, forbidden component characters and trailing dots/spaces; extended
+paths use namespace-specific rules. POSIX rejects empty text and NUL but permits
+other filename text. Neither dialect imposes filesystem-specific length limits.
+
+### `UrlOption` and `UrlValue`
+
+`UrlOption('url')` reads as `UrlValue?`; `.required('url')` reads as `UrlValue`.
+Construct defaults with `UrlValue.parse` before passing them to
+`UrlOption.withDefault`. A URL value has an exact `.original` and a parsed `.uri`.
+The original is never rebuilt from decoded components or a query map.
+
+An explicit `scheme://host` is required. Any valid hosted scheme is allowed,
+not just HTTP(S). ASCII DNS-style names (including single-label names and a
+trailing root dot), punycode, IPv4 and bracketed IPv6 are supported without DNS
+or network access. Raw Unicode hostnames, scoped IPv6 and IPvFuture are excluded.
+Explicit ports must be decimal integers in 0–65535; a bare trailing colon fails.
+
+User-info, paths, queries and fragments may contain Unicode outside the host.
+Valid percent escapes are accepted; raw whitespace/control characters,
+backslashes and malformed URL syntax fail rather than being silently repaired.
+Repeated query keys, query order, empty values, plus signs and empty query/fragment
+delimiters remain intact in `.original`, even where `.uri` normalizes spelling.
+
+URL values may include credentials and query secrets. Their `toString()` and
+registry default display are `[URL]`; framework value-validation and duplicate
+errors do not echo the URL. Explicit `.original` and `.uri` access is not a safe
+logging API. Applications remain responsible for their own logging and output.
+
+`RepeatablePathOption` and `RepeatableUrlOption` provide optional, `.required`
+and `.withDefault` forms. Lists are immutable, defensively copy defaults, and
+preserve supply order. Omission reads as null, required lists need an occurrence,
+and explicit values replace rather than extend default lists. `unique: true`
+rejects exact-text duplicates, not normalized path/resource equivalents.
+
+These are value options, not valueless flags. They do not add positional,
+accessor or dedicated Carapace completion producers. Mamba receives argv after
+shell tokenization: shell quoting/expansion is outside this parser contract.
+
 ## Repeatable options
 
 Repeatable options append every occurrence to an ordered list:

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:mamba/context.dart';
+import 'package:mamba/url_value.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/processed_standard_input.dart';
 import 'package:mamba/registry.dart' show MambaCommandNotFoundException;
@@ -8,6 +9,9 @@ import 'package:mamba/registry.dart' show MambaCommandNotFoundException;
 export 'completion_command.dart'
     show CompletionCommand, CompletionFileWriter, ShellCompletion;
 export 'processed_standard_input.dart' show ProcessedStandardInput;
+export 'url_value.dart' show UrlValue;
+
+part 'src/path_url_options.dart';
 
 /// The name and help text of a declared command-line input.
 abstract interface class InputDefinition {

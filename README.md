@@ -256,6 +256,42 @@ Production execution forwards a returned string unchanged to stdout and writes
 nothing for `null`. It assigns the process exit code only when execution
 fails.
 
+### Filesystem paths and hosted URLs
+
+Use `PathOption('file')` for a path read as `String?`, or
+`PathOption.required('file')` for `String`. The path is preserved exactly, with
+no existence check, normalization, quote stripping or home/environment expansion.
+Windows drive prefixes and leading backslashes select Windows syntax; otherwise
+`/`, `./` and `../` select POSIX, then a backslash selects Windows, with POSIX as
+the fallback. Inference is host-independent, not proof of intent: a bare `CON`
+is POSIX while `C:\\CON` is rejected as an ordinary Windows device name.
+Ordinary Windows and extended drive/UNC filesystem paths are supported, not raw
+device namespaces. `PathOption.withDefault` validates its string at registration.
+
+Use `UrlOption('url')` for `UrlValue?` or `UrlOption.required('url')` for
+`UrlValue`. URLs require an explicit scheme and nonempty ASCII DNS-style host
+or IP literal; localhost, single-label names, punycode and bracketed IPv6 work.
+Any valid hosted scheme is allowed, with ports in 0–65535, user-info, paths,
+queries and fragments. Unicode is supported outside the host. Malformed escapes,
+raw whitespace/control characters and backslashes are rejected rather than
+repaired. Scoped IPv6 zone identifiers and IPvFuture literals are not supported.
+
+`UrlValue.parse` validates a URL. Read `.original` for the exact input and `.uri`
+for components; `.toString()` and registry default displays deliberately return
+`[URL]` to avoid exposing credentials or query secrets. Treat `.original` and
+`.uri` as sensitive data. `UrlOption.withDefault` takes an already validated
+`UrlValue`, not unchecked text.
+
+`RepeatablePathOption` and `RepeatableUrlOption` also offer `.required` and
+`.withDefault`. Lists are immutable and ordered; omission is null unless a
+required/defaulted form is used. Explicit occurrences replace default lists.
+`unique: true` rejects exact-text duplicates without case or URI normalization.
+No file/URL-specific completion producers are added yet, including for Carapace.
+
+Mamba receives already-tokenized arguments. Quote paths containing spaces and
+URLs containing shell metacharacters as required by your shell; a parser cannot
+reconstruct input the shell already split or expanded.
+
 ### Input types
 
 | Input | Use |
@@ -264,6 +300,7 @@ fails.
 | `NormalVariadic` / `ChoiceVariadic` | Validate values supplied after `--`. |
 | `BooleanFlag` / `CountFlag` | Valueless switches, aliases, bundles, and verbosity counts. |
 | `StringOption`, `IntOption`, `DoubleOption`, `ChoiceOption` | Typed named values with optional aliases, defaults, ranges, or validation. |
+| `PathOption` / `UrlOption` | Preserved filesystem paths and validated original-plus-URI URL values. |
 | `Repeatable*Option` | Collect multiple values into typed lists. |
 | `PairedOptions` | Require members together and map them by option name. |
 | `SelectedOptions<T>` | Map selected pair options to an immutable `Map<String, T>`. |

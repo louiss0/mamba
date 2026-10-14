@@ -1,6 +1,7 @@
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
+import 'package:mamba/src/path_validation.dart' as paths;
 import 'package:mamba/src/choice_spelling.dart';
 
 typedef _ConflictEdge = ({
@@ -56,7 +57,9 @@ typedef RegistryFlag = ({
 
 /// Metadata for a named scalar or repeatable value option.
 ///
-/// `valueType` is `string`, `int`, `double`, or `choice`. Nullable constraints
+/// `valueType` is `string`, `int`, `double`, `choice`, `path`, or `url`.
+/// URL defaults are redacted display text, never their original spelling.
+/// Nullable constraints
 /// are absent when not applicable; numeric bounds are inclusive and `step` is
 /// anchored at `min`. `choices` contains exact CLI spellings. `defaultValue`
 /// is display text, with lists comma-joined, not a lossless serialized value.
@@ -178,7 +181,13 @@ enum RegistryValueKind {
   decimal('double'),
 
   /// An exact offered enum spelling.
-  choice('choice');
+  choice('choice'),
+
+  /// An unchanged, dialect-validated filesystem path.
+  path('path'),
+
+  /// A validated hosted URL with its original spelling retained.
+  url('url');
 
   const new(this.wireName);
 
@@ -190,6 +199,8 @@ enum RegistryValueKind {
 ///
 /// This helper is not exported by `package:mamba/mamba.dart`.
 RegistryValueKind valueKindOf(InputDefinition input) {
+  if (input is PathValidated) return RegistryValueKind.path;
+  if (input is UrlValidated) return RegistryValueKind.url;
   if (input is ChoiceValidated) return RegistryValueKind.choice;
   if (input is AccessorIntOption || input is NumericRangeValidated<int>) {
     return RegistryValueKind.integer;
@@ -1476,7 +1487,21 @@ final class CommandRegistry {
         final defaults = defaulted.defaultValue is List
             ? defaulted.defaultValue as List
             : [defaulted.defaultValue];
+        if ((input is PathValidated || input is UrlValidated) &&
+            input is RepeatableOptionDefinition &&
+            input.unique &&
+            defaults.toSet().length != defaults.length) {
+          throw MambaRegistryError(
+            'Unique defaults for ${input.name} must not repeat a value.',
+          );
+        }
         for (final value in defaults) {
+          if (input is PathValidated &&
+              (value is! String || !paths.isValidPath(value))) {
+            throw MambaRegistryError(
+              'Default path is invalid for ${input.name}.',
+            );
+          }
           if (value is num && !value.isFinite) {
             throw MambaRegistryError(
               'Default must be finite for ${input.name}.',

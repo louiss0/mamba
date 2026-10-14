@@ -2,6 +2,7 @@ import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
+import 'package:mamba/src/path_validation.dart' as paths;
 import 'package:mamba/src/suggestion.dart' as suggestion;
 import 'package:mamba/src/choice_spelling.dart';
 
@@ -475,7 +476,9 @@ final class Parser {
         final existing = values[input] as List?;
         if (input.unique && existing?.contains(value) == true) {
           throw MambaParseException(
-            'Option --${input.name} accepts each choice once; ${choiceSpelling(value as Enum)} was provided more than once.',
+            value is Enum
+                ? 'Option --${input.name} accepts each choice once; ${choiceSpelling(value)} was provided more than once.'
+                : 'Option --${input.name} accepts each value once; a duplicate was provided.',
           );
         }
         values[input] = input.appendValue(value, existing);
@@ -497,11 +500,28 @@ final class Parser {
 
   Object _parseValue(InputDefinition input, String value) =>
       switch (valueKindOf(input)) {
+        RegistryValueKind.path => _path(input, value),
+        RegistryValueKind.url => _url(input, value),
         RegistryValueKind.string => _regex(input as RegExpValidated, value),
         RegistryValueKind.integer => _integer(input, value),
         RegistryValueKind.decimal => _double(input, value),
         RegistryValueKind.choice => _choice(input as ChoiceValidated, value),
       };
+
+  UrlValue _url(InputDefinition input, String value) {
+    try {
+      return UrlValue.parse(value);
+    } on FormatException {
+      throw MambaParseException('Invalid URL for --${input.name}.');
+    }
+  }
+
+  String _path(InputDefinition input, String value) {
+    if (!paths.isValidPath(value)) {
+      throw MambaParseException('Invalid path for --${input.name}.');
+    }
+    return value;
+  }
 
   String _regex(RegExpValidated input, String value) {
     if (!_matches(input.regex, value)) {

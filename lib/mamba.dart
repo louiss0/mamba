@@ -52,6 +52,7 @@ export 'package:chalkdart/chalk.dart';
 export 'package:clix/clix.dart' hide Input;
 export 'package:yaml_writer/yaml_writer.dart';
 
+export 'url_value.dart' show UrlValue;
 export 'prepared_flags.dart' show MambaPreparedFlags;
 export 'command.dart'
     show
@@ -94,11 +95,14 @@ export 'command.dart'
         PairOption,
         PairStringOption,
         ParsedValue,
+        PathOption,
         Positional,
         RepeatableChoiceOption,
         RepeatableDoubleOption,
         RepeatableIntOption,
         RepeatableOption,
+        RepeatablePathOption,
+        RepeatableUrlOption,
         RepeatablePairDoubleOption,
         RepeatablePairIntOption,
         RepeatablePairOption,
@@ -114,6 +118,7 @@ export 'command.dart'
         SelectedOptions,
         SingleOption,
         StringOption,
+        UrlOption,
         ValueOf,
         Variadic;
 export 'completion_command.dart'
