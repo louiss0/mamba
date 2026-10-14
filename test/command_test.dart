@@ -163,17 +163,17 @@ class TestCompletionCommand extends CompletionCommand {
   }
 }
 
-// Literal acceptance examples from .scratch/path-url-options/input-forms.md.
-const _pathForms = <String, String>{
-  'POSIX root': '/',
+// Literal acceptance examples for the separately approved file/folder shapes.
+const _fileForms = <String, String>{
+  'POSIX root child': '/config.yaml',
   'POSIX absolute': '/etc/mamba/config.yaml',
   'relative filename': 'config.yaml',
   'nested relative': 'configs/dev/config.yaml',
   'current directory': './config.yaml',
   'parent directory': '../configs/config.yaml',
-  'navigation only': '.',
-  'trailing separator': '/var/log/mamba/',
-  'hidden entries': '.config/mamba/.settings',
+  'dot-prefixed filename': '.report.txt',
+  'multiple extensions': '/var/log/mamba/report.tar.gz',
+  'hidden entries': '.config/mamba/.settings.json',
   'spaces': '/home/Ada/My Documents/report final.txt',
   'Unicode': '/home/用户/資料/résumé.txt',
   'POSIX literal backslash': r'/tmp/literal\name.txt',
@@ -182,14 +182,42 @@ const _pathForms = <String, String>{
   'Windows absolute': r'C:\Users\Ada\report.txt',
   'Windows forward slashes': 'C:/Users/Ada/report.txt',
   'Windows drive relative': r'C:reports\report.txt',
-  'Windows drive root': r'C:\',
+  'Windows drive root child': r'C:\report.txt',
   'Windows current drive rooted': r'\reports\report.txt',
   'Windows current directory': r'.\reports\report.txt',
   'Windows parent directory': r'..\reports\report.txt',
   'UNC file': r'\\server\share\reports\report.txt',
-  'UNC root': r'\\server\share\',
+  'UNC share child': r'\\server\share\report.txt',
   'extended drive': r'\\?\C:\very-long\reports\report.txt',
   'extended UNC': r'\\?\UNC\server\share\reports\report.txt',
+};
+
+const _folderForms = <String, String>{
+  'POSIX root': '/',
+  'POSIX absolute': '/etc/mamba/',
+  'relative folder': 'configs/',
+  'nested relative': 'configs/dev/',
+  'current directory': './',
+  'parent directory': '../',
+  'navigation components': './configs/../reports/',
+  'dots in folder names': '/var/log/mamba.v1/',
+  'hidden entries': '.config/mamba/',
+  'spaces': '/home/Ada/My Documents/',
+  'Unicode': '/home/用户/資料/',
+  'POSIX literal backslash': r'/tmp/literal\name/',
+  'POSIX punctuation': '/tmp/report:final?/',
+  'unexpanded home': '~/Downloads/',
+  'Windows absolute': r'C:\Users\Ada\',
+  'Windows forward slashes': 'C:/Users/Ada/',
+  'Windows drive relative': r'C:reports\',
+  'Windows drive root': r'C:\',
+  'Windows current drive rooted': r'\reports\',
+  'Windows current directory': r'.\reports\',
+  'Windows parent directory': r'..\reports\',
+  'UNC folder': r'\\server\share\reports\',
+  'UNC root': r'\\server\share\',
+  'extended drive': r'\\?\C:\very-long\reports\',
+  'extended UNC': r'\\?\UNC\server\share\reports\',
 };
 
 Map<String, String> get _urlForms {
@@ -384,20 +412,292 @@ void main() {
     );
   });
 
-  group('Path options', () {
-    for (final entry in _pathForms.entries) {
+  group('File path options', () {
+    test('all file forms enforce extensions for argv and defaults', () {
+      final optional = FilePathOption('optional');
+      final required = FilePathOption.required('required');
+      final fallback = FilePathOption.withDefault(
+        'fallback',
+        defaultValue: './default.txt',
+      );
+      final repeated = RepeatableFilePathOption('repeated', unique: true);
+      final requiredRepeated = RepeatableFilePathOption.required(
+        'required-repeated',
+      );
+      final defaultRepeated = RepeatableFilePathOption.withDefault(
+        'default-repeated',
+        defaultValue: ['./default.txt'],
+      );
+      final values =
+          _pathUrlParser([
+            optional,
+            required,
+            fallback,
+            repeated,
+            requiredRepeated,
+            defaultRepeated,
+          ]).parse([
+            '--required=./source.txt',
+            '--required-repeated=./source.txt',
+            '--repeated=./one.txt',
+          ]).$2;
+      expect(values(optional), isNull);
+      expect(values(required), './source.txt');
+      expect(values(fallback), './default.txt');
+      expect(values(repeated), ['./one.txt']);
+      expect(values(requiredRepeated), ['./source.txt']);
+      expect(values(defaultRepeated), ['./default.txt']);
+      expect(() => values(repeated)!.add('./two.txt'), throwsUnsupportedError);
+      expect(
+        () => _pathUrlParser([
+          FilePathOption.withDefault('file', defaultValue: 'README'),
+        ]),
+        throwsA(isA<MambaRegistryError>()),
+      );
+      expect(
+        () => _pathUrlParser([
+          RepeatableFilePathOption.withDefault(
+            'files',
+            defaultValue: ['a.txt', 'README'],
+          ),
+        ]),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+    test('requires an extension on the final filename and preserves text', () {
+      final file = FilePathOption('file');
+      final parser = _pathUrlParser([file]);
+      for (final text in [
+        'report.txt',
+        'archive.tar.gz',
+        '.config.json',
+        r'C:\reports\file.txt',
+      ]) {
+        expect(parser.parse(['--file=$text']).$2(file), text);
+      }
+      for (final text in [
+        'README',
+        '.env',
+        'report.',
+        'folder.ext/README',
+        'folder.ext/',
+        r'C:.env',
+        r'\\server\share.txt',
+      ]) {
+        expect(
+          () => parser.parse(['--file=$text']),
+          throwsA(isA<MambaParseException>()),
+          reason: text,
+        );
+      }
+    });
+  });
+
+  group('Folder path options', () {
+    test('extended folders reject empty interior components', () {
+      final folder = FolderPathOption('folder');
+      final parser = _pathUrlParser([folder]);
+      for (final text in [
+        r'\\?\C:\a\\b\',
+        r'\\?\C:\\a\',
+        r'\\?\C:\a\\',
+        r'\\?\UNC\server\share\a\\b\',
+        r'\\?\UNC\server\share\\a\',
+        r'\\?\UNC\server\share\\',
+      ]) {
+        expect(
+          () => parser.parse(['--folder=$text']),
+          throwsA(isA<MambaParseException>()),
+        );
+        expect(
+          () => _pathUrlParser([
+            FolderPathOption.withDefault('folder', defaultValue: text),
+          ]),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+      for (final text in [
+        r'\\?\C:\',
+        r'\\?\C:\a\',
+        r'\\?\UNC\server\share\',
+        r'\\?\UNC\server\share\a\',
+        r'\\?\C:\NUL\',
+        r'\\?\C:\trailing.\',
+        '\\\\?\\C:\\trailing \\',
+      ]) {
+        expect(parser.parse(['--folder=$text']).$2(folder), text);
+      }
+    });
+    test('folder device names retain significant Unicode whitespace', () {
+      final folder = FolderPathOption('folder');
+      final parser = _pathUrlParser([folder]);
+      for (final text in ['C:\\NUL\u00a0\\', 'C:\\COM1\u2003\\']) {
+        expect(parser.parse(['--folder=$text']).$2(folder), text);
+        final fallback = FolderPathOption.withDefault(
+          'folder',
+          defaultValue: text,
+        );
+        expect(_pathUrlParser([fallback]).parse([]).$2(fallback), text);
+      }
+      expect(
+        () => parser.parse(['--folder=C:\\NUL \\']),
+        throwsA(isA<MambaParseException>()),
+      );
+    });
+    for (final entry in _folderForms.entries) {
       test(
-        'path structure through scalar and repeated forms: ${entry.key}',
+        'folder structure through scalar and repeated forms: ${entry.key}',
         () {
-          final path = PathOption('path');
-          final paths = RepeatablePathOption('paths');
-          final requiredPath = PathOption.required('source');
-          final requiredPaths = RepeatablePathOption.required('sources');
-          final defaultPath = PathOption.withDefault(
+          final folder = FolderPathOption('folder');
+          final folders = RepeatableFolderPathOption('folders');
+          final required = FolderPathOption.required('source');
+          final requiredRepeated = RepeatableFolderPathOption.required(
+            'sources',
+          );
+          final fallback = FolderPathOption.withDefault(
             'output',
             defaultValue: entry.value,
           );
-          final defaultPaths = RepeatablePathOption.withDefault(
+          final repeatedFallback = RepeatableFolderPathOption.withDefault(
+            'outputs',
+            defaultValue: [entry.value],
+          );
+          final values =
+              _pathUrlParser([
+                folder,
+                folders,
+                required,
+                requiredRepeated,
+                fallback,
+                repeatedFallback,
+              ]).parse([
+                '--folder=${entry.value}',
+                '--folders=${entry.value}',
+                '--source=${entry.value}',
+                '--sources=${entry.value}',
+              ]).$2;
+          expect(values(folder), entry.value);
+          expect(values(folders), [entry.value]);
+          expect(values(required), entry.value);
+          expect(values(requiredRepeated), [entry.value]);
+          expect(values(fallback), entry.value);
+          expect(values(repeatedFallback), [entry.value]);
+        },
+      );
+    }
+    test('all folder forms enforce separators for argv and defaults', () {
+      final optional = FolderPathOption('optional');
+      final required = FolderPathOption.required('required');
+      final fallback = FolderPathOption.withDefault(
+        'fallback',
+        defaultValue: './default/',
+      );
+      final repeated = RepeatableFolderPathOption('repeated', unique: true);
+      final requiredRepeated = RepeatableFolderPathOption.required(
+        'required-repeated',
+      );
+      final defaultRepeated = RepeatableFolderPathOption.withDefault(
+        'default-repeated',
+        defaultValue: ['./default/'],
+      );
+      final parser = _pathUrlParser([
+        optional,
+        required,
+        fallback,
+        repeated,
+        requiredRepeated,
+        defaultRepeated,
+      ]);
+      final values = parser.parse([
+        '--required=./source/',
+        '--required-repeated=./source/',
+        '--repeated=./one/',
+      ]).$2;
+      expect(values(optional), isNull);
+      expect(values(required), './source/');
+      expect(values(fallback), './default/');
+      expect(values(repeated), ['./one/']);
+      expect(values(requiredRepeated), ['./source/']);
+      expect(values(defaultRepeated), ['./default/']);
+      expect(() => values(repeated)!.clear(), throwsUnsupportedError);
+      expect(
+        () => parser.parse([
+          '--required=./source/',
+          '--required-repeated=./source/',
+          '--repeated=./one/',
+          '--repeated=./one/',
+        ]),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(
+        () => _pathUrlParser([
+          FolderPathOption.withDefault('folder', defaultValue: 'folder'),
+        ]),
+        throwsA(isA<MambaRegistryError>()),
+      );
+      expect(
+        () => _pathUrlParser([
+          RepeatableFolderPathOption.withDefault(
+            'folders',
+            defaultValue: ['ok/', 'folder'],
+          ),
+        ]),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+    test(
+      'requires a dialect-valid trailing separator without rewriting text',
+      () {
+        final folder = FolderPathOption('folder');
+        final parser = _pathUrlParser([folder]);
+        for (final text in [
+          '/',
+          './',
+          '../',
+          'folder.ext/',
+          '/tmp/folder/',
+          r'C:\folder\',
+          'C:/folder/',
+          r'\\server\share\',
+          r'\\?\C:\folder\',
+          r'\\?\UNC\server\share\',
+        ]) {
+          expect(parser.parse(['--folder=$text']).$2(folder), text);
+        }
+        for (final text in [
+          'folder',
+          '.',
+          '..',
+          'C:',
+          r'C:\folder',
+          '/tmp/literal\\',
+          r'./literal\',
+          r'\\?\C:\folder/',
+        ]) {
+          expect(
+            () => parser.parse(['--folder=$text']),
+            throwsA(isA<MambaParseException>()),
+            reason: text,
+          );
+        }
+      },
+    );
+  });
+
+  group('File path structures', () {
+    for (final entry in _fileForms.entries) {
+      test(
+        'path structure through scalar and repeated forms: ${entry.key}',
+        () {
+          final path = FilePathOption('path');
+          final paths = RepeatableFilePathOption('paths');
+          final requiredPath = FilePathOption.required('source');
+          final requiredPaths = RepeatableFilePathOption.required('sources');
+          final defaultPath = FilePathOption.withDefault(
+            'output',
+            defaultValue: entry.value,
+          );
+          final defaultPaths = RepeatableFilePathOption.withDefault(
             'outputs',
             defaultValue: [entry.value],
           );
@@ -425,8 +725,8 @@ void main() {
       );
     }
 
-    test('path option rejects malformed paths in the inferred dialect', () {
-      final path = PathOption('file');
+    test('file option rejects malformed paths in the inferred dialect', () {
+      final path = FilePathOption('file');
       final parser = _pathUrlParser([path]);
       for (final text in [
         '',
@@ -459,9 +759,9 @@ void main() {
     });
 
     test(
-      'path option preserves Windows path text through its retained handle',
+      'file option preserves Windows path text through its retained handle',
       () {
-        final path = PathOption('file', short: 'f');
+        final path = FilePathOption('file', short: 'f');
         final valueOf = _pathUrlParser([path])
             .parse(['--file', r'C:\Users\Ada\My Documents\report.txt'])
             .$2;
@@ -508,15 +808,15 @@ void main() {
     }
   });
 
-  group('Path/URL integration', () {
+  group('File/folder/URL integration', () {
     test(
       'unique repeated options reject duplicates without echoing values',
       () {
-        final paths = RepeatablePathOption('path', unique: true);
+        final paths = RepeatableFilePathOption('path', unique: true);
         final urls = RepeatableUrlOption('url', unique: true);
         final parser = _pathUrlParser([paths, urls]);
         for (final args in [
-          ['--path=./one', '--path=./one'],
+          ['--path=./one.txt', '--path=./one.txt'],
           [
             '--url=https://example.com/?token=private',
             '--url=https://example.com/?token=private',
@@ -536,10 +836,10 @@ void main() {
         final values = parser.parse([
           '--url=https://EXAMPLE.com',
           '--url=https://example.com',
-          '--path=./one',
-          '--path=one',
+          '--path=./one.txt',
+          '--path=one.txt',
         ]).$2;
-        expect(values(paths), ['./one', 'one']);
+        expect(values(paths), ['./one.txt', 'one.txt']);
         expect(values(urls), hasLength(2));
       },
     );
@@ -547,13 +847,16 @@ void main() {
     test('registry rejects invalid paths and duplicate unique defaults', () {
       final duplicate = UrlValue.parse('https://example.com');
       for (final option in <Option<Object?>>[
-        PathOption.withDefault('path', defaultValue: ''),
-        PathOption.withDefault('path', defaultValue: r'C:\NUL.txt'),
-        RepeatablePathOption.withDefault('paths', defaultValue: ['./ok', '']),
-        RepeatablePathOption.withDefault(
+        FilePathOption.withDefault('path', defaultValue: ''),
+        FilePathOption.withDefault('path', defaultValue: r'C:\NUL.txt'),
+        RepeatableFilePathOption.withDefault(
+          'paths',
+          defaultValue: ['./ok.txt', ''],
+        ),
+        RepeatableFilePathOption.withDefault(
           'paths',
           unique: true,
-          defaultValue: ['./same', './same'],
+          defaultValue: ['./same.txt', './same.txt'],
         ),
         RepeatableUrlOption.withDefault(
           'urls',
@@ -569,25 +872,25 @@ void main() {
     });
 
     test('scalar and repeated declarations retain typed omission and default rules', () {
-      final path = PathOption('path');
+      final path = FilePathOption('path');
       final url = UrlOption('url');
-      final requiredPath = PathOption.required('source');
+      final requiredPath = FilePathOption.required('source');
       final requiredUrl = UrlOption.required('endpoint');
-      final fallbackPath = PathOption.withDefault(
+      final fallbackPath = FilePathOption.withDefault(
         'output',
-        defaultValue: './out',
+        defaultValue: './out.txt',
       );
       final fallbackUrl = UrlOption.withDefault(
         'remote',
         defaultValue: UrlValue.parse('https://example.com/default'),
       );
-      final paths = RepeatablePathOption('include');
+      final paths = RepeatableFilePathOption('include');
       final urls = RepeatableUrlOption('mirror');
-      final requiredPaths = RepeatablePathOption.required('sources');
+      final requiredPaths = RepeatableFilePathOption.required('sources');
       final requiredUrls = RepeatableUrlOption.required('endpoints');
-      final defaultPaths = RepeatablePathOption.withDefault(
+      final defaultPaths = RepeatableFilePathOption.withDefault(
         'outputs',
-        defaultValue: ['./fallback'],
+        defaultValue: ['./fallback.txt'],
       );
       final defaultUrls = RepeatableUrlOption.withDefault(
         'remotes',
@@ -608,9 +911,9 @@ void main() {
         defaultUrls,
       ]);
       final args = [
-        '--source=./in',
+        '--source=./in.txt',
         '--endpoint=https://example.com',
-        '--sources=./one',
+        '--sources=./one.txt',
         '--endpoints=https://example.com/one',
       ];
       final valueOf = parser.parse(args).$2;
@@ -628,61 +931,70 @@ void main() {
         absentPaths,
         absentUrls,
       ], everyElement(isNull));
-      expect(source, './in');
+      expect(source, './in.txt');
       expect(endpoint.original, 'https://example.com');
-      expect(valueOf(fallbackPath), './out');
+      expect(valueOf(fallbackPath), './out.txt');
       expect(valueOf(fallbackUrl).original, 'https://example.com/default');
-      expect(sources, ['./one']);
+      expect(sources, ['./one.txt']);
       expect(endpoints.single.original, 'https://example.com/one');
-      expect(valueOf(defaultPaths), ['./fallback']);
+      expect(valueOf(defaultPaths), ['./fallback.txt']);
       expect(
         valueOf(defaultUrls).single.original,
         'https://example.com/fallback',
       );
       final explicit = parser.parse([
         ...args,
-        '--outputs=./a',
-        '--outputs=./b',
+        '--outputs=./a.txt',
+        '--outputs=./b.txt',
         '--remotes=https://example.com/a',
         '--remotes=https://example.com/b',
       ]).$2;
-      expect(explicit(defaultPaths), ['./a', './b']);
+      expect(explicit(defaultPaths), ['./a.txt', './b.txt']);
       expect(explicit(defaultUrls).map((value) => value.original), [
         'https://example.com/a',
         'https://example.com/b',
       ]);
-      expect(() => explicit(defaultPaths).add('./c'), throwsUnsupportedError);
+      expect(
+        () => explicit(defaultPaths).add('./c.txt'),
+        throwsUnsupportedError,
+      );
       expect(() => explicit(defaultUrls).clear(), throwsUnsupportedError);
     });
 
     test('metadata and converters distinguish path/URL without disclosing defaults', () {
       final text = 'https://example.com/private?token=fixture-private';
       final registry = _pathUrlRegistry([
-        PathOption.withDefault('file', defaultValue: './output', short: 'f'),
+        FilePathOption.withDefault(
+          'file',
+          defaultValue: './output.txt',
+          short: 'f',
+        ),
         UrlOption.withDefault(
           'url',
           defaultValue: UrlValue.parse(text),
           short: 'u',
         ),
-        RepeatablePathOption('include', unique: true),
+        RepeatableFilePathOption('include', unique: true),
         RepeatableUrlOption.withDefault(
           'mirrors',
           unique: true,
           defaultValue: [UrlValue.parse(text)],
         ),
-        const PathOption('hidden-path', hidden: true),
+        const FilePathOption('hidden-path', hidden: true),
         const UrlOption('hidden-url', hidden: true),
+        const FolderPathOption('folder'),
       ]);
       final record = registry.toRecord();
       expect(record.options!.map((item) => item.valueType), [
-        'path',
+        'file',
         'url',
-        'path',
+        'file',
         'url',
-        'path',
+        'file',
         'url',
+        'folder',
       ]);
-      expect(record.options![0].defaultValue, './output');
+      expect(record.options![0].defaultValue, './output.txt');
       expect(record.options![1].defaultValue, '[URL]');
       expect(record.options![2].unique, isTrue);
       expect(record.options![2].repeatable, isTrue);
@@ -714,9 +1026,9 @@ void main() {
     });
 
     test('compatible propagation overrides preserve both retained handles', () {
-      final inheritedPath = PathOption('path');
+      final inheritedPath = FilePathOption('path');
       final inheritedUrl = RepeatableUrlOption('url');
-      final localPath = PathOption('path');
+      final localPath = FilePathOption('path');
       final localUrl = RepeatableUrlOption('url');
       final registry = CommandRegistry.create(
         'tool',
@@ -738,12 +1050,12 @@ void main() {
       );
       final values = Parser(registry).parse([
         'group',
-        '--path=./input',
+        '--path=./input.txt',
         'child',
         '--url=https://example.com',
       ]).$2;
-      expect(values(inheritedPath), './input');
-      expect(values(localPath), './input');
+      expect(values(inheritedPath), './input.txt');
+      expect(values(localPath), './input.txt');
       expect(values(inheritedUrl)?.single.original, 'https://example.com');
       expect(values(localUrl), values(inheritedUrl));
     });
@@ -753,9 +1065,10 @@ void main() {
       () {
         for (final replacement in <Option<Object?>>[
           StringOption('path'),
-          RepeatablePathOption('path'),
+          RepeatableFilePathOption('path'),
+          FolderPathOption('path'),
           UrlOption('path'),
-          PathOption.required('path'),
+          FilePathOption.required('path'),
         ]) {
           expect(
             () => CommandRegistry.create(
@@ -772,7 +1085,7 @@ void main() {
                     ),
                   ],
                   'Group.',
-                  propagatedOptions: [PathOption('path')],
+                  propagatedOptions: [FilePathOption('path')],
                 ),
               ],
             ),
@@ -784,9 +1097,11 @@ void main() {
 
     test('required forms reject omission and invalid repeated occurrences', () {
       for (final option in <Option<Object?>>[
-        PathOption.required('input'),
+        FilePathOption.required('input'),
+        FolderPathOption.required('input'),
         UrlOption.required('input'),
-        RepeatablePathOption.required('input'),
+        RepeatableFilePathOption.required('input'),
+        RepeatableFolderPathOption.required('input'),
         RepeatableUrlOption.required('input'),
       ]) {
         final parser = Parser(_pathUrlRegistry([option]));
@@ -795,12 +1110,12 @@ void main() {
       }
       final parser = Parser(
         _pathUrlRegistry([
-          RepeatablePathOption('path'),
+          RepeatableFilePathOption('path'),
           RepeatableUrlOption('url'),
         ]),
       );
       expect(
-        () => parser.parse(['--path=./ok', r'--path=C:\NUL']),
+        () => parser.parse(['--path=./ok.txt', r'--path=C:\NUL.txt']),
         throwsA(isA<MambaParseException>()),
       );
       expect(
@@ -812,30 +1127,30 @@ void main() {
     test(
       'supply syntax, scalar last occurrence and repeated order are unchanged',
       () {
-        final path = PathOption('path', short: 'p');
+        final path = FilePathOption('path', short: 'p');
         final url = UrlOption('url', short: 'u');
-        final paths = RepeatablePathOption('paths', short: 'i');
+        final paths = RepeatableFilePathOption('paths', short: 'i');
         final urls = RepeatableUrlOption('urls', short: 'm');
         final values = Parser(_pathUrlRegistry([path, url, paths, urls]))
             .parse([
               '-p',
-              './first',
-              '--path=./last',
+              './first.txt',
+              '--path=./last.txt',
               '--url',
               'ftp://example.com/first',
               '-u=https://example.com/last',
-              '-i=--help',
+              '-i=--help.txt',
               '--paths',
-              './two',
-              '--paths=./two',
+              './two.txt',
+              '--paths=./two.txt',
               '-m',
               'https://example.com/a',
               '--urls=https://example.com/a',
             ])
             .$2;
-        expect(values(path), './last');
+        expect(values(path), './last.txt');
         expect(values(url)?.original, 'https://example.com/last');
-        expect(values(paths), ['--help', './two', './two']);
+        expect(values(paths), ['--help.txt', './two.txt', './two.txt']);
         expect(values(urls)?.map((value) => value.original), [
           'https://example.com/a',
           'https://example.com/a',
@@ -846,9 +1161,9 @@ void main() {
     );
 
     test('fallback lists are copied and optional unique lists reject exact duplicates', () {
-      final originalPaths = ['./fallback'];
+      final originalPaths = ['./fallback.txt'];
       final originalUrls = [UrlValue.parse('https://example.com/fallback')];
-      final paths = RepeatablePathOption.withDefault(
+      final paths = RepeatableFilePathOption.withDefault(
         'paths',
         defaultValue: originalPaths,
       );
@@ -859,11 +1174,11 @@ void main() {
       originalPaths.clear();
       originalUrls.clear();
       final values = Parser(_pathUrlRegistry([paths, urls])).parse([]).$2;
-      expect(values(paths), ['./fallback']);
+      expect(values(paths), ['./fallback.txt']);
       expect(values(urls).single.original, 'https://example.com/fallback');
       expect(() => values(paths).clear(), throwsUnsupportedError);
       expect(() => values(urls).clear(), throwsUnsupportedError);
-      final emptyPaths = RepeatablePathOption.withDefault(
+      final emptyPaths = RepeatableFilePathOption.withDefault(
         'paths',
         defaultValue: [],
       );
@@ -878,88 +1193,51 @@ void main() {
       expect(empty(emptyUrls), isEmpty);
     });
 
-    test('extended filesystem paths reject empty interior components', () {
-      final path = PathOption('path');
+    test('file device-name checks preserve significant Unicode whitespace', () {
+      final path = FilePathOption('path');
       final parser = Parser(_pathUrlRegistry([path]));
       for (final text in [
-        r'\\?\C:\a\\b',
-        r'\\?\C:\\a',
-        r'\\?\C:\a\\',
-        r'\\?\UNC\server\share\a\\b',
-        r'\\?\UNC\server\share\\a',
-        r'\\?\UNC\server\share\\',
-      ]) {
-        expect(
-          () => parser.parse(['--path=$text']),
-          throwsA(isA<MambaParseException>()),
-        );
-        expect(
-          () => _pathUrlRegistry([
-            PathOption.withDefault('path', defaultValue: text),
-          ]),
-          throwsA(isA<MambaRegistryError>()),
-        );
-      }
-      for (final text in [
-        r'\\?\C:\',
-        r'\\?\C:\a\',
-        r'\\?\UNC\server\share',
-        r'\\?\UNC\server\share\',
-        r'\\?\UNC\server\share\a\',
+        'C:\\NUL\u00a0.txt',
+        'C:\\COM1\u2003.txt',
+        'C:\\report.txt\u00a0',
+        'C:\\report\u00a0.txt',
       ]) {
         expect(parser.parse(['--path=$text']).$2(path), text);
+        final fallback = FilePathOption.withDefault('path', defaultValue: text);
+        expect(
+          Parser(_pathUrlRegistry([fallback])).parse([]).$2(fallback),
+          text,
+        );
       }
+      expect(
+        () => parser.parse(['--path=C:\\NUL .txt']),
+        throwsA(isA<MambaParseException>()),
+      );
     });
 
     test(
-      'Windows device-name checks preserve significant Unicode whitespace',
+      'file inference preserves ambiguous POSIX and extended Windows spellings',
       () {
-        final path = PathOption('path');
-        final parser = Parser(_pathUrlRegistry([path]));
-        for (final text in [
-          'C:\\NUL\u00a0.txt',
-          'C:\\COM1\u2003.txt',
-          'C:\\NUL\u00a0',
-          'C:\\report\u00a0.txt',
-        ]) {
-          expect(parser.parse(['--path=$text']).$2(path), text);
-          final fallback = PathOption.withDefault('path', defaultValue: text);
-          expect(
-            Parser(_pathUrlRegistry([fallback])).parse([]).$2(fallback),
-            text,
-          );
-        }
-        expect(
-          () => parser.parse(['--path=C:\\NUL .txt']),
-          throwsA(isA<MambaParseException>()),
-        );
-      },
-    );
-
-    test(
-      'path inference preserves ambiguous POSIX and extended Windows spellings',
-      () {
-        final option = PathOption('path');
+        final option = FilePathOption('path');
         final parser = Parser(_pathUrlRegistry([option]));
         for (final text in [
-          'CON',
-          ' ',
-          '"literal quotes"',
-          '/tmp/tab\tnewline\n',
-          r'/tmp/folder\bad:name',
-          r'./folder\bad:name',
-          r'../folder\bad:name',
-          r'$HOME/reports',
-          r'%USERPROFILE%\reports',
+          'CON.txt',
+          ' .txt',
+          '"literal quotes".txt',
+          '/tmp/tab\tnewline\n.txt',
+          r'/tmp/folder\bad:name.txt',
+          r'./folder\bad:name.txt',
+          r'../folder\bad:name.txt',
+          r'$HOME/reports.txt',
+          r'%USERPROFILE%\reports.txt',
           r'C:\reports/2026\report.txt',
           r'C:report.txt',
-          'C:',
           r'\\?\C:\NUL.txt',
-          r'\\?\C:\trailing.',
-          '\\\\?\\C:\\trailing ',
-          r'\\?\unc\server\share\trailing.',
-          '/tmp/${'long' * 300}/file',
-          'C:\\${'long' * 300}\\file',
+          r'\\?\C:\trailing..txt',
+          '\\\\?\\C:\\trailing .txt',
+          r'\\?\unc\server\share\trailing..txt',
+          '/tmp/${'long' * 300}/file.txt',
+          'C:\\${'long' * 300}\\file.txt',
         ]) {
           expect(parser.parse(['--path=$text']).$2(option), text);
         }
@@ -1011,7 +1289,7 @@ void main() {
 
     test('seeded generated paths and URLs preserve text and reject invalid mutations', () {
       final random = Random(7751);
-      final path = PathOption('path');
+      final path = FilePathOption('path');
       final url = UrlOption('url');
       final parser = Parser(_pathUrlRegistry([path, url]));
       const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';

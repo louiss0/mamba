@@ -64,6 +64,9 @@ mixin RegExpValidated {
 ///
 /// This mixin is not exported by `package:mamba/mamba.dart`.
 mixin PathValidated {
+  /// Checks the declaration's path shape as well as its lexical spelling.
+  bool acceptsPath(String text) => isValidPath(text);
+
   /// Checks path spelling without resolution, filesystem access or dialect retry.
   ///
   /// Drive prefixes and leading backslashes select Windows. Explicit POSIX roots
@@ -71,14 +74,7 @@ mixin PathValidated {
   /// selects Windows and the fallback is POSIX.
   static bool isValidPath(String text) {
     if (text.isEmpty || text.contains('\u0000')) return false;
-    final windows =
-        _drive.hasMatch(text) ||
-        text.startsWith(r'\') ||
-        (!(text.startsWith('/') ||
-                text.startsWith('./') ||
-                text.startsWith('../')) &&
-            text.contains(r'\'));
-    if (!windows) return true;
+    if (!_windowsPath(text)) return true;
     if (text.startsWith(r'\\.\')) return false;
     if (text.startsWith(r'\\?\')) {
       final body = text.substring(4);
@@ -97,6 +93,42 @@ mixin PathValidated {
     if (body.startsWith(r'\')) body = body.substring(1);
     return _components(body, extended: false);
   }
+
+  /// Requires an extension on a filename beyond any drive or UNC share root.
+  static bool isValidFilePath(String text) {
+    if (!isValidPath(text)) return false;
+    final windows = _windowsPath(text);
+    var body = text;
+    if (windows) {
+      body = body.replaceAll('/', r'\');
+      if (body.startsWith(r'\\?\')) {
+        body = body.substring(4);
+        if (body.toUpperCase().startsWith(r'UNC\')) {
+          body = r'\\' + body.substring(4);
+        }
+      }
+      if (body.startsWith(r'\\') && body.substring(2).split(r'\').length < 3) {
+        return false;
+      }
+      if (_drive.hasMatch(body)) body = body.substring(2);
+    }
+    final filename = body.split(windows ? r'\' : '/').last;
+    final dot = filename.lastIndexOf('.');
+    return dot > 0 && dot < filename.length - 1;
+  }
+
+  /// Requires a trailing separator belonging to the inferred path dialect.
+  static bool isValidFolderPath(String text) =>
+      isValidPath(text) &&
+      (text.endsWith('/') || (_windowsPath(text) && text.endsWith(r'\')));
+
+  static bool _windowsPath(String text) =>
+      _drive.hasMatch(text) ||
+      text.startsWith(r'\') ||
+      (!(text.startsWith('/') ||
+              text.startsWith('./') ||
+              text.startsWith('../')) &&
+          text.contains(r'\'));
 
   static final _drive = RegExp(r'^[A-Za-z]:');
   static final _extendedDrive = RegExp(r'^[A-Za-z]:\\');
@@ -142,6 +174,22 @@ mixin PathValidated {
         .toUpperCase();
     return !_device.hasMatch(base);
   }
+}
+
+/// Internal metadata for extension-bearing file paths.
+///
+/// Not exported by `package:mamba/mamba.dart`.
+mixin FilePathValidated implements PathValidated {
+  @override
+  bool acceptsPath(String text) => PathValidated.isValidFilePath(text);
+}
+
+/// Internal metadata for separator-terminated folder paths.
+///
+/// Not exported by `package:mamba/mamba.dart`.
+mixin FolderPathValidated implements PathValidated {
+  @override
+  bool acceptsPath(String text) => PathValidated.isValidFolderPath(text);
 }
 
 /// Internal metadata identifying a host-bearing URL declaration.
@@ -921,8 +969,120 @@ sealed class SingleOption<T> extends Option<T> {
 /// drive/UNC paths are supported; device namespaces are not.
 ///
 /// No filesystem checks, home/environment expansion, quote stripping or path
-/// normalization occur. An output path need not exist. Use [PathOption.required]
-/// or [PathOption.withDefault] for a non-null handle.
+/// normalization occur. The final filename must have a nonempty stem and
+/// extension; directory dots do not count. An output file need not exist.
+/// Use [FilePathOption.required] or [FilePathOption.withDefault] for a non-null handle.
+final class FilePathOption extends SingleOption<String?>
+    with FilePathValidated
+    implements OptionalInput<String> {
+  const new(super.name, {super.short, super.description, super.hidden});
+
+  /// Requires an explicitly supplied, extension-bearing file path.
+  static RequiredOption<String> required(
+    String name, {
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _RequiredFilePathOption(
+    name,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+
+  /// Uses a fallback checked by the registry with the same rules as argv.
+  static DefaultedOption<String> withDefault(
+    String name, {
+    required String defaultValue,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _DefaultedFilePathOption(
+    name,
+    defaultValue: defaultValue,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+}
+
+final class _RequiredFilePathOption extends RequiredOption<String>
+    with FilePathValidated {
+  const new(super.name, {super.short, super.description, super.hidden});
+}
+
+final class _DefaultedFilePathOption extends DefaultedOption<String>
+    with FilePathValidated
+    implements DefaultValue<String> {
+  const new(
+    super.name, {
+    required this.defaultValue,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final String defaultValue;
+}
+
+/// An optional folder path retaining a required trailing separator.
+///
+/// POSIX paths end in `/`; Windows paths may end in `/` or `\`, subject to
+/// ordinary/extended lexical rules. Input and defaults are never rewritten,
+/// expanded, or checked for existence. Omission reads as null.
+final class FolderPathOption extends SingleOption<String?>
+    with FolderPathValidated
+    implements OptionalInput<String> {
+  const new(super.name, {super.short, super.description, super.hidden});
+
+  /// Requires an explicitly supplied, separator-terminated folder path.
+  static RequiredOption<String> required(
+    String name, {
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _RequiredFolderPathOption(
+    name,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+
+  /// Uses a fallback checked by the registry with the same rules as argv.
+  static DefaultedOption<String> withDefault(
+    String name, {
+    required String defaultValue,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _DefaultedFolderPathOption(
+    name,
+    defaultValue: defaultValue,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+}
+
+final class _RequiredFolderPathOption extends RequiredOption<String>
+    with FolderPathValidated {
+  const new(super.name, {super.short, super.description, super.hidden});
+}
+
+final class _DefaultedFolderPathOption extends DefaultedOption<String>
+    with FolderPathValidated
+    implements DefaultValue<String> {
+  const new(
+    super.name, {
+    required this.defaultValue,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final String defaultValue;
+}
+
 final class PathOption extends SingleOption<String?>
     with PathValidated
     implements OptionalInput<String> {
@@ -1577,6 +1737,166 @@ sealed class DefaultedRepeatableOption<T> extends Option<List<T>>
   @override
   List<T> appendValue(Object value, Object? existing) =>
       List.unmodifiable([...?existing as List<T>?, value as T]);
+}
+
+/// An optional immutable list of extension-bearing file paths.
+///
+/// Each occurrence follows [FilePathOption]. Omission reads as null. [unique]
+/// rejects exact original strings, without case or separator normalization.
+final class RepeatableFilePathOption extends RepeatableOption<String>
+    with FilePathValidated {
+  const new(
+    super.name, {
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+
+  /// Whether exact-text duplicates are rejected.
+  @override
+  final bool unique;
+
+  /// Requires at least one explicit file path.
+  static RequiredRepeatableOption<String> required(
+    String name, {
+    bool unique = false,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _RequiredRepeatableFilePathOption(
+    name,
+    unique: unique,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+
+  /// Copies and validates a fallback list; explicit occurrences replace it.
+  static DefaultedRepeatableOption<String> withDefault(
+    String name, {
+    required List<String> defaultValue,
+    bool unique = false,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _DefaultedRepeatableFilePathOption(
+    name,
+    defaultValue: defaultValue,
+    unique: unique,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+}
+
+final class _RequiredRepeatableFilePathOption
+    extends RequiredRepeatableOption<String>
+    with FilePathValidated {
+  const new(
+    super.name, {
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final bool unique;
+}
+
+final class _DefaultedRepeatableFilePathOption
+    extends DefaultedRepeatableOption<String>
+    with FilePathValidated {
+  new(
+    super.name, {
+    required super.defaultValue,
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final bool unique;
+}
+
+/// An optional immutable list of separator-terminated folder paths.
+///
+/// Each occurrence follows [FolderPathOption]. Omission reads as null. [unique]
+/// rejects exact original strings without filesystem resolution.
+final class RepeatableFolderPathOption extends RepeatableOption<String>
+    with FolderPathValidated {
+  const new(
+    super.name, {
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+
+  /// Whether exact-text duplicates are rejected.
+  @override
+  final bool unique;
+
+  /// Requires at least one explicit folder path.
+  static RequiredRepeatableOption<String> required(
+    String name, {
+    bool unique = false,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _RequiredRepeatableFolderPathOption(
+    name,
+    unique: unique,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+
+  /// Copies and validates a fallback list; explicit occurrences replace it.
+  static DefaultedRepeatableOption<String> withDefault(
+    String name, {
+    required List<String> defaultValue,
+    bool unique = false,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _DefaultedRepeatableFolderPathOption(
+    name,
+    defaultValue: defaultValue,
+    unique: unique,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+}
+
+final class _RequiredRepeatableFolderPathOption
+    extends RequiredRepeatableOption<String>
+    with FolderPathValidated {
+  const new(
+    super.name, {
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final bool unique;
+}
+
+final class _DefaultedRepeatableFolderPathOption
+    extends DefaultedRepeatableOption<String>
+    with FolderPathValidated {
+  new(
+    super.name, {
+    required super.defaultValue,
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final bool unique;
 }
 
 /// An optional immutable list of paths, accumulated in supply order.

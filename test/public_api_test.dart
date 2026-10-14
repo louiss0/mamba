@@ -24,6 +24,8 @@ void main() {
     mamba.StringOption, mamba.IntOption, mamba.DoubleOption, mamba.ChoiceOption,
     mamba.PathOption, mamba.UrlOption, mamba.UrlValue,
     mamba.RepeatablePathOption, mamba.RepeatableUrlOption,
+    mamba.FilePathOption, mamba.RepeatableFilePathOption,
+    mamba.FolderPathOption, mamba.RepeatableFolderPathOption,
     mamba.RepeatableOption, mamba.RequiredRepeatableOption,
     mamba.DefaultedRepeatableOption, mamba.RepeatableStringOption,
     mamba.RepeatableIntOption, mamba.RepeatableDoubleOption,
@@ -50,7 +52,7 @@ void main() {
   print(types.length);
 }
 String? optional(mamba.ValueOf reader, mamba.StringOption input) => reader(input);
-String? path(mamba.ValueOf reader, mamba.PathOption input) => reader(input);
+String? path(mamba.ValueOf reader, mamba.FilePathOption input) => reader(input);
 mamba.UrlValue? url(mamba.ValueOf reader, mamba.UrlOption input) => reader(input);
 List<mamba.UrlValue>? urls(mamba.ValueOf reader, mamba.RepeatableUrlOption input) => reader(input);
 String required(mamba.ValueOf reader, mamba.RequiredOption<String> input) => reader(input);
@@ -198,6 +200,8 @@ int slots(RegistryPositional positional) => positional.slots;
         'RegExpValidated',
         'PathValidated',
         'UrlValidated',
+        'FilePathValidated',
+        'FolderPathValidated',
         'ChoiceValidated',
         'NumericRangeValidated',
         'NumericStepValidated',

@@ -56,7 +56,7 @@ typedef RegistryFlag = ({
 
 /// Metadata for a named scalar or repeatable value option.
 ///
-/// `valueType` is `string`, `int`, `double`, `choice`, `path`, or `url`.
+/// `valueType` is `string`, `int`, `double`, `choice`, `file`, `folder`, or `url`.
 /// URL defaults are redacted display text, never their original spelling.
 /// Nullable constraints
 /// are absent when not applicable; numeric bounds are inclusive and `step` is
@@ -182,6 +182,12 @@ enum RegistryValueKind {
   /// An exact offered enum spelling.
   choice('choice'),
 
+  /// An unchanged, extension-bearing file path.
+  file('file'),
+
+  /// An unchanged, separator-terminated folder path.
+  folder('folder'),
+
   /// An unchanged, dialect-validated filesystem path.
   path('path'),
 
@@ -198,6 +204,8 @@ enum RegistryValueKind {
 ///
 /// This helper is not exported by `package:mamba/mamba.dart`.
 RegistryValueKind valueKindOf(InputDefinition input) {
+  if (input is FilePathValidated) return RegistryValueKind.file;
+  if (input is FolderPathValidated) return RegistryValueKind.folder;
   if (input is PathValidated) return RegistryValueKind.path;
   if (input is UrlValidated) return RegistryValueKind.url;
   if (input is ChoiceValidated) return RegistryValueKind.choice;
@@ -1496,7 +1504,8 @@ final class CommandRegistry {
         }
         for (final value in defaults) {
           if (input is PathValidated &&
-              (value is! String || !PathValidated.isValidPath(value))) {
+              (value is! String ||
+                  !(input as PathValidated).acceptsPath(value))) {
             throw MambaRegistryError(
               'Default path is invalid for ${input.name}.',
             );

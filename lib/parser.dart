@@ -499,6 +499,8 @@ final class Parser {
 
   Object _parseValue(InputDefinition input, String value) =>
       switch (valueKindOf(input)) {
+        RegistryValueKind.file ||
+        RegistryValueKind.folder ||
         RegistryValueKind.path => _path(input, value),
         RegistryValueKind.url => _url(input, value),
         RegistryValueKind.string => _regex(input as RegExpValidated, value),
@@ -516,7 +518,7 @@ final class Parser {
   }
 
   String _path(InputDefinition input, String value) {
-    if (!PathValidated.isValidPath(value)) {
+    if (!(input as PathValidated).acceptsPath(value)) {
       throw MambaParseException('Invalid path for --${input.name}.');
     }
     return value;

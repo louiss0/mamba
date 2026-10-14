@@ -52,6 +52,11 @@ export 'package:chalkdart/chalk.dart';
 export 'package:clix/clix.dart' hide Input;
 export 'package:yaml_writer/yaml_writer.dart';
 
+// New path-related types
+// FilePathOption replaces PathOption for file paths
+// RepeatableFilePathOption replaces RepeatablePathOption for repeated file paths
+// RepeatableFolderPathOption replaces FolderPathOption for repeated folder paths
+
 export 'prepared_flags.dart' show MambaPreparedFlags;
 export 'command.dart'
     show
@@ -94,13 +99,14 @@ export 'command.dart'
         PairOption,
         PairStringOption,
         ParsedValue,
-        PathOption,
+        FilePathOption,
         Positional,
         RepeatableChoiceOption,
         RepeatableDoubleOption,
         RepeatableIntOption,
         RepeatableOption,
-        RepeatablePathOption,
+        RepeatableFilePathOption,
+        RepeatableFolderPathOption,
         RepeatableUrlOption,
         RepeatablePairDoubleOption,
         RepeatablePairIntOption,
@@ -121,6 +127,25 @@ export 'command.dart'
         UrlValue,
         ValueOf,
         Variadic;
+
+export 'completion_command.dart'
+    show CompletionCommand, CompletionFileWriter, ShellCompletion;
+export 'components.dart'
+    show ClixDirectoryPicker, ClixInput, ClixSelector, ClixSpinnerWork;
+export 'executor.dart' show Executor, MambaExecutor;
+export 'help_formatter.dart'
+    show
+        EntryDescriptionString,
+        FormattedString,
+        HelpFormatter,
+        MambaColors,
+        MambaHelpFormatter,
+        OptionalString,
+        OrString,
+        PairString,
+        RequiredString,
+        SectionTitleString,
+        SelectionString;
 export 'completion_command.dart'
     show CompletionCommand, CompletionFileWriter, ShellCompletion;
 export 'components.dart'
