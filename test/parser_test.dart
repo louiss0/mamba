@@ -1,4 +1,4 @@
-import 'package:mamba/built_in_flags.dart';
+import 'package:mamba/prepared_flags.dart';
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/parser.dart';
@@ -177,7 +177,7 @@ void main() {
     expect(result.help, isFalse);
   });
 
-  test('recognizes intrinsic controls at every scope without registry declarations', () {
+  test('recognizes built-in flags at every scope without registry declarations', () {
     final registry = CommandRegistry.create(
       'tool',
       'Tool.',
@@ -208,8 +208,8 @@ void main() {
     expect(registry.applicableFlags, isEmpty);
   });
 
-  test('keeps verbose -V separate from intrinsic version -v', () {
-    final verbose = MambaBuiltInFlags.verbose;
+  test('keeps prepared verbosity -V separate from built-in version -v', () {
+    final verbose = MambaPreparedFlags.verbose;
     final subject = parser(flags: [verbose]);
     final verbosity = subject.parse(['-VV']);
     expect(verbosity.$2(verbose), 2);
@@ -223,7 +223,7 @@ void main() {
     expect(() => parser().parse(['-V']), throwsA(isA<MambaParseException>()));
   });
 
-  test('rejects values attached to intrinsic controls', () {
+  test('rejects values attached to built-in flags', () {
     for (final token in [
       '--help=true',
       '--version=true',
@@ -252,32 +252,32 @@ void main() {
     expect(subject.parse(['--label=-v']).$2(label), '-v');
   });
 
-  group('built-in flags', () {
+  group('prepared flags coexist with built-in flags', () {
     final registry = CommandRegistry.create(
       'tool',
       'Test tool.',
-      flags: [MambaBuiltInFlags.dryRun, MambaBuiltInFlags.verbose],
+      flags: [MambaPreparedFlags.dryRun, MambaPreparedFlags.verbose],
     );
-    final builtInParser = Parser(registry);
+    final subject = Parser(registry);
 
-    test('returns help as a parser control', () {
-      expect(builtInParser.parse(['--help']).help, isTrue);
+    test('returns built-in help as a parser control', () {
+      expect(subject.parse(['--help']).help, isTrue);
     });
 
-    test('returns the dry-run flag through its declaration', () {
-      final valueOf = builtInParser.parse(['--dry-run']).$2;
+    test('returns prepared dry-run through its declaration', () {
+      final valueOf = subject.parse(['--dry-run']).$2;
 
-      expect(valueOf(MambaBuiltInFlags.dryRun), isTrue);
+      expect(valueOf(MambaPreparedFlags.dryRun), isTrue);
     });
 
-    test('returns the verbose flag through its declaration', () {
-      final valueOf = builtInParser.parse(['--verbose', '--verbose']).$2;
+    test('returns prepared verbosity through its declaration', () {
+      final valueOf = subject.parse(['--verbose', '--verbose']).$2;
 
-      expect(valueOf(MambaBuiltInFlags.verbose), 2);
+      expect(valueOf(MambaPreparedFlags.verbose), 2);
     });
 
-    test('returns version as a parser control', () {
-      expect(builtInParser.parse(['--version']).version, isTrue);
+    test('returns built-in version as a parser control', () {
+      expect(subject.parse(['--version']).version, isTrue);
     });
   });
 

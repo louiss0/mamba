@@ -1,4 +1,4 @@
-import 'package:mamba/built_in_flags.dart';
+import 'package:mamba/prepared_flags.dart';
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/help_formatter.dart';
@@ -3209,12 +3209,12 @@ void main() {
       }
     });
 
-    test('accepts reusable ordinary built-in declarations', () {
+    test('accepts prepared flag declarations', () {
       expect(
         () => CommandRegistry.create(
           'tool',
           'Tool command.',
-          flags: [MambaBuiltInFlags.verbose, MambaBuiltInFlags.dryRun],
+          flags: [MambaPreparedFlags.verbose, MambaPreparedFlags.dryRun],
         ),
         returnsNormally,
       );

@@ -10,7 +10,7 @@ void main() {
 import 'package:mamba/mamba.dart' as mamba;
 void main() {
   final types = <Type>[
-    mamba.MambaBuiltInFlags,
+    mamba.MambaPreparedFlags,
     mamba.Command, mamba.GroupCommand, mamba.ValueOf,
     mamba.InputDefinition, mamba.ParsedValue, mamba.Input,
     mamba.RequiredInput, mamba.OptionalInput, mamba.DefaultedInput,

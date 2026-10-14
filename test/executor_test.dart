@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:mamba/built_in_flags.dart';
+import 'package:mamba/prepared_flags.dart';
 import 'package:mamba/command.dart';
 import 'package:mamba/context.dart';
 import 'package:mamba/errors.dart';
@@ -352,11 +352,11 @@ final class DryRunFlagReader extends Command {
   String get name => 'read-flags';
 
   @override
-  String get shortDescription => 'Read opt-in framework flags.';
+  String get shortDescription => 'Read prepared flags.';
 
   @override
   String run(ValueOf valueOf, List<String> args) =>
-      '${valueOf(MambaBuiltInFlags.dryRun)}';
+      '${valueOf(MambaPreparedFlags.dryRun)}';
 }
 
 final class _ControlledCommand extends Command {
@@ -835,7 +835,7 @@ void main() {
         [
           _ValueProbe(options: [label], action: (valueOf, _) => valueOf(label)),
         ],
-        flags: [MambaBuiltInFlags.verbose],
+        flags: [MambaPreparedFlags.verbose],
       ).fake();
       expect(
         await executor.execute(['run', '--label', '--help']),
@@ -1197,7 +1197,7 @@ void main() {
     expect(result.output, 'output');
   });
 
-  test('does not register ordinary built-in flags automatically', () async {
+  test('advertises built-in flags but does not register prepared flags automatically', () async {
     final result = await Executor(
       'tool',
       'Tool.',
@@ -1221,7 +1221,7 @@ void main() {
   });
 
   test(
-    'rejects unregistered ordinary built-in flags before running a command',
+    'rejects unregistered prepared flags before running a command',
     () async {
       final executor = Executor('tool', 'Tool.', '1.0.0', [
         _ValueProbe(action: (_, _) => fail('The command must not run.')),
@@ -1246,10 +1246,10 @@ void main() {
         '1.0.0',
         [
           _ValueProbe(
-            action: (valueOf, _) => '${valueOf(MambaBuiltInFlags.verbose)}',
+            action: (valueOf, _) => '${valueOf(MambaPreparedFlags.verbose)}',
           ),
         ],
-        flags: [MambaBuiltInFlags.verbose],
+        flags: [MambaPreparedFlags.verbose],
       ).fake();
       expect(
         (await executor.execute(['run']) as MambaSuccessResult).output,
@@ -1272,7 +1272,7 @@ void main() {
       'Tool.',
       '1.2.3',
       [DryRunFlagReader()],
-      flags: [MambaBuiltInFlags.dryRun],
+      flags: [MambaPreparedFlags.dryRun],
     ).fake().execute(['read-flags', '--dry-run']);
 
     expect(

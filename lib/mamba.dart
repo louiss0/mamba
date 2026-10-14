@@ -31,7 +31,7 @@
 /// ```
 ///
 /// This entry point exports command/input authoring, production execution,
-/// built-in commands, help customization, and UI conveniences. [ValueOf] remains available because
+/// prepared flags, built-in commands, help customization, and UI conveniences. [ValueOf] remains available because
 /// it is the callback type used when implementing a command's `run` method.
 ///
 /// Optional hooks, context/stdin types, testing results, exceptions, parser and
@@ -52,7 +52,7 @@ export 'package:chalkdart/chalk.dart';
 export 'package:clix/clix.dart' hide Input;
 export 'package:yaml_writer/yaml_writer.dart';
 
-export 'built_in_flags.dart' show MambaBuiltInFlags;
+export 'prepared_flags.dart' show MambaPreparedFlags;
 export 'command.dart'
     show
         AccessorChoiceOption,

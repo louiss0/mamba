@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 /// it reads whatever a command declares, and the text a user reads when a
 /// declaration or an invocation is wrong.
 void main() {
-  group('Parser control tokens', () {
+  group('built-in flag control tokens', () {
     test('reads a control letter out of a clustered short group', () {
       expect(Parser.isControl('-xh'), isTrue);
       expect(Parser.isControl('-xv'), isTrue);

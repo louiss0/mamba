@@ -128,8 +128,9 @@ abstract interface class MambaExecutor<T> {
 
 /// Configures commands and explicitly registered global inputs.
 ///
-/// No ordinary flags are registered by default. Help and version are intrinsic
-/// [Parser] controls; other flags must be supplied by the application.
+/// Built-in help and version flags are automatic [Parser] controls, not
+/// registered declarations. No ordinary flags are registered by default;
+/// prepared flags and application-defined flags must be registered explicitly.
 ///
 /// Construction validates the entire command tree and default paths and throws
 /// [MambaRegistryError] synchronously for invalid declarations. The version must

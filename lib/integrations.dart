@@ -129,8 +129,8 @@ List<String> _steppedDoubleValues(double min, double max, double step) {
 /// Converts a typed registry description into an integration-specific artifact.
 ///
 /// Prefer [CommandRegistry.toRecord] for validated metadata. Conversion is static
-/// and performs no filesystem or shell installation. Consumers add intrinsic
-/// help/version controls automatically. Completion enforcement is best-effort;
+/// and performs no filesystem or shell installation. Consumers add the built-in
+/// help/version flag controls automatically. Completion enforcement is best-effort;
 /// command parsing remains authoritative. Regenerate artifacts after changing
 /// declarations. Large stepped-decimal ranges can materialize many candidates;
 /// conversion has no shared enumeration cap.

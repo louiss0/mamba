@@ -14,7 +14,7 @@ typedef _ConflictEdge = ({
 ///
 /// Obtain records through [CommandRegistry.toRecord] rather than constructing
 /// them manually: consumers assume valid spellings, constraints, and paths.
-/// Records contain declared inputs, not intrinsic help/version controls;
+/// Records contain declared inputs, not built-in help/version flag controls;
 /// completion converters and the default help renderer add those controls.
 ///
 /// `commands` holds child snapshots. `flags`, `options`, and `accessors` describe
@@ -994,7 +994,7 @@ final class CommandRegistry {
 
   /// The reserved spelling [input] claims, or null when it claims none.
   ///
-  /// Help and version are intrinsic parser controls, not declarations.
+  /// Built-in help and version flags are parser controls, not declarations.
   /// Neither their long names nor their short aliases may be registered.
   static String? _reservedSpelling(InputDefinition input) {
     if (input.name == 'help' || input.name == 'version') {
@@ -1015,7 +1015,7 @@ final class CommandRegistry {
   /// Snapshots declared input metadata and canonical default paths for converters.
   ///
   /// Produced collections are immutable. Applicable propagation and compatible
-  /// overrides are already resolved. Intrinsic help/version controls are not
+  /// overrides are already resolved. Built-in help/version flag controls are not
   /// included; completion converters add them independently.
   RegistryRecord toRecord() => _record(this);
   static RegistryRecord _record(CommandRegistry registry) {

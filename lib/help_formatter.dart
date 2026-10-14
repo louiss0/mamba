@@ -181,7 +181,7 @@ final class CommandHelp implements GroupHelp {
 /// The output contains usage, an optional long description, and non-empty
 /// Arguments, Flags, Accessor flags, Options, and Commands sections. Hidden
 /// inputs are accepted by Mamba but omitted from this formatter's output.
-/// Intrinsic help/version controls are included without registered declarations.
+/// Built-in help/version flags are included without registered declarations.
 final class MambaHelpFormatter extends HelpFormatter {
   @override
   void formatLongDescription(StringBuffer buffer, String longDescription) {

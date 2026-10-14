@@ -2,10 +2,10 @@ import 'package:mamba/executor.dart';
 import 'package:mamba/mamba.dart';
 import 'package:test/test.dart';
 
-import 'built_in_flags.dart' as documented;
+import 'prepared_flags.dart' as documented;
 
 void main() {
-  test('documented built-in flags are opt-in with typed defaults', () async {
+  test('documented prepared flags are opt-in with typed defaults', () async {
     for (final (tokens, output) in [
       (['publish'], 'Publish (verbosity: 0).'),
       (['publish', '--dry-run', '-VV'], 'Would publish (verbosity: 2).'),
@@ -17,7 +17,7 @@ void main() {
           .having((result) => result.output, 'output', output));
     }
   });
-  test('unregistered ordinary built-ins are rejected before command execution', () async {
+  test('unregistered prepared flags are rejected before command execution', () async {
     final executor = Executor('tool', 'Tool.', '1.0.0', [documented.PublishCommand()]);
     for (final flag in ['--verbose', '-V', '--dry-run']) {
       final result = await executor.fake().execute(['publish', flag]);
@@ -40,7 +40,7 @@ void main() {
           .having((result) => result.output, 'output', 'tool 1.0.0'));
     }
   });
-  test('built-in dry-run is not negatable', () async {
+  test('prepared dry-run is not negatable', () async {
     final result = await documented.executor.fake().execute(['publish', '--no-dry-run']);
     expect(result, isA<MambaFailureResult>()
         .having((result) => result.error.phase, 'phase', MambaExecutionPhase.parse));

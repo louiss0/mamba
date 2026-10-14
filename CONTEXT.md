@@ -28,9 +28,16 @@ A declaration-level constraint between named inputs: explicit-occurrence conflic
 Whether a typed input declaration is well-formed across the whole command tree: legal spellings, no two applicable inputs answering to the same spelling, a positive capacity, and no reserved spelling. Validity is decided once, by the registry, before any invocation runs.
 _Avoid_: Input validation, parse-time checking
 
+**Built-in flag**:
+A framework-owned flag recognized without application registration. Help and version are built-in flags; they select framework output rather than application behavior.
+
+**Prepared flag**:
+A reusable flag declaration supplied by the framework for an application to opt into. Verbosity and dry-run are prepared flags: the application registers them and defines their effects.
+_Avoid_: Opt-in built-in flag, ordinary built-in flag
+
 **Reserved spelling**:
-A spelling the framework always interprets itself rather than as a declaration. Help and version spellings are reserved; opt-in built-in declarations such as the dry-run flag are not. A declaration that uses a reserved spelling is invalid.
-_Avoid_: Built-in flag, magic spelling
+A spelling the framework always interprets itself rather than as a declaration. Built-in help and version spellings are reserved; prepared flag spellings are not. A declaration that uses a reserved spelling is invalid.
+_Avoid_: Magic spelling
 
 **Local input**:
 An input available only when its declaring command is selected, not when a descendant is selected. Token placement before a child command does not make a parent-local input applicable.

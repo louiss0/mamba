@@ -15,7 +15,8 @@ class MambaParseException extends MambaException {
 /// The positional fields are the path excluding the application name, an
 /// invocation-bound [ValueOf], and an immutable list after the first `--`.
 /// Trailing strings do not satisfy positional declarations. Named `help` and
-/// `version` fields identify intrinsic controls, not registered input handles.
+/// `version` fields identify the built-in help/version flags, implemented as
+/// parser controls rather than registered input handles.
 ///
 /// Control requests bypass some validation and defaults; an unsupplied non-null
 /// handle may not be readable. See [Parser.parse] and [ValueOf].
@@ -41,9 +42,11 @@ final class Parser {
   static const _versionName = 'version';
   static const _versionShort = 'v';
 
-  /// Intrinsic controls advertised by help and completion consumers.
+  /// Built-in help/version flag metadata advertised by help and completions.
   ///
-  /// These records are metadata, not registered input declarations.
+  /// These flags are automatic parser controls, not registered declarations.
+  /// Prepared flags such as verbosity and dry-run are not included here; an
+  /// application must explicitly register their declaration handles.
   static const List<RegistryFlag> controlFlags = [
     (
       name: _helpName,
@@ -143,7 +146,7 @@ final class Parser {
   CommandRegistry registryForArguments(List<String> args) =>
       resolveCommandPath(args).registry;
 
-  /// The number of tokens owned by a declared input or intrinsic control.
+  /// The number of tokens owned by a declared input or built-in flag control.
   ///
   /// Returns `null` for unrecognized syntax, 1 for inline values and switches,
   /// or 2 for a separate-value option. [next] determines separate-value ownership
@@ -855,7 +858,7 @@ final class Parser {
 
   /// Every short token the clustered short parser would accept.
   ///
-  /// Intrinsic help and version shorts lead because the parser accepts them
+  /// Built-in help and version shorts lead because the parser accepts them
   /// without registry declarations, so the inventory is never empty.
   /// Hidden inputs are withheld
   /// because a hidden input is not meant to be advertised.
