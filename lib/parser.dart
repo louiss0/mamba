@@ -2,7 +2,6 @@ import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
-import 'package:mamba/src/path_validation.dart' as paths;
 import 'package:mamba/src/suggestion.dart' as suggestion;
 import 'package:mamba/src/choice_spelling.dart';
 
@@ -517,7 +516,7 @@ final class Parser {
   }
 
   String _path(InputDefinition input, String value) {
-    if (!paths.isValidPath(value)) {
+    if (!PathValidated.isValidPath(value)) {
       throw MambaParseException('Invalid path for --${input.name}.');
     }
     return value;

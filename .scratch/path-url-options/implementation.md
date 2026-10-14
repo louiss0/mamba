@@ -71,3 +71,11 @@ Key commands:
 - `dart run coverage:format_coverage --lcov --check-ignore --in=.dart_tool/path-url-final-coverage --out=.dart_tool/path-url-final.lcov --report-on=lib --packages=.dart_tool/package_config.json`
 
 Local logs and coverage artifacts are under `.dart_tool/path-url-*`; they are generated artifacts, not committed source. CI now runs the new parser/API files in the existing Linux/Windows/macOS matrix. Linux/macOS execution remains to be evidenced by CI.
+
+## Follow-up: consolidate implementation in command.dart
+
+At the user's request, the path/URL declarations, `UrlValue`, and path-spelling validation now live directly in `lib/command.dart`. Removed `lib/url_value.dart`, `lib/src/path_url_options.dart`, and `lib/src/path_validation.dart`. Parser and registry share `PathValidated.isValidPath`, following the existing internal validation-metadata pattern, and the main barrel exports `UrlValue` from `command.dart`. No validation or value semantics were intentionally changed; the existing public tests remain unchanged.
+
+Follow-up checks passed: analyzer; 100 focused/API tests; full suite (700 passed, the same 6 existing shell skips); coverage (3350 measurable library lines, 0 uncovered); global formatting (63 Dart files); API docs (14 public libraries, 0 warnings/errors); and diff whitespace checks. Logs and coverage use the `.dart_tool/path-url-consolidated-*` prefix. The full suite was run once for this consolidation after focused checks.
+
+The release-audit deletion mentioned in the initial delivery was subsequently committed separately at the user's request in `b25ee80`; it is not part of this consolidation.

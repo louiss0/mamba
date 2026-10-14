@@ -1,7 +1,6 @@
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
-import 'package:mamba/src/path_validation.dart' as paths;
 import 'package:mamba/src/choice_spelling.dart';
 
 typedef _ConflictEdge = ({
@@ -1497,7 +1496,7 @@ final class CommandRegistry {
         }
         for (final value in defaults) {
           if (input is PathValidated &&
-              (value is! String || !paths.isValidPath(value))) {
+              (value is! String || !PathValidated.isValidPath(value))) {
             throw MambaRegistryError(
               'Default path is invalid for ${input.name}.',
             );

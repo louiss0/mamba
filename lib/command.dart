@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:mamba/context.dart';
-import 'package:mamba/url_value.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/processed_standard_input.dart';
 import 'package:mamba/registry.dart' show MambaCommandNotFoundException;
@@ -9,9 +8,6 @@ import 'package:mamba/registry.dart' show MambaCommandNotFoundException;
 export 'completion_command.dart'
     show CompletionCommand, CompletionFileWriter, ShellCompletion;
 export 'processed_standard_input.dart' show ProcessedStandardInput;
-export 'url_value.dart' show UrlValue;
-
-part 'src/path_url_options.dart';
 
 /// The name and help text of a declared command-line input.
 abstract interface class InputDefinition {
@@ -62,6 +58,224 @@ mixin RegExpValidated {
 
   /// A pattern accepting every string, including empty and multiline values.
   static final RegExp anyToken = RegExp(r'[\s\S]*');
+}
+
+/// Internal metadata and spelling validation for filesystem-path declarations.
+///
+/// This mixin is not exported by `package:mamba/mamba.dart`.
+mixin PathValidated {
+  /// Checks path spelling without resolution, filesystem access or dialect retry.
+  ///
+  /// Drive prefixes and leading backslashes select Windows. Explicit POSIX roots
+  /// and dot-relative prefixes win over later backslashes; otherwise a backslash
+  /// selects Windows and the fallback is POSIX.
+  static bool isValidPath(String text) {
+    if (text.isEmpty || text.contains('\u0000')) return false;
+    final windows =
+        _drive.hasMatch(text) ||
+        text.startsWith(r'\') ||
+        (!(text.startsWith('/') ||
+                text.startsWith('./') ||
+                text.startsWith('../')) &&
+            text.contains(r'\'));
+    if (!windows) return true;
+    if (text.startsWith(r'\\.\')) return false;
+    if (text.startsWith(r'\\?\')) {
+      final body = text.substring(4);
+      if (body.toUpperCase().startsWith(r'UNC\')) {
+        return _unc(body.substring(4), extended: true);
+      }
+      if (!_extendedDrive.hasMatch(body)) return false;
+      return _components(body.substring(3), extended: true);
+    }
+    // Forward slashes are ordinary Win32 separators, but never rewrite argv.
+    final ordinary = text.replaceAll('/', r'\');
+    if (ordinary.startsWith(r'\\')) {
+      return _unc(ordinary.substring(2), extended: false);
+    }
+    var body = _drive.hasMatch(ordinary) ? ordinary.substring(2) : ordinary;
+    if (body.startsWith(r'\')) body = body.substring(1);
+    return _components(body, extended: false);
+  }
+
+  static final _drive = RegExp(r'^[A-Za-z]:');
+  static final _extendedDrive = RegExp(r'^[A-Za-z]:\\');
+  static final _forbidden = RegExp(r'[\x00-\x1f<>:"/|?*]');
+  static final _device = RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$');
+  static final _trailingAsciiSpaces = RegExp(r' +$');
+
+  static bool _unc(String body, {required bool extended}) {
+    final parts = body.split(r'\');
+    if (parts.length < 2 ||
+        parts
+            .take(2)
+            .any(
+              (part) =>
+                  part.isEmpty ||
+                  part == '.' ||
+                  part == '..' ||
+                  !_component(part, extended: false),
+            )) {
+      return false;
+    }
+    return _components(parts.skip(2).join(r'\'), extended: extended);
+  }
+
+  static bool _components(String body, {required bool extended}) {
+    final parts = body.split(r'\');
+    // A root or one trailing separator is valid; an interior empty name is not.
+    if (extended && parts.take(parts.length - 1).any((part) => part.isEmpty)) {
+      return false;
+    }
+    return parts.every((part) => _component(part, extended: extended));
+  }
+
+  static bool _component(String part, {required bool extended}) {
+    if (_forbidden.hasMatch(part)) return false;
+    if (extended || part.isEmpty || part == '.' || part == '..') return true;
+    if (part.endsWith(' ') || part.endsWith('.')) return false;
+    // Other Unicode whitespace is significant filename text, not Win32 padding.
+    final base = part
+        .split('.')
+        .first
+        .replaceFirst(_trailingAsciiSpaces, '')
+        .toUpperCase();
+    return !_device.hasMatch(base);
+  }
+}
+
+/// Internal metadata identifying a host-bearing URL declaration.
+mixin UrlValidated;
+
+/// A host-bearing URL retaining its exact input spelling and parsed components.
+///
+/// Construct through [UrlValue.parse]. Reading `original` is an explicit
+/// raw-data access: it may contain passwords or query secrets. [toString]
+/// deliberately redacts the entire value; it is not a URL serialization API.
+final class const UrlValue._(final String original, final Uri uri) {
+  /// Parses a URL without repairing malformed text or contacting its host.
+  ///
+  /// Requires `scheme://host`, an ASCII DNS-style name or IP literal, and an
+  /// optional decimal port in 0–65535. Localhost and other single-label names
+  /// are allowed. International hosts must use punycode; Unicode is accepted
+  /// in other components. User-info, queries and fragments are supported.
+  /// Scoped IPv6 and IPvFuture literals are not supported.
+  ///
+  /// Throws [FormatException] without retaining the rejected input as its
+  /// source or including any part of it in the message.
+  factory parse(String text) {
+    try {
+      for (final rune in text.runes) {
+        if (rune <= 0x20 ||
+            (rune >= 0x7f && rune <= 0x9f) ||
+            (rune >= 0xd800 && rune <= 0xdfff) ||
+            String.fromCharCode(rune).trim().isEmpty) {
+          throw const FormatException();
+        }
+      }
+      final parts = _structure.firstMatch(text);
+      if (parts == null) throw const FormatException();
+      var authority = parts[2]!;
+      final at = authority.indexOf('@');
+      if (at >= 0) {
+        if (at != authority.lastIndexOf('@')) throw const FormatException();
+        _component(authority.substring(0, at), _userInfoCharacters);
+        authority = authority.substring(at + 1);
+      }
+      _authority(authority);
+      _component(parts[3]!, _pathCharacters);
+      _component(parts[4] ?? '', _queryCharacters);
+      _component(parts[5] ?? '', _queryCharacters);
+      return UrlValue._(text, Uri.parse(text));
+    } on FormatException {
+      throw const FormatException(
+        'Invalid URL: expected a well-formed explicit scheme, host and optional port.',
+      );
+    }
+  }
+
+  static final _structure = RegExp(
+    r'^([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)([^?#]*)(?:\?([^#]*))?(?:#([^#]*))?$',
+  );
+  static final _label = RegExp(
+    r'^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$',
+  );
+  static final _digits = RegExp(r'^[0-9]+$');
+  static final _ipv4Like = RegExp(r'^[0-9.]+$');
+  static final _hex = RegExp(r'^[0-9A-Fa-f]{2}$');
+  static const _userInfoCharacters = "-._~!\$&'()*+,;=:";
+  static const _pathCharacters = "$_userInfoCharacters@/";
+  static const _queryCharacters = '$_pathCharacters?';
+
+  static void _authority(String text) {
+    String host;
+    String? port;
+    if (text.startsWith('[')) {
+      final close = text.indexOf(']');
+      if (close < 0) throw const FormatException();
+      host = text.substring(1, close);
+      if (host.contains('%')) throw const FormatException();
+      Uri.parseIPv6Address(host);
+      final rest = text.substring(close + 1);
+      if (rest.isNotEmpty) {
+        if (!rest.startsWith(':')) throw const FormatException();
+        port = rest.substring(1);
+      }
+    } else {
+      final colon = text.indexOf(':');
+      host = colon < 0 ? text : text.substring(0, colon);
+      if (colon >= 0) port = text.substring(colon + 1);
+      _host(host);
+    }
+    if (port != null) {
+      if (!_digits.hasMatch(port)) throw const FormatException();
+      final number = int.tryParse(port);
+      if (number == null || number > 65535) throw const FormatException();
+    }
+  }
+
+  static void _host(String host) {
+    if (host.endsWith('.')) host = host.substring(0, host.length - 1);
+    if (host.isEmpty || host.length > 253) throw const FormatException();
+    if (host.contains('.') && _ipv4Like.hasMatch(host)) {
+      Uri.parseIPv4Address(host);
+      return;
+    }
+    if (host.split('.').any((label) => !_label.hasMatch(label))) {
+      throw const FormatException();
+    }
+  }
+
+  static void _component(String text, String punctuation) {
+    for (var index = 0; index < text.length; index++) {
+      final code = text.codeUnitAt(index);
+      if (code == 0x25) {
+        if (index + 2 >= text.length ||
+            !_hex.hasMatch(text.substring(index + 1, index + 3))) {
+          throw const FormatException();
+        }
+        index += 2;
+      } else if (code < 128 &&
+          !(code >= 65 && code <= 90) &&
+          !(code >= 97 && code <= 122) &&
+          !(code >= 48 && code <= 57) &&
+          !punctuation.contains(text[index])) {
+        throw const FormatException();
+      }
+    }
+  }
+
+  /// Equality uses the exact original spelling, not normalized URI equality.
+  @override
+  bool operator ==(Object other) =>
+      other is UrlValue && original == other.original;
+
+  @override
+  int get hashCode => original.hashCode;
+
+  /// A secret-safe display value; use `original` explicitly to serialize.
+  @override
+  String toString() => '[URL]';
 }
 
 /// An enum-owned, exact CLI spelling instead of the enum member's `name`.
@@ -698,6 +912,129 @@ sealed class SingleOption<T> extends Option<T> {
   });
 }
 
+/// An optional filesystem path, preserved exactly as received from argv.
+///
+/// A drive prefix or leading backslash selects Windows; otherwise a leading
+/// `/`, `./` or `../` selects POSIX, then any backslash selects Windows, with
+/// POSIX as the fallback. This host-independent inference cannot determine
+/// every ambiguous filename's intended dialect. Ordinary Windows and extended
+/// drive/UNC paths are supported; device namespaces are not.
+///
+/// No filesystem checks, home/environment expansion, quote stripping or path
+/// normalization occur. An output path need not exist. Use [PathOption.required]
+/// or [PathOption.withDefault] for a non-null handle.
+final class PathOption extends SingleOption<String?>
+    with PathValidated
+    implements OptionalInput<String> {
+  const new(super.name, {super.short, super.description, super.hidden});
+
+  /// Requires an explicitly supplied, valid path.
+  static RequiredOption<String> required(
+    String name, {
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _RequiredPathOption(
+    name,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+
+  /// Uses a fallback checked by the registry with the same rules as argv.
+  static DefaultedOption<String> withDefault(
+    String name, {
+    required String defaultValue,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _DefaultedPathOption(
+    name,
+    defaultValue: defaultValue,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+}
+
+final class _RequiredPathOption extends RequiredOption<String>
+    with PathValidated {
+  const new(super.name, {super.short, super.description, super.hidden});
+}
+
+final class _DefaultedPathOption extends DefaultedOption<String>
+    with PathValidated
+    implements DefaultValue<String> {
+  const new(
+    super.name, {
+    required this.defaultValue,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final String defaultValue;
+}
+
+/// An optional host-bearing URL read as a validated [UrlValue].
+///
+/// Omission reads as null. [UrlValue.parse] defines accepted syntax, including
+/// an explicit scheme, host, optional user-info, port, path, query and fragment.
+/// Original text is retained but never used as automatic help/default display.
+/// Use [UrlOption.required] or [UrlOption.withDefault] for non-null handles.
+final class UrlOption extends SingleOption<UrlValue?>
+    with UrlValidated
+    implements OptionalInput<UrlValue> {
+  const new(super.name, {super.short, super.description, super.hidden});
+
+  /// Requires an explicitly supplied, valid hosted URL.
+  static RequiredOption<UrlValue> required(
+    String name, {
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _RequiredUrlOption(
+    name,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+
+  /// Uses an already validated fallback constructed by [UrlValue.parse].
+  static DefaultedOption<UrlValue> withDefault(
+    String name, {
+    required UrlValue defaultValue,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _DefaultedUrlOption(
+    name,
+    defaultValue: defaultValue,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+}
+
+final class _RequiredUrlOption extends RequiredOption<UrlValue>
+    with UrlValidated {
+  const new(super.name, {super.short, super.description, super.hidden});
+}
+
+final class _DefaultedUrlOption extends DefaultedOption<UrlValue>
+    with UrlValidated
+    implements DefaultValue<UrlValue> {
+  const new(
+    super.name, {
+    required this.defaultValue,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final UrlValue defaultValue;
+}
+
 /// An optional string option that reads as `null` when omitted.
 ///
 /// A regex must match the entire string, not just a substring. Without a regex,
@@ -1240,6 +1577,173 @@ sealed class DefaultedRepeatableOption<T> extends Option<List<T>>
   @override
   List<T> appendValue(Object value, Object? existing) =>
       List.unmodifiable([...?existing as List<T>?, value as T]);
+}
+
+/// An optional immutable list of paths, accumulated in supply order.
+///
+/// Each occurrence supplies one path validated as by [PathOption]. Omission
+/// reads as null. With [unique], identical original strings are rejected;
+/// case, separators and relative components are not normalized for comparison.
+final class RepeatablePathOption extends RepeatableOption<String>
+    with PathValidated {
+  const new(
+    super.name, {
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+
+  /// Rejects exact-text duplicates when true; otherwise preserves them.
+  @override
+  final bool unique;
+
+  /// Requires at least one explicit path and returns an immutable list.
+  static RequiredRepeatableOption<String> required(
+    String name, {
+    bool unique = false,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _RequiredRepeatablePathOption(
+    name,
+    unique: unique,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+
+  /// Uses a defensively copied fallback, checked by the registry.
+  ///
+  /// Explicit occurrences replace the whole fallback rather than extending it.
+  /// Empty defaults are allowed; duplicates are rejected when [unique] is true.
+  static DefaultedRepeatableOption<String> withDefault(
+    String name, {
+    required List<String> defaultValue,
+    bool unique = false,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _DefaultedRepeatablePathOption(
+    name,
+    defaultValue: defaultValue,
+    unique: unique,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+}
+
+final class _RequiredRepeatablePathOption
+    extends RequiredRepeatableOption<String>
+    with PathValidated {
+  const new(
+    super.name, {
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final bool unique;
+}
+
+final class _DefaultedRepeatablePathOption
+    extends DefaultedRepeatableOption<String>
+    with PathValidated {
+  new(
+    super.name, {
+    required super.defaultValue,
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final bool unique;
+}
+
+/// An optional immutable list of hosted URLs, accumulated in supply order.
+///
+/// Each occurrence supplies one [UrlValue]. Omission reads as null. With
+/// [unique], duplicate original spellings are rejected without URI normalization.
+final class RepeatableUrlOption extends RepeatableOption<UrlValue>
+    with UrlValidated {
+  const new(
+    super.name, {
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+
+  /// Rejects exact-text duplicates when true; otherwise preserves them.
+  @override
+  final bool unique;
+
+  /// Requires at least one explicit URL and returns an immutable list.
+  static RequiredRepeatableOption<UrlValue> required(
+    String name, {
+    bool unique = false,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _RequiredRepeatableUrlOption(
+    name,
+    unique: unique,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+
+  /// Uses a defensively copied list of already validated URL values.
+  ///
+  /// Explicit occurrences replace the whole fallback. Empty defaults are
+  /// allowed; duplicates are rejected when [unique] is true.
+  static DefaultedRepeatableOption<UrlValue> withDefault(
+    String name, {
+    required List<UrlValue> defaultValue,
+    bool unique = false,
+    String? short,
+    String? description,
+    bool hidden = false,
+  }) => _DefaultedRepeatableUrlOption(
+    name,
+    defaultValue: defaultValue,
+    unique: unique,
+    short: short,
+    description: description,
+    hidden: hidden,
+  );
+}
+
+final class _RequiredRepeatableUrlOption
+    extends RequiredRepeatableOption<UrlValue>
+    with UrlValidated {
+  const new(
+    super.name, {
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final bool unique;
+}
+
+final class _DefaultedRepeatableUrlOption
+    extends DefaultedRepeatableOption<UrlValue>
+    with UrlValidated {
+  new(
+    super.name, {
+    required super.defaultValue,
+    this.unique = false,
+    super.short,
+    super.description,
+    super.hidden,
+  });
+  @override
+  final bool unique;
 }
 
 /// An optional list of strings, each checked against a whole-content regex.

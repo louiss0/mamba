@@ -52,7 +52,6 @@ export 'package:chalkdart/chalk.dart';
 export 'package:clix/clix.dart' hide Input;
 export 'package:yaml_writer/yaml_writer.dart';
 
-export 'url_value.dart' show UrlValue;
 export 'prepared_flags.dart' show MambaPreparedFlags;
 export 'command.dart'
     show
@@ -119,6 +118,7 @@ export 'command.dart'
         SingleOption,
         StringOption,
         UrlOption,
+        UrlValue,
         ValueOf,
         Variadic;
 export 'completion_command.dart'
