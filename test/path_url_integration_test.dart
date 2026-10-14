@@ -218,6 +218,59 @@ void main() {
     expect(empty(emptyUrls), isEmpty);
   });
 
+  test('extended filesystem paths reject empty interior components', () {
+    final path = PathOption('path');
+    final parser = Parser(_registry([path]));
+    for (final text in [
+      r'\\?\C:\a\\b',
+      r'\\?\C:\\a',
+      r'\\?\C:\a\\',
+      r'\\?\UNC\server\share\a\\b',
+      r'\\?\UNC\server\share\\a',
+      r'\\?\UNC\server\share\\',
+    ]) {
+      expect(
+        () => parser.parse(['--path=$text']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(
+        () => _registry([PathOption.withDefault('path', defaultValue: text)]),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    }
+    for (final text in [
+      r'\\?\C:\',
+      r'\\?\C:\a\',
+      r'\\?\UNC\server\share',
+      r'\\?\UNC\server\share\',
+      r'\\?\UNC\server\share\a\',
+    ]) {
+      expect(parser.parse(['--path=$text']).$2(path), text);
+    }
+  });
+
+  test(
+    'Windows device-name checks preserve significant Unicode whitespace',
+    () {
+      final path = PathOption('path');
+      final parser = Parser(_registry([path]));
+      for (final text in [
+        'C:\\NUL\u00a0.txt',
+        'C:\\COM1\u2003.txt',
+        'C:\\NUL\u00a0',
+        'C:\\report\u00a0.txt',
+      ]) {
+        expect(parser.parse(['--path=$text']).$2(path), text);
+        final fallback = PathOption.withDefault('path', defaultValue: text);
+        expect(Parser(_registry([fallback])).parse([]).$2(fallback), text);
+      }
+      expect(
+        () => parser.parse(['--path=C:\\NUL .txt']),
+        throwsA(isA<MambaParseException>()),
+      );
+    },
+  );
+
   test(
     'path inference preserves ambiguous POSIX and extended Windows spellings',
     () {

@@ -3,7 +3,7 @@
 /// Construct through [UrlValue.parse]. Reading `original` is an explicit
 /// raw-data access: it may contain passwords or query secrets. [toString]
 /// deliberately redacts the entire value; it is not a URL serialization API.
-final class UrlValue._(final String original, final Uri uri) {
+final class const UrlValue._(final String original, final Uri uri) {
   /// Parses a URL without repairing malformed text or contacting its host.
   ///
   /// Requires `scheme://host`, an ASCII DNS-style name or IP literal, and an

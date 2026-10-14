@@ -36,6 +36,7 @@ final _drive = RegExp(r'^[A-Za-z]:');
 final _extendedDrive = RegExp(r'^[A-Za-z]:\\');
 final _forbidden = RegExp(r'[\x00-\x1f<>:"/|?*]');
 final _device = RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$');
+final _trailingAsciiSpaces = RegExp(r' +$');
 
 bool _unc(String body, {required bool extended}) {
   final parts = body.split(r'\');
@@ -51,16 +52,27 @@ bool _unc(String body, {required bool extended}) {
           )) {
     return false;
   }
-  return parts.skip(2).every((part) => _component(part, extended: extended));
+  return _components(parts.skip(2).join(r'\'), extended: extended);
 }
 
-bool _components(String body, {required bool extended}) =>
-    body.split(r'\').every((part) => _component(part, extended: extended));
+bool _components(String body, {required bool extended}) {
+  final parts = body.split(r'\');
+  // A root or one trailing separator is valid; an interior empty name is not.
+  if (extended && parts.take(parts.length - 1).any((part) => part.isEmpty)) {
+    return false;
+  }
+  return parts.every((part) => _component(part, extended: extended));
+}
 
 bool _component(String part, {required bool extended}) {
   if (_forbidden.hasMatch(part)) return false;
   if (extended || part.isEmpty || part == '.' || part == '..') return true;
   if (part.endsWith(' ') || part.endsWith('.')) return false;
-  final base = part.split('.').first.trimRight().toUpperCase();
+  // Other Unicode whitespace is significant filename text, not Win32 padding.
+  final base = part
+      .split('.')
+      .first
+      .replaceFirst(_trailingAsciiSpaces, '')
+      .toUpperCase();
   return !_device.hasMatch(base);
 }

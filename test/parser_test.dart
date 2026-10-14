@@ -177,36 +177,39 @@ void main() {
     expect(result.help, isFalse);
   });
 
-  test('recognizes built-in flags at every scope without registry declarations', () {
-    final registry = CommandRegistry.create(
-      'tool',
-      'Tool.',
-      commands: [_BuildCommand(), _GitGroup()],
-    );
-    final subject = Parser(registry);
-    expect(registry.applicableFlags, isEmpty);
-    expect(registry.toRecord().flags, isEmpty);
-    for (final path in [
-      <String>[],
-      ['build'],
-      ['git', 'remote', 'add'],
-    ]) {
-      for (final (token, help, version) in [
-        ('--help', true, false),
-        ('-h', true, false),
-        ('--version', false, true),
-        ('-v', false, true),
-        ('-hv', true, true),
-        ('-vh', true, true),
+  test(
+    'recognizes built-in flags at every scope without registry declarations',
+    () {
+      final registry = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [_BuildCommand(), _GitGroup()],
+      );
+      final subject = Parser(registry);
+      expect(registry.applicableFlags, isEmpty);
+      expect(registry.toRecord().flags, isEmpty);
+      for (final path in [
+        <String>[],
+        ['build'],
+        ['git', 'remote', 'add'],
       ]) {
-        final result = subject.parse([...path, token]);
-        expect(result.$1, path);
-        expect(result.help, help);
-        expect(result.version, version);
+        for (final (token, help, version) in [
+          ('--help', true, false),
+          ('-h', true, false),
+          ('--version', false, true),
+          ('-v', false, true),
+          ('-hv', true, true),
+          ('-vh', true, true),
+        ]) {
+          final result = subject.parse([...path, token]);
+          expect(result.$1, path);
+          expect(result.help, help);
+          expect(result.version, version);
+        }
       }
-    }
-    expect(registry.applicableFlags, isEmpty);
-  });
+      expect(registry.applicableFlags, isEmpty);
+    },
+  );
 
   test('keeps prepared verbosity -V separate from built-in version -v', () {
     final verbose = MambaPreparedFlags.verbose;
