@@ -13,12 +13,15 @@ Flags that make a boolean are called boolean flags! The ones that return an incr
 
 When it comes to options there's a difference between single and repatable options! 
 The single options are the ones that will make scalar values! While the repeatable ones will make value lists.
-An option that has dots it's name is called an _accessor_. These types of flags are meant to represent nested dot operator access!
+An option addressed by dot-separated path segments is an _accessor option_.
+It takes a value and models a nested setting; it is not a flag.
 
 When it comes to arguments they are called _positionals_. 
 The required ones are the ones mandatory positionals they are always on the left.
 The optional ones are the ones that are not required and are after mandatory positionals.
-Any unparsed values are called _variadics_.
+Tokens after the first `--` are _trailing arguments_, passed separately as
+`args`. A variadic declaration optionally validates them. Extra ordinary tokens
+before `--` are rejected, not collected as variadics.
 
 
 Before the first task always look for a file that looks like this! 
@@ -144,6 +147,27 @@ final class Workspace extends GroupCommand {
 
 After creating or editing a command, register the root command in the
 executor or the child command in its parent group's command list.
+
+## Optional API imports
+
+Use `package:mamba/mamba.dart` for application authoring and the intentional
+Clix, Chalk, and YAML convenience exports. Add dedicated imports when needed:
+
+- `package:mamba/command.dart` for hooks and `GroupHelp`;
+- `package:mamba/context.dart` for hook context and keys;
+- `package:mamba/processed_standard_input.dart` for buffered stdin;
+- `package:mamba/executor.dart` for fake results, phases, and error metadata;
+- `package:mamba/errors.dart` for recoverable failures;
+- `package:mamba/parser.dart` and `package:mamba/registry.dart` for low-level APIs;
+- `package:mamba/integrations.dart` for direct completion converters.
+
+Clix is the official prompting toolkit. Await `ClixInput(...).interact()` for
+text, `Confirm(...).interact()` for confirmation, or Mamba's line-based
+`ClixSelector` and `ClixDirectoryPicker` for numbered choices. `Input` remains
+Mamba's declaration. Generated components expose `render()`, not `call()`.
+Prompt effects remain application-owned even through `Executor.fake()`; inject
+prompt services and `CliIO` for tests. See
+[the prompts guide](https://mamba-docs.onrender.com/guides/prompts/) for examples.
 
 ## References 
 

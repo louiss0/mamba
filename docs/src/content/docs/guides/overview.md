@@ -21,8 +21,11 @@ Future<void> main(List<String> args) => Executor(
 ).create().execute(args);
 ```
 
-The version must be semantic. Every executor includes help, version, and
-verbosity flags. Applications can opt into Mamba's reusable dry-run flag.
+The version must be semantic. Every parser recognizes help (`--help` / `-h`)
+and version (`--version` / `-v`) as intrinsic controls, not registered flags.
+The executor registers no ordinary flags by default. Explicitly register
+`MambaBuiltInFlags.verbose` for `--verbose` / `-V`, or
+`MambaBuiltInFlags.dryRun` for `--dry-run`; application code defines their behavior.
 
 ## Define a command
 
@@ -104,7 +107,7 @@ Register `source` in `mandatoryPositionals` and `destination` in
 ## Groups and accessors
 
 Use `GroupCommand` for nested command paths. Propagated flags and options are
-available to descendants.
+available to the declaring group and its descendants.
 
 Paired options map an all-or-nothing set into one output. Selected options map
 the members that were chosen into one output; several members may be chosen
@@ -121,7 +124,9 @@ to `run` as `args`; they are deliberately separate from declaration value reads.
 
 ## Testing
 
-Use the fake executor to invoke commands without writing to process streams:
+Use the fake executor to invoke commands without writing to process streams.
+Import `package:mamba/executor.dart` for `MambaSuccessResult` and
+`MambaFailureResult`, and `package:test/test.dart` for assertions:
 
 ```dart
 final result = await Executor(

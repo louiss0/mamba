@@ -7,7 +7,7 @@ descriptions, so completion generation stays aligned with parsing and help.
 
 ## Use the preset command
 
-Register `CompletionCommand.preset()` in the executor's
+Register `CompletionCommand.preset(createFile: null)` in the executor's
 command list to use Mamba's built-in generators:
 
 ```dart
@@ -62,6 +62,11 @@ Extend `CompletionCommand` when custom handling also needs access to the
 registry. Its shell and path declarations remain intrinsic to the command.
 
 ## Build a custom completion command
+
+Import `package:mamba/integrations.dart` for direct converters and
+`package:mamba/registry.dart` to name record types. The main barrel exports
+`CompletionCommand`, not those advanced APIs. Records contain declared inputs;
+completion converters add help/version controls from `Parser.controlFlags`.
 
 The executor assigns `registryRecord` before execution. Select the converter
 for the requested output and call `convert()`:

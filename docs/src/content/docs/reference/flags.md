@@ -8,13 +8,9 @@ Flags are named inputs that do not take values. Register them in
 tree, or in `GroupCommand.propagatedFlags` for the declaring group and all its
 descendants. Local declarations apply only when their declaring command is
 selected, regardless of token placement. The executor registers no ordinary
-flags by default. Every parser recognizes `--help` / `-h` and `--version` / `-v`, without
-registering declarations. Read these controls through `ParsedArguments.help`
-and `.version`, not `valueOf`. The registry rejects declarations claiming
-`--help`, `-h`, `--version`, or `-v`. Help and completion consumers advertise
-these controls using `Parser.controlFlags`; registry records contain only
-declared inputs. Register `MambaBuiltInFlags.verbose` explicitly to support
-`--verbose` / `-V`, and `MambaBuiltInFlags.dryRun` to support `--dry-run`.
+flags by default. See [Built-in flags](#built-in-flags) for Mamba's reusable
+verbosity and dry-run declarations, and [Help and version controls](#help-and-version-controls)
+for the automatic `--help` / `-h` and `--version` / `-v` paths.
 
 The examples below show help without its ANSI colors.
 
@@ -131,3 +127,98 @@ Without `short`, the entry starts with `--verbose`; with `hidden: true`, the
 entry is omitted.
 
 :::
+
+## Built-in flags
+
+`MambaBuiltInFlags` supplies reusable ordinary declarations and is exported
+from `package:mamba/mamba.dart`:
+
+| Declaration | Type | Spellings | Value when omitted |
+| --- | --- | --- | --- |
+| `MambaBuiltInFlags.verbose` | `CountFlag` | `--verbose`, `-V` | `0` |
+| `MambaBuiltInFlags.dryRun` | `BooleanFlag` | `--dry-run` | `false` |
+
+Both are **opt-in**. Register them in `Executor.flags` to make them global,
+`Command.flags` for one command, or `GroupCommand.propagatedFlags` for the
+declaring group and its descendants. Read the same registered declarations
+through `valueOf`; reading an unregistered handle raises `StateError`.
+
+Mamba does not automatically enable logging, print extra diagnostics, or
+suppress effects when these flags are supplied. Application code implements
+that behavior. The built-in dry-run flag has no short alias and is not
+negatable, so it does not accept `--no-dry-run`.
+
+For example, register both globally and use their values in a command:
+
+```dart
+import 'package:mamba/mamba.dart';
+
+final class PublishCommand extends Command {
+  @override
+  String get name => 'publish';
+
+  @override
+  String get shortDescription => 'Publish the application.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) {
+    final dryRun = valueOf(MambaBuiltInFlags.dryRun);
+    final verbosity = valueOf(MambaBuiltInFlags.verbose);
+    // Real publishing effects would also need to respect dryRun here.
+    final action = dryRun ? 'Would publish' : 'Publish';
+    return '$action (verbosity: $verbosity).';
+  }
+}
+
+final executor = Executor(
+  'my-cli',
+  'Manage application releases.',
+  '1.0.0',
+  [PublishCommand()],
+  flags: [MambaBuiltInFlags.verbose, MambaBuiltInFlags.dryRun],
+);
+
+Future<void> main(List<String> args) => executor.create().execute(args);
+```
+
+```console
+my-cli publish
+# Publish (verbosity: 0).
+my-cli publish --dry-run -VV
+# Would publish (verbosity: 2).
+my-cli publish --verbose --verbose
+# Publish (verbosity: 2).
+```
+
+Use uppercase `-V` for verbosity: lowercase `-v` requests version output.
+Without registering the verbosity declaration, `--verbose` and `-V` are
+rejected rather than implicitly enabling it.
+
+## Help and version controls
+
+Help and version look like flags in help output, but are intrinsic parser
+controls, not `MambaBuiltInFlags` declarations:
+
+| Control | Spellings | Executor behavior |
+| --- | --- | --- |
+| Help | `--help`, `-h` | Render help for the explicitly selected command scope. |
+| Version | `--version`, `-v` | Print the application name and version supplied to `Executor`. |
+
+Every parser recognizes them without registration, including inside valid
+short bundles. The executor answers these requests without running command
+behavior or hooks, or requiring its ordinary inputs. Help and version may be
+requested together.
+
+The registry reserves the names `help` and `version` and short aliases `h` and
+`v`; application declarations cannot claim them. There are no
+`MambaBuiltInFlags.help` or `.version` handles to register or read.
+
+For low-level parsing, import `package:mamba/parser.dart` and inspect
+`ParsedArguments.help` and `.version`, not `valueOf`. Help and completion
+consumers advertise the controls using `Parser.controlFlags`; registry records
+contain only declared inputs.
+
+Control bypass is order-sensitive: an error before a recognized request still
+fails, while later ordinary tokens are ignored. Entire short bundles are
+validated, so `-hx` still fails when `x` is unknown. Tokens after `--`, and
+control-looking text owned by an option value, are not control requests.

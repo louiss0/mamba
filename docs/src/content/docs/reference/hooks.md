@@ -8,6 +8,11 @@ command, so they read retained input handles with `valueOf(handle)`. Context
 is passed to hook methods as a separate argument; it is not part of the reader and
 is not available to `Command.run`.
 
+Import `package:mamba/command.dart` for `HookRunner` and
+`PersistentHookRunner`, `package:mamba/context.dart` for context types, and
+`package:mamba/processed_standard_input.dart` for `ProcessedStandardInput`.
+Import `dart:async` when naming `FutureOr`.
+
 ## Command hooks
 
 Mix `HookRunner` into a command to run behavior immediately before and after
@@ -114,9 +119,10 @@ final int? retries = context.get(retryKey);
 selects the variant, so only the four built-in types (`String`, `bool`, `int`,
 and `double`) can be stored. `MambaContextValue` is sealed, so an application
 cannot define a further variant and cannot store a domain object: context is
-not a dependency container. A key typed `Object` matches none of the four and
-therefore stores nothing. An unset key returns `null`, but `null` cannot be
-stored.
+not a dependency container. A key typed `Object` matches none of the four:
+`set` throws `ArgumentError` rather than silently ignoring the write. A wrapper
+that does not match the key's primitive type is also rejected. An unset key
+returns `null`, but `null` cannot be stored.
 
 `MambaReadContext` is the read-only view supplied to ordinary `HookRunner`
 hooks and `PersistentHookRunner.postPersistentRun`. It

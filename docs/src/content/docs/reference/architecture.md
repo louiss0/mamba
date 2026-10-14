@@ -47,8 +47,8 @@ By the time `run` is called, command aliases have been canonicalized and values 
 
 ## Registration: `CommandRegistry`
 
-Registration happens when `create()` or `fake()` builds an execution
-environment. The executor passes its application metadata, global
+Registration happens synchronously in the `Executor` constructor, before
+`create()` or `fake()` returns an adapter. The executor passes its application metadata, global
 declarations, and command objects to `CommandRegistry.create`, which
 recursively builds one registry node for every command.
 
@@ -58,7 +58,7 @@ The registry performs several jobs during this phase:
 2. **Index declarations.** Commands and their inputs are stored in name-keyed collections so parsing does not repeatedly scan the original declaration lists.
 3. **Canonicalize aliases.** Each registry level maps a child alias to that child's canonical name.
 4. **Preserve hierarchy.** Every child registry points to its parent and can reconstruct its full path from the application root.
-5. **Model inheritance.** Root declarations and values published by enclosing groups remain owned by the level that declared them. `withInheritedInputs()` creates the effective view needed at a selected command without changing the original tree.
+5. **Model propagation.** Root declarations and propagated group inputs remain available at applicable scopes. Each node's `applicableFlags`, `applicableOptions`, and `applicableAccessors` expose effective declarations, including compatible local overrides. There is no `withInheritedInputs()` method.
 
 Positionals, trailing-value rules, paired groups, command-owned accessor
 trees, and child commands remain local to the command that declares them.
@@ -83,7 +83,7 @@ The result contains three positional fields and two named control fields:
 
 - the canonical command path;
 - an invocation-bound `ValueOf` function that reads values by retained declaration identity;
-- untouched arguments that appeared after `--`.
+- an immutable list of raw arguments that appeared after `--`;
 - whether help was requested;
 - whether version output was requested.
 
@@ -99,7 +99,7 @@ Keeping parsing independent has an important consequence: command code never nee
 
 For each call to `execute`, the production path is:
 
-1. **Resolve the selected registry.** The registry identifies the command path represented by the argument list. When no child is explicitly selected at a scope, defaults can supply a command path, including with flags/options. Help uses the explicit scope rather than the default.
+1. **Resolve the selected registry.** The parser identifies the command path represented by the argument list. When no child is explicitly selected at a scope, defaults can supply a command path, including with flags/options. Help uses the explicit scope rather than the default.
 2. **Parse the arguments.** The normalized list is passed to `Parser` with the previously built registry.
 3. **Resolve the command objects.** The canonical path returned by the parser is followed through the original command tree.
 4. **Handle framework output.** Version requests return the application name and version. Help requests, or an invocation with no selected command, render the selected registry instead of dispatching command behavior.

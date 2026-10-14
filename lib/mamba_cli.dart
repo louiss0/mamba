@@ -194,8 +194,9 @@ outside `lib/`.
   success message, and throw `MambaException` when the invocation cannot be
   honoured.
 - **Do not expect scaffolding to run the application.** `mamba create` runs
-  `dart pub get` and installs the Mamba skills; every other command only writes
-  files.
+  `dart pub get` only when installation is accepted, always installs the
+  framework skill, and optionally installs the CLI-design skill and initializes
+  Git. Every other command only writes files.
 ''';
 
 const _cliMakerInstructions = '''

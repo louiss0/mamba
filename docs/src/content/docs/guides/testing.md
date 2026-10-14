@@ -19,6 +19,7 @@ a recoverable failure.
 Create a file in the `test/` folder:
 
 ```dart
+import 'package:mamba/executor.dart';
 import 'package:mamba/mamba.dart';
 import 'package:test/test.dart';
 
@@ -64,6 +65,8 @@ To trigger a failure, either:
    input or supplying a value that fails validation.
 
 ### Option 1: Throw an `MambaException`
+
+Import `package:mamba/errors.dart` to name this exception.
 
 ```dart
 @override
@@ -140,7 +143,9 @@ piped input through `HookRunner.preRun`:
 
 ```dart
 import 'dart:convert';
+import 'package:mamba/executor.dart';
 import 'package:mamba/mamba.dart';
+import 'package:mamba/processed_standard_input.dart';
 import 'package:test/test.dart';
 
 void main() {

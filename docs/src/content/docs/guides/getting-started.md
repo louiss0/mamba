@@ -42,6 +42,7 @@ cd ~/code
 mamba create my_app --description "Manage my application."
 # Install dependencies? [Y/n]
 # Initialize a Git repository? [y/N]
+# Install the cli-maker design skill? [y/N]
 cd my_app
 ```
 
@@ -57,27 +58,44 @@ cd ~/code
 mamba create my_app
 # Install dependencies? [Y/n]
 # Initialize a Git repository? [y/N]
+# Install the cli-maker design skill? [y/N]
 ```
 
-Both setup questions have a default: installing dependencies is preselected,
-and initializing a Git repository is not. `--install` and `--git` answer them
-without prompting.
+The three setup questions default to installing dependencies, declining Git,
+and declining the optional CLI-design skill. `--install` and `--git` answer
+their respective questions with yes. `--cli-maker` accepts the optional skill;
+`--no-cli-maker` declines it. Those two flags conflict. Answer every step to
+avoid prompts, for example:
+
+```sh
+mamba create my_app --install --git --no-cli-maker
+```
+
+Closed input fails instead of accepting an Enter default.
 
 If the `mamba` executable is not on your `PATH`, replace
 `mamba create my_app --description "Manage my application."` with
 `dart pub global run mamba create my_app --description "Manage my application."`.
 
-The command automatically runs `dart pub get`, installs Mamba's
-package-provided skills for generic agents and Claude with `dart run skills@
-get --all -p mamba --agent generic` and `dart run skills@ get --all -p mamba
---agent claude`, and then asks whether to initialize a Git repository. The
-generated project contains:
+All answers are collected before the project is written. The command then
+runs `dart pub get` only if accepted, installs `mamba-framework` for generic
+agents and Claude, and runs `git init` only if requested. Skill installation
+uses `dart run skills@ get -p mamba --skill mamba-framework --agent generic`
+and the equivalent `--agent claude` command, adding `--skill mamba-cli-maker`
+only when selected. Skills are installed even when dependencies are declined;
+setup still runs external commands and is not an offline mode.
+
+The generated project initially contains:
 
 ```text
 my_app/
 ├── bin/
 │   └── my_app.dart
-└── pubspec.yaml
+├── pubspec.yaml
+├── analysis_options.yaml
+├── .gitignore
+├── AGENTS.md
+└── CLAUDE.md
 ```
 
 Its `pubspec.yaml` records your supplied or default description and targets Dart
@@ -112,8 +130,9 @@ Pass `--group` to scaffold an empty `GroupCommand` for nesting children:
 mamba command admin --group
 ```
 
-Pass `--test` to create a matching grouped test suite that exercises the
-command through `Executor.fake()`:
+Pass `--test` to create a matching grouped test suite that checks help and
+rejection of an undeclared input through `Executor.fake()`. Add a valid
+invocation to test actual command behavior:
 
 ```sh
 mamba command greet --test
@@ -237,5 +256,6 @@ the command directly.
 - Add typed positionals, flags, and options to your command.
 - Use `GroupCommand` for nested commands such as `remote add`.
 - Use `Executor.fake()` to test commands without writing to process streams.
-- Extend `CompletionCommand` and use a registry converter to generate shell
-  completions.
+- Register `CompletionCommand.preset(createFile: null)` to generate shell
+  completions, or extend it for custom generation.
+- Use [Clix prompts and components](/guides/prompts/) for interactive input.

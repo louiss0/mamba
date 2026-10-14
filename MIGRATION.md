@@ -1,6 +1,11 @@
 # Migration
 
-## Unreleased: application-only main library exports
+The 1.0.0 sections describe unreleased changes since 0.18.0. Older sections
+record the behavior introduced in those releases; where superseded, follow the
+1.0.0 guidance instead. Package versions and publication are not changed by
+this guide.
+
+## 1.0.0: application-only main library exports
 
 `package:mamba/mamba.dart` exports command/input authoring, `ValueOf`,
 `Executor`/`MambaExecutor`, built-in declarations and the completion command,
@@ -46,7 +51,7 @@ are not supported extension points of the main entry point. No parsing or
 execution behavior changes with this restriction. See the explicit `show`
 lists in `lib/mamba.dart` for the main-entry-point inventory.
 
-## Unreleased: explicit ordinary flag registration
+## 1.0.0: explicit ordinary flag registration
 
 The executor no longer registers ordinary flags by default. To retain
 `--verbose` / `-V`, explicitly register `MambaBuiltInFlags.verbose`, for example
@@ -61,7 +66,7 @@ require an explicit `V` flag declaration as well as the `o` option.
 Help (`--help`, `-h`) and version (`--version`, `-v`) remain intrinsic parser
 controls and need no registration.
 
-## Unreleased: parser-owned help/version controls
+## 1.0.0: parser-owned help/version controls
 
 Help (`--help`, `-h`) and version (`--version`, `-v`) are recognized by every
 parser without registered declarations. Verbosity now uses `--verbose` / `-V`.
@@ -84,7 +89,7 @@ remain visible at every command scope. Custom help renderers can use this
 metadata too. Separate-value ownership checks are inlined in the parser;
 `lib/src/token_ownership.dart` is removed.
 
-## Unreleased: command instance reuse
+## 1.0.0: command instance reuse
 
 Command instances are no longer claimed by one configured executor or limited
 to one placement. Reuse across configured executors and different tree paths
@@ -98,7 +103,7 @@ during execution. Use fresh instances when independent state and metadata are
 required. Scalar hook context remains scoped to the configured executor,
 unless the same context is explicitly injected into several configurations.
 
-## Unreleased: overlapping and reentrant execution
+## 1.0.0: overlapping and reentrant execution
 
 The executor no longer rejects overlapping or reentrant calls, including calls
 through different adapters of the same configured executor. Command instances
@@ -107,7 +112,7 @@ effects, or use separate configured executors when invocations need isolation.
 Each invocation waits for its own persistent post-hook batch until success or
 the first observed failure.
 
-## Unreleased: fail-fast hooks and concurrent persistent post-hooks
+## 1.0.0: fail-fast hooks and concurrent persistent post-hooks
 
 Post-hooks run only after all pre-hooks and the selected command's `run`
 succeed. Any persistent pre-hook, command `preRun`, or `run` exception skips
@@ -140,7 +145,18 @@ replace `result.errors.single` or `result.errors.first` with `result.error`.
 retained when a post-hook fails. Persistent hook error paths identify the
 owning group instead of the selected leaf.
 
-## Unreleased: direct value readers
+## 0.18.0: optional CLI-design skill
+
+`mamba create` now asks a third setup question, whether to install
+`mamba-cli-maker`; Enter declines. Use `--cli-maker` or `--no-cli-maker` to
+answer that step without prompting; they cannot be used together. Existing
+scripts using `--install --git` must add one of these flags or supply the third
+answer. `mamba-framework` remains installed for generic agents and Claude,
+using `--skill mamba-framework` rather than `--all`; the design skill is added
+only when selected. Declining Dart dependency installation does not skip skill
+installation or its external commands.
+
+## 0.18.0: direct value readers
 
 Commands and hooks receive an invocation-bound `ValueOf` function instead of a
 `ParsedInputs` object. This is a breaking API change; no compatibility wrapper
@@ -172,6 +188,13 @@ Terminice is replaced by Clix. Mamba's argument parser is unchanged.
 | `LoadingSpinner`, `SpinnerStyle`, and a non-started spinner factory | Clix `Spinner` starts on construction; `SpinnerType` chooses frames | Replace spinner types and use `whileRunning` for automatic completion/failure/stop. `SpinnerType.line` uses ASCII frames. |
 | Missing setup input could fall through to defaults | Closed input raises a command failure | Supply complete piped answers or run interactively. Bare Enter still means install yes / Git no. |
 
+Clix is the official prompting toolkit and is intentionally exposed through
+`package:mamba/mamba.dart`; no separate dependency/import is required for those
+exports. See the [prompts guide](https://mamba-docs.onrender.com/guides/prompts/)
+for direct usage and I/O injection. Await a generated component's `render()`;
+it has no `call()` method. Blank-line cancellation belongs to the generated
+text wrapper and Mamba's selector/picker adapters, not every native Clix prompt.
+
 Clix has no native filesystem picker; `ClixDirectoryPicker` is Mamba's
 Clix-backed adapter. Native Clix `Select`/`Search` are still re-exported, but are
 not used by the generated components. Mamba no longer pulls in `intl` through
@@ -179,8 +202,12 @@ Terminice; dependencies declared by an application remain its responsibility.
 
 ## Framework correctness and expressiveness migration
 
-These changes are included in Mamba 0.16.0. They repair retained-handle guarantees
-and make syntax, scope, declaration validity, and generated metadata agree.
+These changes were introduced in Mamba 0.16.0. They repair retained-handle
+guarantees and make syntax, scope, declaration validity, and generated metadata
+agree. This is historical upgrade guidance, not the complete 1.0.0 contract:
+command ownership and overlap guards, reverse-order failure cleanup, `contains`,
+and the `v` verbosity alias described below have since been superseded by the
+1.0.0 and 0.18.0 sections above.
 
 ## Individual behavior changes
 
@@ -246,7 +273,7 @@ text and values matching command names never change controls or dispatch.
   PowerShell integer range cap remains; no shared configurable cap is introduced.
 - Unrelated prompting/styling/YAML exports and the declaration hierarchy remain.
 
-Historical review/interview evidence is retained under
-`.scratch/framework-expressiveness-review/`. The implementation verification
-report distinguishes executed checks, local skips, and CI gates; adding a gate
-is not evidence that a hosted CI run has already passed.
+Historical review/interview notes were local scratch artifacts and are not
+shipped in the repository or package. Distinguish executed checks, local skips,
+and configured CI gates: adding a gate is not evidence that a hosted CI run
+has already passed.

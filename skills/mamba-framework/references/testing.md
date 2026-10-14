@@ -5,6 +5,12 @@ to `Executor.fake().execute(...)`, then assert the complete structured result.
 Use Git-shaped examples and organize the test suite like the command tree so a
 failure immediately identifies the affected command path.
 
+Import `package:mamba/executor.dart` for results and phase metadata,
+`package:mamba/errors.dart` for `MambaException`, and
+`package:mamba/command.dart`, `package:mamba/context.dart`, and
+`package:mamba/processed_standard_input.dart` when defining hooks. These types
+are not exported from the main application barrel.
+
 ## Mirror the command tree
 
 Every `group()` must be affiliated with the executor or a command. Name groups
@@ -545,7 +551,9 @@ Pass `ProcessedStandardInput` to `fake()` when `preRun` reads piped input:
 
 ```dart
 import 'dart:convert';
+import 'package:mamba/executor.dart';
 import 'package:mamba/mamba.dart';
+import 'package:mamba/processed_standard_input.dart';
 import 'package:test/test.dart';
 
 void main() {

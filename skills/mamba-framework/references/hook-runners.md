@@ -4,6 +4,11 @@ Use hook runners for lifecycle behavior that surrounds command execution.
 Hooks receive the selected invocation's `ValueOf` function, and may complete
 synchronously or return a `Future`.
 
+Import `package:mamba/command.dart` for hook mixins,
+`package:mamba/context.dart` for context types, and
+`package:mamba/processed_standard_input.dart` for stdin. Add `dart:async` when
+naming `FutureOr`, and `package:mamba/executor.dart` for result metadata.
+
 ## Contents
 
 - [Choose a hook runner](#choose-a-hook-runner)
@@ -20,14 +25,14 @@ synchronously or return a `Future`.
 | `PersistentHookRunner` | `GroupCommand` | Any selected descendant | Mutable `MambaContext` in pre-hooks; read-only `MambaReadContext` in post-hooks |
 
 Use `HookRunner` for behavior owned by one command, such as validation,
-instrumentation, or command-local cleanup. Use `PersistentHookRunner` for a
+instrumentation, or success-only post-processing. Use `PersistentHookRunner` for a
 group concern that wraps every descendant, such as authentication, tracing,
 or shared state setup.
 
 ## Wrap one command
 
 Mix `HookRunner` into a command and implement `preRun`. Override `postRun` only
-when cleanup or follow-up behavior is required:
+when success-only follow-up behavior is required:
 
 ```dart
 final class DeployCommand extends Command with HookRunner {

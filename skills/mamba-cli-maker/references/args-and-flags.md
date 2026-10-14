@@ -23,7 +23,8 @@ Thematic means the input language matches the CLI's world.
 - A studio CLI should talk about projects, invoices, members, and workspaces.
 - A deployment CLI should talk about environments, services, and releases.
 
-Do not fall back to generic wording like `missing arg`, `invalid option`, or raw framework output unless the command layer rewrites it first.
+Use task-specific wording for application failures. Preserve Mamba's user-facing
+parse diagnostics and suggestions; those failures happen before `Command.run`.
 
 ## How to Create Args
 
@@ -100,7 +101,10 @@ unknown option
 
 ## Wrong Input Examples
 
-If the user types an unknown option or flag, or an invalid option value, rewrite the error around the task they were trying to perform.
+For application-owned validation, explain the rejected value in task-specific
+terms. Mamba already rejects unknown options and flags before `run`, with
+registered-name suggestions; preserve those diagnostics rather than promising
+that a command can rewrite parser failures.
 
 Examples:
 

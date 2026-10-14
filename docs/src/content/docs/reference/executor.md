@@ -29,7 +29,8 @@ The production executor reads piped standard input from the current process,
 forwards non-null command output unchanged to stdout, and writes nothing when
 the command returns `null`. A successful execution leaves the process exit
 code untouched. On failure, the executor writes the single error message to
-stderr and assigns its exit code to the process.
+stderr and assigns its exit code to the process. If `run` succeeded before a
+post-hook failed, that retained output is still delivered to stdout.
 
 ```mermaid
 flowchart TD
@@ -82,6 +83,8 @@ switch (result) {
 }
 ```
 
+Import `package:mamba/executor.dart` for result and phase types, and
+`package:mamba/processed_standard_input.dart` for `ProcessedStandardInput`.
 Import `dart:convert` when using `utf8.encode`. Omitting `standardInput`
 supplies `null` to the selected command's pre-hook.
 

@@ -1,3 +1,75 @@
+# Changelog
+
+## 1.0.0
+
+Unreleased release-note draft. The package and scaffolding executable are still
+versioned 0.18.0; this section does not announce publication.
+
+Changes since 0.18.0 are listed below. For upgrades from older prereleases,
+see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
+0.17.0 Terminice-to-Clix migration.
+
+### Breaking
+
+- Make help (`--help` / `-h`) and version (`--version` / `-v`) intrinsic parser
+  controls. Remove `MambaBuiltInFlags.help` and `.version`; low-level consumers
+  read `ParsedArguments.help` and `.version` instead. Their spellings are
+  reserved, and help/completion consumers advertise `Parser.controlFlags`
+  separately from the declared inputs in registry records.
+- Register no ordinary flags by default. Explicitly register
+  `MambaBuiltInFlags.verbose` to retain verbosity, now spelled `--verbose` / `-V`,
+  and use `-VV` instead of `-vv`. Dry-run remains opt-in.
+- Move argument-aware registry helpers to `Parser`: `resolveCommandPath`,
+  `registryForArguments`, and `registeredInputTokenLength`. Structural lookup
+  and declaration validation remain registry responsibilities.
+- Restrict `package:mamba/mamba.dart` to application authoring, `ValueOf`,
+  production execution, built-in declarations/commands, help customization,
+  and intentional Clix, Chalk, and YAML convenience exports. Hooks, context,
+  stdin, fake-execution results, exceptions, parser/registry APIs, and direct
+  completion converters require dedicated imports. Implementation validation
+  and accumulation helpers are no longer exported from the main barrel.
+- Make post-hooks success-only: a pre-hook or `run` failure skips every
+  post-hook; an ordinary `postRun` failure skips persistent post-hooks. Handle
+  mandatory resource cleanup in application-owned `try`/`finally` blocks.
+- Run persistent post-hooks concurrently with `Future.wait(eagerError: true)`
+  instead of reverse tree order. Success awaits every hook; the first observed
+  failure completes the invocation without cancelling siblings. A first
+  observed `Exception` becomes a failure result; a Dart `Error` escapes.
+  Later batch failures are consumed and do not replace that outcome.
+- Change `postPersistentRun`'s context parameter to read-only `MambaReadContext`.
+  Persistent pre-hooks retain mutable `MambaContext`; move context writes there.
+- Replace `MambaExecutionError` with `MambaExecutionException` and
+  `MambaFailureResult.errors` with one required `error`. Metadata preserves the
+  phase, canonical path, and original stack trace. Non-Mamba exceptions are
+  normalized to `MambaException` with status 1; successful command output is
+  retained when a post-hook fails.
+- Allow overlapping and reentrant invocations, and command-instance reuse
+  across configured executors and tree placements. Remove the previous
+  invocation guard and ownership restrictions. Command state and injected
+  metadata remain shared; adapters from one configuration share retained
+  context. Use fresh commands and contexts when isolation is needed.
+
+### Fixed
+
+- Attribute persistent hook failures to their owning group's canonical path,
+  including the application name, rather than to the selected leaf command.
+
+### Documentation
+
+- Add practical executable API examples for commands, executor configuration,
+  and every concrete input registration class.
+- Correct help customization guidance: extend `HelpFormatter`, or delegate to
+  the final `MambaHelpFormatter`; include intrinsic controls in custom output.
+- Document Clix as the official prompting toolkit, available directly from
+  `package:mamba/mamba.dart`. `ClixInput` avoids the declaration-name collision;
+  `Confirm` and native Clix widgets retain their names. Mamba's line-based
+  `ClixSelector`/`ClixDirectoryPicker` and cleanup-safe `Spinner.whileRunning`
+  were introduced in 0.17.0, not newly added in 1.0.0.
+- Add a prompts/components guide with checked examples, explicit I/O injection,
+  cancellation/default behavior, and fake-execution boundaries.
+- Synchronize setup prompts, skill installation, registration timing, advanced
+  imports, opt-in flags, and application-owned configuration guidance with code.
+
 ## 0.18.0
 
 ### Breaking
@@ -10,22 +82,13 @@
   remain bound to one invocation and preserve typed optional/required/defaulted
   reads, declaration identity checks, and immutable parsed collections.
 
-### Updated
+### Added
 
-- Migrate scaffolding, executable fixtures, examples, user documentation, and
-  agent references to direct value readers. See [MIGRATION.md](MIGRATION.md).
-
-## Unreleased
-
-### Breaking
-
-- Replace the public `ParsedInputs` object with the generic `ValueOf` function
-  passed directly to commands, groups, and hooks. Use `valueOf(handle)` instead
-  of `inputs.valueOf(handle)`; remove the public `contains` API without a
-  compatibility shim.
-- The second field of `ParsedArguments` is now a `ValueOf` function. Readers
-  remain bound to one invocation and preserve typed optional/required/defaulted
-  reads, declaration identity checks, and immutable parsed collections.
+- Add the optional `mamba-cli-maker` CLI-design skill. `mamba create` asks
+  whether to install it (Enter means no); `--cli-maker` accepts and
+  `--no-cli-maker` declines without that prompt. Reject the two flags together.
+  Install `mamba-framework` for generic agents and Claude, adding the design
+  skill only when selected rather than installing every package skill.
 
 ### Updated
 

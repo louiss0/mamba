@@ -46,7 +46,7 @@ tool config set
 
 - Prefer noun groups at the root for distinct capability areas.
 - Put related actions under the group that explains their purpose.
-- Mamba already handles setup and configuration (e.g., `init`, `config`). Retain root-level business actions when they are established entry points or make the primary workflow clearer; grouping is a design choice, not a universal requirement.
+- Applications implement setup and configuration commands such as `init` and `config`; Mamba supplies declarations and execution, not those commands. Retain root-level business actions when they are established entry points or make the primary workflow clearer; grouping is a design choice, not a universal requirement.
 
 Example shape:
 
@@ -85,7 +85,7 @@ Use these terms consistently:
 
 - A positional argument is unnamed input whose place determines its meaning.
 - An option is named input that takes a value, such as `--format json`.
-- A flag is named input that takes no value, such as `--force` or `-v`.
+- A flag is named input that takes no value, such as `--force` or an explicitly registered verbosity `-V`. Mamba reserves `-v` for version output.
 
 Mamba maps these concepts to its declared types: boolean and count declarations become flags; scalar, repeatable, paired, selected, and accessor-value inputs become options. Use Mamba's framework types rather than mixing terminology.
 
@@ -97,7 +97,7 @@ Mamba maps these concepts to its declared types: boolean and count declarations 
 - Enforce input relationships and requirements with the framework's supported declarations where possible; put unsupported business rules in application validation before performing effects.
 - Phrase validation in user-facing, thematic language instead of parser-style language.
 
-When input is missing, Mamba's parser produces messages that name the missing input, the command affected, and the fix (e.g., `Option --name is required.`); use the framework's built-in messages as the default and add extra diagnostics only with `--verbose`.
+When input is missing, Mamba's parser names the missing declaration (for example, `Option --name is required.`); failure metadata records the resolved command path separately. Use built-in diagnostics as the default. If extra diagnostics require `--verbose`, explicitly register it and implement that behavior in the application.
 
 For concrete guidance on naming, validation wording, and corrective examples, read `references/args-and-flags.md` when designing command inputs.
 
@@ -108,7 +108,7 @@ For concrete guidance on naming, validation wording, and corrective examples, re
 - Reserve stdout for normal output and machine-readable data.
 - Keep error messages direct and specific.
 - Mamba already provides near-match suggestions for mistyped flags, options, and commands; never suppress that guidance with a bare rejection.
-- Never surface raw framework, parser, or library errors directly to the user.
+- Preserve Mamba's user-facing parse diagnostics and suggestions; translate internal library failures into task-specific `MambaException` messages.
 - Translate internal failures into errors that describe the user's task and the command that failed.
 - Keep the wording consistent with the CLI's theme, domain, and mental model.
 
@@ -136,13 +136,13 @@ missing argument <path> for `tool import`; run `tool import --help`
 - Default to deterministic, non-interactive behavior.
 - Use prompts only when the user experience benefits from guided structured input.
 - Gate prompts behind explicit conditions or flags when automation matters.
-- Mamba provides basic prompt scaffolding; the skill focuses on when and why to introduce interactive steps.
+- In Mamba applications, use the re-exported Clix toolkit (`ClixInput`, `Confirm`) or line-based `ClixSelector`/`ClixDirectoryPicker`. `mamba component` scaffolds reusable wrappers with async `render()` methods. Prompt gating and injected prompt services remain application responsibilities.
 
 ## Config Resolution
 
-- Mamba defines a stable precedence order: command-line inputs, environment variables, config files, defaults.
-- Document that precedence in help text or adjacent docs.
-- Allow the config file path to be overridden with a flag (Mamba supports this natively).
+- Define configuration precedence in application code; a common policy is command-line inputs, environment variables, config files, then defaults. Mamba resolves declared argv values and defaults, but does not load environment variables or config files or merge those sources.
+- Document the application's actual precedence in help text or adjacent docs.
+- Use a value-taking option such as `StringOption('config')` for a config-file path, and load the file in application code. A valueless flag cannot carry that path.
 
 ## Shell vs. Scripting Environments
 

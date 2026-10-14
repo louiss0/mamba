@@ -4,6 +4,9 @@ description: Replace or extend Mamba's help formatter for your CLI.
 ---
 
 Mamba renders help from the selected `CommandRegistry` using a `HelpFormatter`.
+Import `package:mamba/registry.dart` when naming `CommandRegistry` in custom
+callbacks, and `package:mamba/parser.dart` for `Parser.controlFlags`; these
+advanced types are not exported from `package:mamba/mamba.dart`.
 An application installs a formatter through `Executor`'s `helpFormatter`
 parameter; the executor calls `format()` for root help, nested command help,
 and the help output returned when no command is selected.
@@ -54,12 +57,22 @@ writing a formatter:
 - Hidden declarations remain part of parsing but must be omitted from help.
 - Inherited declarations must appear on nested commands.
 - Every declaration family used by your application must be represented.
+- Help/version controls come from `Parser.controlFlags`, not declared flags.
 - The displayed path must match the selected command.
 - The output must remain readable when ANSI color is unavailable.
 - Commands with no options or children must not produce empty headings.
 
+The compact example below demonstrates a limited renderer for flags, ordinary
+options, positionals, and child commands. It deliberately uses generic `VALUE`
+placeholders and does not render paired/selected groups, accessors, defaults,
+ranges, or full repetition/choice grammar. For those features, delegate to
+`MambaHelpFormatter` as shown below rather than installing this limited example
+unchanged.
+
 ```dart
 import 'package:mamba/mamba.dart';
+import 'package:mamba/parser.dart';
+import 'package:mamba/registry.dart';
 
 final class CompactHelpFormatter extends HelpFormatter {
   @override
@@ -89,12 +102,19 @@ final class CompactHelpFormatter extends HelpFormatter {
 
   void _writeFlags(StringBuffer buffer, CommandRegistry registry) {
     final flags = registry.applicableFlags.where((flag) => !flag.hidden);
-    if (flags.isEmpty) return;
     buffer
       ..writeln()
       ..writeln('Flags:');
+    for (final control in Parser.controlFlags) {
+      buffer.writeln(
+        '  -${control.short}, --${control.name}\t${control.description ?? ''}',
+      );
+    }
     for (final flag in flags) {
-      buffer.writeln('  ${_spell(flag)}\t${flag.description ?? ''}');
+      final negative = flag is BooleanFlag && flag.negatable
+          ? ', --no-${flag.name}'
+          : '';
+      buffer.writeln('  ${_spell(flag)}$negative\t${flag.description ?? ''}');
     }
   }
 
@@ -108,17 +128,9 @@ final class CompactHelpFormatter extends HelpFormatter {
       ..writeln('Options:');
     for (final option in options) {
       buffer.writeln(
-        '  ${_spell(option)} ${_optionPlaceholder(option)}\t${option.description ?? ''}',
+        '  ${_spell(option)} VALUE\t${option.description ?? ''}',
       );
     }
-  }
-
-  String _optionPlaceholder(Option option) {
-    if (option case ChoiceValidated(:final choices)) {
-      return '(${choices.map((choice) => choice.name).join('|')})';
-    }
-    if (option is NumericRangeValidated) return 'VALUE';
-    return 'VALUE';
   }
 
   void _writePositionals(StringBuffer buffer, CommandRegistry registry) {
@@ -168,6 +180,7 @@ decorate the default output:
 
 ```dart
 import 'package:mamba/mamba.dart';
+import 'package:mamba/registry.dart';
 
 final class BrandedHelpFormatter extends HelpFormatter {
   final MambaHelpFormatter _defaultFormatter = MambaHelpFormatter();

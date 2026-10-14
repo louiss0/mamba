@@ -12,7 +12,7 @@ final source = NormalPositional('source');
 final destination = NormalPositional.optional('destination');
 
 final class CopyCommand extends Command {
-  CopyCommand()
+  new()
     : super(
         mandatoryPositionals: [source],
         discretionaryPositionals: [destination],
@@ -126,7 +126,7 @@ trailing String is accepted. The trailing list is separate from positionals.
 
 ```dart
 final class ForwardCommand extends Command {
-  ForwardCommand()
+  new()
     : super(variadic: NormalVariadic(regex: RegExp(r'.+')));
 
   @override
@@ -141,7 +141,8 @@ final class ForwardCommand extends Command {
 ```
 
 `ChoiceVariadic<T>` accepts `choices` and an optional `description`, not a
-`defaultValue`. It validates at most one trailing enum name. When omitted, it
+`defaultValue`. It validates at most one trailing choice spelling (the member's
+name, or its exact `MambaEnumValue.value` when implemented). When omitted, it
 adds nothing to `args`. `run` receives the original string rather than the
 enum member:
 

@@ -46,6 +46,9 @@ native completion-protocol limitation, not a parsing restriction.
 
 ## Completion converters
 
+Import `package:mamba/integrations.dart` for the direct converters and
+`CarapaceSpecWriter`, and `package:mamba/registry.dart` when naming record types.
+These APIs are not exported by the main application library.
 Each converter accepts a `RegistryRecord` and returns the generated artifact:
 
 ```dart
@@ -76,6 +79,8 @@ handles, selects a converter, and rejects an omitted destination:
 ```dart
 import 'dart:io';
 
+import 'package:mamba/errors.dart';
+import 'package:mamba/integrations.dart';
 import 'package:mamba/mamba.dart';
 
 final class GenerateCompletionCommand extends CompletionCommand {
@@ -194,6 +199,10 @@ The root record has these fields:
 | `accessors` | `List<RegistryAccessor>?` | Recursive trees that become dotted option names. |
 | `conflicts` | `Map<String, List<String>>` | Effective identity-inherited syntax conflicts, even when shells cannot fully enforce them. |
 | `defaultCommandPath` | `List<String>?` | Canonical default path relative to this scope. |
+
+Records contain declared inputs only. The default help formatter and completion
+converters add intrinsic help/version metadata from `Parser.controlFlags`;
+those controls are not registered declaration handles.
 
 `CommandRegistry.toRecord()` places each command's effective inherited inputs in
 `flags`, `options`, and `accessors`. It currently leaves `persistentFlags` and

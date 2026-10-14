@@ -114,12 +114,19 @@ group's children. The executor hands a selected group the application
 it, because a command with inputs to run never needs it. Override `run` on a
 group to answer with something else.
 
-`defaultSubCommandPath` can name a relative child path for `GroupCommand.run`
-to invoke when the group itself is selected. A group that sets it runs that
-path instead of formatting help. `Executor.defaultCommandPath` is
-the separate application-level default, selected when an invocation does not
-name a child command at the root. A command path never begins with the
-application name.
+`defaultSubCommandPath` names a relative child path selected when no child
+is explicitly named at that group. During executor execution, defaults are
+resolved before parsing: the selected child receives its own inputs and hooks.
+`--help` still describes the explicitly named group, not its default child.
+`Executor.defaultCommandPath` is the separate application-level default,
+selected when an invocation does not name a child command at the root. A root
+without a default renders root help rather than reaching into a group's default.
+A command path never begins with the application name.
+
+Calling `GroupCommand.run` or `runChildCommand` directly is lower-level: it
+forwards an existing reader and trailing list without parsing child inputs or
+running the executor lifecycle. Direct `run` follows `defaultSubCommandPath`
+when configured; otherwise it formats the injected help.
 
 ## Register commands
 

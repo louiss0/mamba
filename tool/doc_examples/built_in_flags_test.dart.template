@@ -1,0 +1,48 @@
+import 'package:mamba/executor.dart';
+import 'package:mamba/mamba.dart';
+import 'package:test/test.dart';
+
+import 'built_in_flags.dart' as documented;
+
+void main() {
+  test('documented built-in flags are opt-in with typed defaults', () async {
+    for (final (tokens, output) in [
+      (['publish'], 'Publish (verbosity: 0).'),
+      (['publish', '--dry-run', '-VV'], 'Would publish (verbosity: 2).'),
+      (['publish', '--verbose', '--verbose'], 'Publish (verbosity: 2).'),
+    ]) {
+      final result = await documented.executor.fake().execute(tokens);
+      expect(result, isA<MambaSuccessResult>()
+          .having((result) => result.exitCode, 'exit code', 0)
+          .having((result) => result.output, 'output', output));
+    }
+  });
+  test('unregistered ordinary built-ins are rejected before command execution', () async {
+    final executor = Executor('tool', 'Tool.', '1.0.0', [documented.PublishCommand()]);
+    for (final flag in ['--verbose', '-V', '--dry-run']) {
+      final result = await executor.fake().execute(['publish', flag]);
+      expect(result, isA<MambaFailureResult>()
+          .having((result) => result.error.phase, 'phase', MambaExecutionPhase.parse)
+          .having((result) => result.output, 'output', isNull));
+    }
+  });
+  test('help and version need no registration and do not run the command', () async {
+    // PublishCommand would throw on unregistered handle reads if run here.
+    final executor = Executor('tool', 'Tool.', '1.0.0', [documented.PublishCommand()]);
+    for (final flag in ['--help', '-h']) {
+      final result = await executor.fake().execute(['publish', flag]);
+      expect(result, isA<MambaSuccessResult>()
+          .having((result) => result.output, 'output', contains('tool publish')));
+    }
+    for (final flag in ['--version', '-v']) {
+      final result = await executor.fake().execute(['publish', flag]);
+      expect(result, isA<MambaSuccessResult>()
+          .having((result) => result.output, 'output', 'tool 1.0.0'));
+    }
+  });
+  test('built-in dry-run is not negatable', () async {
+    final result = await documented.executor.fake().execute(['publish', '--no-dry-run']);
+    expect(result, isA<MambaFailureResult>()
+        .having((result) => result.error.phase, 'phase', MambaExecutionPhase.parse));
+  });
+}

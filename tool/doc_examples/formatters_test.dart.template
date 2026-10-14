@@ -6,10 +6,12 @@ void main() {
   test('compact formatter handles long descriptions and hidden inputs', () {
     final registry = CommandRegistry.create('tool', 'Tool.',
       longDescription: 'Detailed help.',
-      flags: [BooleanFlag('private', hidden: true), BooleanFlag('force', short: 'f')]);
+      flags: [BooleanFlag('private', hidden: true), BooleanFlag('force', short: 'f', negatable: true)]);
     final output = CompactHelpFormatter().format(registry);
     expect(output, contains('Detailed help.'));
-    expect(output, contains('-f, --force'));
+    expect(output, contains('-f, --force, --no-force'));
+    expect(output, contains('-h, --help'));
+    expect(output, contains('-v, --version'));
     expect(output, isNot(contains('--private')));
   });
   test('branded formatter delegates the default rendering', () {

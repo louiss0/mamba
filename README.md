@@ -26,6 +26,8 @@ CLI's syntax and the code that implements it.
 - Test invocations without writing to process streams through `Executor.fake()`.
 - Generate Bash, Zsh, Fish, PowerShell, and Carapace completions.
 - Scaffold Dart CLI projects, executables, commands, and tests with `mamba`.
+- Build interactive prompts and progress indicators with the re-exported Clix
+  toolkit and Mamba's line-based component adapters.
 
 ## Installation
 
@@ -57,6 +59,7 @@ skeletons:
 mamba create my_app --description "Manage my application."
 # Install dependencies? [Y/n]
 # Initialize a Git repository? [y/N]
+# Install the cli-maker design skill? [y/N]
 cd my_app
 dart run bin/my_app.dart
 mamba command greet
@@ -65,11 +68,22 @@ mamba binary worker
 mamba command status --test
 ```
 
-`mamba create` automatically runs `dart pub get` and installs Mamba's
-package-provided skills for generic agents and Claude with `dart run skills@
-get --all -p mamba --agent generic` and `dart run skills@ get --all -p mamba
---agent claude`. It then prompts you whether to initialize the project as a Git
-repository. Set the optional `--description` option to provide a short
+`mamba create` asks about dependency installation (Enter means yes), Git
+initialization (Enter means no), and the optional CLI-design skill (Enter means
+no), in that order, before creating the project. `--install` and `--git` answer
+their respective questions with yes. Use `--cli-maker` to install the optional
+skill or `--no-cli-maker` to skip its question; the two flags conflict.
+For setup without prompts, use
+`mamba create my_app --install --git --no-cli-maker`.
+
+After collecting the answers, it writes the project, runs `dart pub get` only
+if installation was accepted, installs `mamba-framework` for generic agents
+and Claude, and runs `git init` only if requested. Skill installation uses
+`dart run skills@ get -p mamba --skill mamba-framework --agent generic` and
+the equivalent `--agent claude` command, adding `--skill mamba-cli-maker` only
+when selected. Skills are installed even if dependency installation is declined;
+this is not an offline mode. Closed setup input fails rather than accepting
+defaults. Set the optional `--description` option to provide a short
 description; if omitted, it defaults to `This is a CLI app` without prompting.
 The generated command file still needs to be registered in the
 application's command list. `--group` generates an empty `GroupCommand` for
@@ -86,10 +100,12 @@ mamba test role lib/admin.dart --append
 ```
 
 Appended commands and suites share mirrored files: `lib/admin.dart` maps to
-`test/admin_test.dart`. Generated tests call `Executor.fake()` and check the
-command's help path, so the starter test works for both `Command` and
-`GroupCommand`. Run `mamba --help`, `mamba command --help`, or `mamba test
---help` for all scaffolding options.
+`test/admin_test.dart`. Generated tests call `Executor.fake()` and check help
+and rejection of an undeclared input, so the starter suite works for both
+`Command` and `GroupCommand`. Add a valid invocation and assertions about the
+command's output or effects: the starter tests do not execute its `run` method.
+Run `mamba --help`, `mamba command --help`, or `mamba test --help` for all
+scaffolding options.
 
 `mamba component <kind> <name>` writes `lib/components/<name>.dart`: a plain
 class that encapsulates one Clix-backed interaction behind one async `render`
@@ -114,12 +130,16 @@ final class AskComponent {
   }
 }
 
-// await ask();  is the same as  await ask.render();
+// Use await AskComponent().render(); the component is not callable.
 ```
 
-Mamba re-exports Clix, with its text prompt named `ClixInput` to keep `Input`
-available for Mamba's typed declarations. Text input and yes/no confirmations
-use ordinary line input. A selector takes an `options` field: enter a number to
+Clix is Mamba's official toolkit for interactive prompts. It is intentionally
+re-exported from `package:mamba/mamba.dart`, with its text prompt named
+`ClixInput` to keep `Input` available for Mamba's typed declarations. No separate
+Clix dependency or import is needed for these exports. See the
+[prompts guide](https://mamba-docs.onrender.com/guides/prompts/) for direct
+prompts, confirmations, components, progress, and testing. Text input and
+confirmations use ordinary line input. A selector takes an `options` field: enter a number to
 choose, or text to filter before choosing a number. The directory picker uses
 the same numbered interaction to enter a child, visit the parent, or confirm the
 current directory. A blank answer cancels prompts, selectors, and pickers.
@@ -474,8 +494,8 @@ The executor registers no ordinary flags by default. Register
 `MambaBuiltInFlags.verbose` through `flags` to support `--verbose`/`-V`, and
 `MambaBuiltInFlags.dryRun` to support `--dry-run`. Command-local and propagated
 flag declarations are also supported. Application code decides what dry-run
-and verbosity mean; `--version` prints the semantic version supplied to
-`Executor`.
+and verbosity mean; `--version` prints the application name followed by the
+semantic version supplied to `Executor`.
 
 ## Examples
 

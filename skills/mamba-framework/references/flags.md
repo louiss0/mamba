@@ -5,7 +5,7 @@ Use flags for named inputs that take no value. Register a flag in `flags` on a
 
 ```dart
 final class DeployCommand extends Command {
-  DeployCommand() : super(flags: [force, verbosity]);
+  new() : super(flags: [force, verbosity]);
 
   static const force = BooleanFlag(
     'force',
