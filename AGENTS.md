@@ -11,3 +11,30 @@ Use the canonical labels: `needs-triage`, `needs-info`, `ready-for-agent`, `read
 ### Domain docs
 
 Use the single-context layout: root `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
+## Test organization
+
+Every Dart file directly under `lib/` owns a matching test file under `test/`: `lib/<name>.dart` → `test/<name>_test.dart`.
+
+- When changing a root library file, write or update tests for its declarations and behavior in the matching test file; create that test file if it is missing.
+- Consolidate feature- and type-specific tests into named `group(...)` blocks within the owning file's test suite.
+- For behavior spanning multiple modules, place the test in the suite for the root library file whose public behavior is being verified.
+- Keep tests under `test/`, separate from production code in `lib/`.
+- Update this mapping whenever a root library file is added, renamed, or removed. The destinations below are required locations, not a claim that every test file already exists.
+
+| Root library file | Required test file |
+| --- | --- |
+| `lib/command.dart` | `test/command_test.dart` |
+| `lib/completion_command.dart` | `test/completion_command_test.dart` |
+| `lib/components.dart` | `test/components_test.dart` |
+| `lib/context.dart` | `test/context_test.dart` |
+| `lib/errors.dart` | `test/errors_test.dart` |
+| `lib/executor.dart` | `test/executor_test.dart` |
+| `lib/help_formatter.dart` | `test/help_formatter_test.dart` |
+| `lib/integrations.dart` | `test/integrations_test.dart` |
+| `lib/mamba.dart` | `test/mamba_test.dart` |
+| `lib/mamba_cli.dart` | `test/mamba_cli_test.dart` |
+| `lib/parser.dart` | `test/parser_test.dart` |
+| `lib/prepared_flags.dart` | `test/prepared_flags_test.dart` |
+| `lib/processed_standard_input.dart` | `test/processed_standard_input_test.dart` |
+| `lib/registry.dart` | `test/registry_test.dart` |
