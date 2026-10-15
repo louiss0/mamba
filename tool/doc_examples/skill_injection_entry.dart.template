@@ -1,0 +1,8 @@
+import 'package:mamba/mamba.dart';
+import 'skill_injection.dart';
+{{skills/mamba-framework/SKILL.md#7}}
+
+// Compile-only stand-in for the application-owned service omitted from the prose.
+final class ReleaseService {
+  Future<String> publish(String environment) async => 'Published to $environment.';
+}

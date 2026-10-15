@@ -39,6 +39,28 @@ documents driving the scaffolding CLI; keep command recipes there.
 Keep process-facing `create()` at the executable entry point and `fake()` in
 application tests. These are authoring conventions, not API placement checks.
 
+## Choose the input shape
+
+Choose by the user's workflow and accepted syntax, then read the linked
+reference for concrete types and constraints:
+
+| Requirement | Choose |
+| --- | --- |
+| Obvious required unnamed input | A mandatory [positional](references/arguments.md). |
+| Optional unnamed input with an unambiguous place | A discretionary positional; use a named option if repetition makes its position ambiguous. |
+| Named setting, filter, or value with unclear positional order | A scalar or repeatable [option](references/options.md), required or optional as appropriate. |
+| Valueless on/off control | A boolean [flag](references/flags.md). |
+| Occurrence-based control such as verbosity | A count flag. |
+| Members required together | Paired options. |
+| Independently selected members, optionally at most/exactly one | Selected options. |
+| Nested named settings | Accessor options with dotted leaf paths. |
+| A file/folder path or explicit-scheme hosted URL | The matching typed option or positional, if its lexical rules fit the application. |
+| Forward raw tokens after `--` | Trailing arguments, optionally validated by a variadic declaration. |
+
+Use declared conflicts for incompatible explicit occurrences. Business rules
+outside Mamba's declaration relationships belong in application validation
+before performing effects, not in a custom replacement parser.
+
 ## Executor: configuration and execution
 
 `Executor` is the application's composition root. Pass its name, short
@@ -147,7 +169,8 @@ files, or precedence between those sources.
 
 `fake()` detaches Mamba's delivery boundary only: commands and hooks still
 perform their own file, network, prompt, progress, and other effects. Supply
-application fakes for those dependencies when isolation is needed.
+application fakes for those dependencies when isolation is needed; see the
+[dependency-injection example](#inject-an-application-operation).
 
 One configured executor's adapters share retained context and command
 instances across calls. Overlapping and reentrant invocations are allowed;
@@ -244,6 +267,84 @@ executor initializes `GroupCommand.help`; calling `run` or `runChildCommand`
 directly bypasses parsing and the executor lifecycle, so exercise application
 behavior through the executor.
 
+## Inject an application operation
+
+Pass a service or a focused callback into a command instead of constructing
+clients inside `run`. This command depends on one publishing operation:
+
+```dart
+final class ReleaseCommand(final Future<String> Function(String) _publish)
+    extends Command {
+  this : super(mandatoryPositionals: [_environment]);
+
+  static final _environment = NormalPositional(
+    'environment',
+    regex: RegExp(r'.+'),
+  );
+
+  @override
+  String get name => 'release';
+
+  @override
+  String get shortDescription => 'Publish a release to an environment.';
+
+  @override
+  Future<String> run(ValueOf valueOf, List<String> args) {
+    final environment = valueOf(_environment);
+    return _publish(environment);
+  }
+}
+```
+
+At the production entry point, bind the existing application service's method.
+`ReleaseService` represents application-owned code, not a Mamba type:
+
+```dart
+Future<void> main(List<String> args) {
+  final releases = ReleaseService();
+  return Executor(
+    'acme',
+    'Manage Acme deployments.',
+    '1.0.0',
+    [ReleaseCommand(releases.publish)],
+  ).create().execute(args);
+}
+```
+
+In tests, replace that operation and assert both the effect request and the
+complete result. Import the command, `package:mamba/mamba.dart`,
+`package:mamba/executor.dart`, and `package:test/test.dart`; put this case
+inside the `acme` → `release` test groups:
+
+```dart
+test('publishes through the injected operation', () async {
+  final published = <String>[];
+  final command = ReleaseCommand((environment) async {
+    published.add(environment);
+    return 'Published to $environment.';
+  });
+  final result = await Executor(
+    'acme',
+    'Manage Acme deployments.',
+    '1.0.0',
+    [command],
+  ).fake().execute(['release', 'staging']);
+
+  expect(published, ['staging']);
+  expect(
+    result,
+    isA<MambaSuccessResult>()
+        .having((value) => value.exitCode, 'exit code', 0)
+        .having((value) => value.output, 'output', 'Published to staging.'),
+  );
+});
+```
+
+The injected operation controls publishing; `fake()` only changes Mamba's
+process delivery. Also verify that parse rejection and help requests never
+call the operation, and that its domain failures surface as command failures;
+see [Testing](references/testing.md).
+
 ## Prompt components
 
 Prompt components collect interactive input or report progress. Mamba creates
@@ -260,6 +361,26 @@ default `MambaHelpFormatter`. A custom formatter owns presentation mechanics
 while preserving the CLI's meaning. Read
 [Help formatter inspection](references/help-formatter.md) before inspecting,
 changing, or reviewing help rendering and its design philosophy.
+
+## Before finishing
+
+A task is complete when the affected behavior is wired, exercised, and checked:
+
+- New commands are registered at the intended root or parent path; aliases
+  and defaults still resolve to the intended command.
+- Every input read uses a retained handle registered at its intended scope;
+  local inputs have not accidentally been treated as propagated inputs.
+- Affected success and rejection paths have meaningful tests following
+  [Testing](references/testing.md), including complete results and observable
+  calls to injected dependencies. Check rules before effects, not just output.
+- Changed help remains truthful at the affected root/group/leaf scopes,
+  including inherited inputs and intrinsic controls; use
+  [Help formatter inspection](references/help-formatter.md) for rendering changes.
+- Affected completion artifacts are regenerated using the application's
+  generation workflow when declarations change; inspect the relevant results.
+- The repository's relevant formatting, analysis, and test checks pass. Report
+  unavailable checks or unrelated failures explicitly rather than claiming an
+  unverified pass.
 
 ## Task references
 

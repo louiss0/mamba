@@ -1,0 +1,78 @@
+import 'package:mamba/mamba.dart';
+import 'package:mamba/executor.dart';
+import 'package:test/test.dart';
+import 'skill_injection.dart';
+
+void main() {
+  group('acme', () {
+    group('release', () {
+      {{skills/mamba-framework/SKILL.md#8}}
+
+      test('does not publish when required input is missing', () async {
+        final published = <String>[];
+        final command = ReleaseCommand((environment) async {
+          published.add(environment);
+          return 'Published to $environment.';
+        });
+        final result = await Executor(
+          'acme', 'Manage Acme deployments.', '1.0.0', [command],
+        ).fake().execute(['release']);
+
+        expect(published, isEmpty);
+        expect(
+          result,
+          isA<MambaFailureResult>()
+              .having((value) => value.exitCode, 'exit code', 1)
+              .having((value) => value.message, 'message',
+                  'The environment is required at 0 after this command')
+              .having((value) => value.output, 'output', isNull)
+              .having((value) => value.error.phase, 'phase', MambaExecutionPhase.parse)
+              .having((value) => value.error.commandPath, 'path', ['acme', 'release']),
+        );
+      });
+
+      test('renders help without calling the publisher', () async {
+        final published = <String>[];
+        final command = ReleaseCommand((environment) async {
+          published.add(environment);
+          return 'Published to $environment.';
+        });
+        final result = await Executor(
+          'acme', 'Manage Acme deployments.', '1.0.0', [command],
+        ).fake().execute(['release', '--help']);
+
+        expect(published, isEmpty);
+        expect(
+          result,
+          isA<MambaSuccessResult>()
+              .having((value) => value.exitCode, 'exit code', 0)
+              .having((value) => value.output, 'output', allOf(
+                contains('acme release'), contains('--help'), contains('--version'),
+              )),
+        );
+      });
+
+      test('surfaces an injected domain failure as a run failure', () async {
+        final published = <String>[];
+        final command = ReleaseCommand((environment) async {
+          published.add(environment);
+          throw MambaException('Publishing unavailable.', exitCode: 75);
+        });
+        final result = await Executor(
+          'acme', 'Manage Acme deployments.', '1.0.0', [command],
+        ).fake().execute(['release', 'staging']);
+
+        expect(published, ['staging']);
+        expect(
+          result,
+          isA<MambaFailureResult>()
+              .having((value) => value.exitCode, 'exit code', 75)
+              .having((value) => value.message, 'message', 'Publishing unavailable.')
+              .having((value) => value.output, 'output', isNull)
+              .having((value) => value.error.phase, 'phase', MambaExecutionPhase.run)
+              .having((value) => value.error.commandPath, 'path', ['acme', 'release']),
+        );
+      });
+    });
+  });
+}
