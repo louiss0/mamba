@@ -100,7 +100,11 @@ than `valueOf`. Every parser accepts them without registration, including in
 short bundles. The registry rejects declarations claiming their long names or
 short aliases. `Parser.isHelp`, `.isVersion`, and `.isControl` identify their
 tokens; `Parser.controlFlags` supplies metadata for help and completions.
-Registry records describe ordinary declared inputs only.
+Registry records describe ordinary declared inputs only. Normal commands need
+no help/version handle or manual control check: the executor handles these
+paths before running commands and hooks. Use the dedicated
+`package:mamba/parser.dart` import only when working directly with parser
+results or control metadata for custom help/completions.
 
 ## Conflicts and presence
 

@@ -1,7 +1,8 @@
 # Arguments
 
-Use arguments for unnamed command input. Mamba separates arguments into
-positionals before `--` and variadics after `--`.
+Use positionals for unnamed command input before `--`. Tokens after the first
+`--` are trailing arguments, optionally validated by a variadic declaration;
+they never satisfy positional declarations.
 
 ## Register arguments
 
@@ -83,8 +84,11 @@ least one value.
 
 Repeated positionals allocate up to `times` in registration order while
 reserving one token for each following mandatory positional. Validators check
-the assigned values without backtracking. Parsed lists and configured
-choice/default lists are immutable, including accepted empty defaults.
+the assigned values without backtracking. Parsed lists are immutable, including
+accepted empty defaults. Supplied choice/default lists are retained, not copied;
+do not mutate them after registration. Explicit values replace default lists.
+Cardinality and configured defaults are validated at registration, not necessarily
+at declaration construction.
 
 ```dart
 final sources = RepeatedStringPositional(
@@ -160,3 +164,82 @@ unchanged and does not validate them.
 Call `valueOf(declaration)` directly. An omitted optional positional returns
 null; a defaulted positional returns its parsed or fallback value. Variadics
 are read from `args`, not from declaration handles.
+
+## Typed file, folder, and URL positionals
+
+Use these when the positional represents a typed filesystem path or hosted URL,
+not arbitrary text. [Path and URL validation](options.md#path-and-url-validation)
+defines their shared lexical rules, preservation, and security boundaries.
+
+| Family | Constructor or `.required` (mandatory) | `.optional` (discretionary) | `.withDefault` (discretionary) |
+| --- | --- | --- | --- |
+| `FilePathPositional` | `String` | `String?` | `String` |
+| `FolderPathPositional` | `String` | `String?` | `String` |
+| `UrlPositional` | `UrlValue` | `UrlValue?` | `UrlValue` |
+| `RepeatedFilePathPositional` | `List<String>` | `List<String>?` | `List<String>` |
+| `RepeatedFolderPathPositional` | `List<String>` | `List<String>?` | `List<String>` |
+| `RepeatedUrlPositional` | `List<UrlValue>` | `List<UrlValue>?` | `List<UrlValue>` |
+
+All accept `name` and `description`. Defaulted forms require `defaultValue`:
+strings for paths, validated `UrlValue.parse(...)` values for URLs, or lists of
+those values for repeated forms. Unlike named options, the direct positional
+constructors are required, not optional. These typed declarations do not expose
+a custom `regex` parameter; choose a string positional with `regex` when its
+content is not a Mamba file/folder/URL.
+
+Repeated forms follow the same finite allocation/reservation rules as other
+repeated positionals. `times` defaults to 1 and must be positive. Required
+forms consume at least one value; default lists may be empty but must fit the
+maximum. Explicit values replace defaults. `unique: true` rejects identical
+original strings, not normalized paths or equivalent URI spellings. Parsed
+lists remain immutable.
+
+Every file form accepts `suffixes`, including repeated/optional/defaulted
+forms. These filter Carapace suggestions only, not accepted values or defaults;
+see [File suffix hints](options.md#file-suffix-hints).
+
+```dart
+final class UploadCommand extends Command {
+  new()
+    : super(
+        mandatoryPositionals: [_sources, _destination],
+        discretionaryPositionals: [_folder],
+      );
+
+  static const _sources = RepeatedFilePathPositional(
+    'source',
+    times: 3,
+    unique: true,
+    suffixes: ['.json'],
+  );
+  static const _destination = UrlPositional('destination');
+  static final _folder = FolderPathPositional.withDefault(
+    'folder',
+    defaultValue: './cache/',
+  );
+
+  @override
+  String get name => 'upload';
+
+  @override
+  String get shortDescription => 'Upload files to a hosted destination.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) {
+    final sources = valueOf(_sources);
+    final destination = valueOf(_destination);
+    final folder = valueOf(_folder);
+    return '${sources.join(',')} -> ${destination.uri.host} ($folder)';
+  }
+}
+```
+
+For `upload one.json two.txt https://example.com/upload`, the repeated source
+reserves the final mandatory destination token. `two.txt` is accepted despite
+the `.json` completion hint. The folder defaults to `./cache/`; the URL remains
+a typed value, and the example displays only its host. To supply the optional
+folder in this layout, first fill all three source slots: repeated allocation
+reserves mandatory suffixes, not discretionary ones, and never backtracks on
+a validation failure. Prefer a named folder option if users need an unambiguous
+optional destination with fewer sources. Values after `--` remain separate
+trailing arguments, not additional source files.

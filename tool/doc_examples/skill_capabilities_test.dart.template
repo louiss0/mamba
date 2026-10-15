@@ -1,0 +1,143 @@
+import 'package:mamba/mamba.dart';
+import 'package:mamba/executor.dart';
+import 'package:mamba/registry.dart';
+import 'package:mamba/integrations.dart';
+import 'package:test/test.dart';
+import 'skill_path_arguments.dart' as positionals;
+import 'skill_path_options.dart' as options;
+import 'skill_context.dart' as state;
+
+void main() {
+  group('acme', () {
+    group('upload', () {
+      test('reserves the destination and treats suffixes as completion hints', () async {
+        final result = await Executor('acme', 'Upload tools.', '1.0.0', [
+          positionals.UploadCommand(),
+        ]).fake().execute(['upload', 'one.json', 'two.txt', 'https://example.com/upload']);
+        expect(result, isA<MambaSuccessResult>()
+          .having((value) => value.exitCode, 'exit code', 0)
+          .having((value) => value.output, 'output', 'one.json,two.txt -> example.com (./cache/)'));
+      });
+
+      test('reads an explicit folder after a full repeated source list', () async {
+        final result = await Executor('acme', 'Upload tools.', '1.0.0', [
+          positionals.UploadCommand(),
+        ]).fake().execute(['upload', 'one.json', 'two.json', 'three.json',
+          'https://example.com/upload', './output/']);
+        expect(result, isA<MambaSuccessResult>()
+          .having((value) => value.exitCode, 'exit code', 0)
+          .having((value) => value.output, 'output',
+            'one.json,two.json,three.json -> example.com (./output/)'));
+      });
+
+      test('rejects an exact repeated source', () async {
+        final result = await Executor('acme', 'Upload tools.', '1.0.0', [
+          positionals.UploadCommand(),
+        ]).fake().execute(['upload', 'one.json', 'one.json', 'https://example.com/upload']);
+        expect(result, isA<MambaFailureResult>()
+          .having((value) => value.exitCode, 'exit code', 1)
+          .having((value) => value.message, 'message', 'Duplicate value for source.')
+          .having((value) => value.output, 'output', isNull)
+          .having((value) => value.error.phase, 'phase', MambaExecutionPhase.parse)
+          .having((value) => value.error.commandPath, 'path', ['acme', 'upload']));
+      });
+    });
+
+    group('publish', () {
+      test('uses the typed default URL without displaying the raw value', () async {
+        final result = await Executor('acme', 'Publishing tools.', '1.0.0', [
+          options.PublishCommand(),
+        ]).fake().execute(['publish', '--source', './report.txt']);
+        expect(result, isA<MambaSuccessResult>()
+          .having((value) => value.exitCode, 'exit code', 0)
+          .having((value) => value.output, 'output', './report.txt -> example.com (0 mirrors)'));
+      });
+
+      test('keeps distinct URL spellings and displays only the host', () async {
+        final result = await Executor('acme', 'Publishing tools.', '1.0.0', [
+          options.PublishCommand(),
+        ]).fake().execute(['publish', '--source=report.json',
+          '--destination=https://upload.example.com/api?format=json',
+          '--mirror=https://example.com/a', '--mirror=https://EXAMPLE.com/a']);
+        expect(result, isA<MambaSuccessResult>()
+          .having((value) => value.exitCode, 'exit code', 0)
+          .having((value) => value.output, 'output', 'report.json -> upload.example.com (2 mirrors)'));
+      });
+
+      test('rejects an identical URL occurrence', () async {
+        final result = await Executor('acme', 'Publishing tools.', '1.0.0', [
+          options.PublishCommand(),
+        ]).fake().execute(['publish', '--source=report.json',
+          '--mirror=https://example.com/a', '--mirror=https://example.com/a']);
+        expect(result, isA<MambaFailureResult>()
+          .having((value) => value.exitCode, 'exit code', 1)
+          .having((value) => value.message, 'message',
+            'Option --mirror accepts each value once; a duplicate was provided.')
+          .having((value) => value.output, 'output', isNull)
+          .having((value) => value.error.phase, 'phase', MambaExecutionPhase.parse)
+          .having((value) => value.error.commandPath, 'path', ['acme', 'publish']));
+      });
+
+      test('requires the source before command execution', () async {
+        final result = await Executor('acme', 'Publishing tools.', '1.0.0', [
+          options.PublishCommand(),
+        ]).fake().execute(['publish']);
+        expect(result, isA<MambaFailureResult>()
+          .having((value) => value.exitCode, 'exit code', 1)
+          .having((value) => value.message, 'message', 'Option --source is required.')
+          .having((value) => value.output, 'output', isNull)
+          .having((value) => value.error.phase, 'phase', MambaExecutionPhase.parse)
+          .having((value) => value.error.commandPath, 'path', ['acme', 'publish']));
+      });
+
+    });
+
+    group('inspect', () {
+      test('reads omitted prepared options as null', () async {
+        final result = await Executor('acme', 'Inspection tools.', '1.0.0', [
+          options.InspectCommand(),
+        ]).fake().execute(['inspect']);
+        expect(result, isA<MambaSuccessResult>()
+          .having((value) => value.exitCode, 'exit code', 0)
+          .having((value) => value.output, 'output', '- | - | -'));
+      });
+
+      test('reads the registered prepared handles through their short aliases', () async {
+        final result = await Executor('acme', 'Inspection tools.', '1.0.0', [
+          options.InspectCommand(),
+        ]).fake().execute(['inspect', '-f', './report.txt', '-F', './folder/',
+          '-u', 'https://example.com/path']);
+        expect(result, isA<MambaSuccessResult>()
+          .having((value) => value.exitCode, 'exit code', 0)
+          .having((value) => value.output, 'output', './report.txt | ./folder/ | example.com'));
+      });
+    });
+
+    test('context keys read unwrapped scalar state through a read-only view', () {
+      expect(state.workspace, 'development');
+      state.context.set(state.workspaceKey, const MambaContextString('production'));
+      expect(MambaReadContext(state.context).get(state.workspaceKey), 'production');
+      expect(state.context.get(MambaContextKey<String>()), isNull);
+    });
+
+    test('completion metadata preserves file hints and redacts URL defaults', () {
+      final record = CommandRegistry.create('acme', 'Publishing tools.', commands: [
+        options.PublishCommand(), positionals.UploadCommand(), options.InspectCommand(),
+      ]).toRecord();
+      final spec = CarapaceSpecConverter(record).convert();
+      expect(spec, contains(r'$files([.json])'));
+      expect(spec, contains(r'$directories'));
+      expect(spec, contains(r'$carapace.net.http.Urls'));
+      expect(spec, isNot(contains('https://example.com/upload')));
+      final commands = record.commands ?? [];
+      final destination = (commands.first.options ?? [])
+        .singleWhere((option) => option.name == 'destination');
+      expect(destination.defaultValue, '[URL]');
+      final source = (commands[1].positionals ?? []).first;
+      expect(source.valueType, 'file');
+      expect(source.suffixes, ['.json']);
+      expect(source.times, 3);
+      expect(source.unique, isTrue);
+    });
+  });
+}

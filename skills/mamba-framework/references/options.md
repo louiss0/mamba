@@ -10,14 +10,13 @@ registration lists:
 | `selectedOptions` | independently selectable groups |
 | `accessors` | dotted option trees |
 
-Retain the option or group declaration and pass the same instance to
-`valueOf`; declarations are identity-based typed keys.
+Retain and read the registered declaration, not a new declaration with the same
+name. Scalar/repeatable families use the direct constructor for an optional
+handle, `.required` for a non-null required handle, and `.withDefault` for a
+non-null fallback. Long values accept `--name value` or `--name=value`; short
+values accept `-n value` or `-n=value`. Hidden inputs remain parseable.
 
 ## Scalar options
-
-Register scalar declarations in `options`. Use the direct constructor for an
-optional value, `.required` for a required value, or `.withDefault` for a
-non-null fallback.
 
 | Family | Optional type | Required type | Defaulted type |
 | --- | --- | --- | --- |
@@ -30,10 +29,14 @@ All scalar forms accept `name`, `short`, `description`, and `hidden`.
 `StringOption` accepts every supplied String by default; an explicit `regex`
 checks whole content. Separate option-looking string values require inline
 supply. Shorts support `-o=value` and flag-prefix `-Vo=value` when `V` and `o`
-are explicitly registered, not `-ofile` or `-Vo value`. Integer options accept
-inclusive `min` and `max`. Double options accept inclusive `min`, `max`, and
-`step`. Choice options accept enum `choices`; defaulted choices also require a
-member from that enum.
+are explicitly registered, not `-ofile` or `-Vo value`.
+Integer options accept inclusive `min` and `max`. Double options accept inclusive
+`min`, `max`, and `step`. Bounds/defaults must be finite and meaningful; a step
+must be positive and requires both ordered bounds, anchored at `min`.
+Choice options accept enum `choices`; defaulted choices require an offered
+member. Ordinary enums use `.name`; `MambaEnumValue` implementations use their
+exact String `value` without implicit name aliases. Offered entries and spellings
+must be unique. See [Arguments](arguments.md#positional-api) for choice rules.
 
 ```dart
 enum OutputFormat { text, json }
@@ -75,10 +78,6 @@ final class BuildCommand extends Command {
       '${valueOf(output)}/${valueOf(retries)}/${valueOf(format).name}';
 }
 ```
-
-Long options accept `--name value` and `--name=value`. A short alias accepts
-`-n value`. Hidden options remain parseable but are omitted from generated
-help.
 
 ## Repeatable options
 
@@ -253,7 +252,8 @@ integer and double accessor APIs do not expose range or step parameters.
 
 Every accessor accepts `name` and `description`. `AccessorListOption` also
 accepts `hidden`; hiding a group hides its descendant leaves from help while
-preserving parsing.
+preserving parsing. When overriding an inherited accessor tree, preserve every
+ancestor container/leaf path with compatible types; local fields may extend it.
 
 ## Registration scope
 
@@ -275,7 +275,11 @@ inherit by declaration identity through compatible overrides; unavailable local
 endpoints do not resurrect under unrelated matching names. Occurrence tracking
 remains internal; `valueOf` reads resolved values.
 Names may refer to flags, ordinary options, paired or selected members, or
-accessor leaves. Use the full dotted name for an accessor leaf:
+accessor leaves. Positionals, variadics, and accessor group names are not valid
+endpoints. Registration rejects a conflict with a required input because it
+would make the other endpoint impossible to supply. Use application validation
+for relationships outside Mamba's conflict/paired/selected vocabulary.
+Use the full dotted name for an accessor leaf:
 
 ```dart
 new()
@@ -290,6 +294,145 @@ new()
 
 Call `valueOf(declaration)` directly: omitted optional scalar and repeatable
 options return null. Defaulted options return their parsed or fallback values.
+Explicit repeatable occurrences replace, rather than append to, defaults.
 Paired groups, selected groups, and accessor containers always return a map;
 an omitted optional group has an empty map, and omitted optional accessor leaves
 return null through their handles and are absent from their containing maps.
+
+## File, folder, and URL options
+
+Register these in `options` locally, through `propagatedOptions` on a group, or
+in the executor's global `options`. All accept `name`, `short`, `description`,
+and `hidden`. Scalar forms use last-occurrence-wins behavior. Repeated forms
+preserve occurrence order in immutable lists.
+
+| Family | Optional constructor | `.required` | `.withDefault` |
+| --- | --- | --- | --- |
+| `FilePathOption` | `String?` | `String` | `String` |
+| `FolderPathOption` | `String?` | `String` | `String` |
+| `UrlOption` | `UrlValue?` | `UrlValue` | `UrlValue` |
+| `RepeatableFilePathOption` | `List<String>?` | `List<String>` | `List<String>` |
+| `RepeatableFolderPathOption` | `List<String>?` | `List<String>` | `List<String>` |
+| `RepeatableUrlOption` | `List<UrlValue>?` | `List<UrlValue>` | `List<UrlValue>` |
+
+Defaulted path forms take strings; URL defaults take validated
+`UrlValue.parse(...)` values. Repeated defaults take lists of the corresponding
+values; empty defaults are allowed. Explicit occurrences replace default lists.
+`unique: true` on these repeatable families rejects exact original-text
+duplicates, without case/path/URI normalization. These families supply their own
+lexical validation metadata, not a user-provided `regex` parameter.
+
+### Path and URL validation
+
+- File paths require a final filename with a nonempty stem and extension:
+  `report.txt` is accepted, `README` and `.env` are not. A dot in a directory
+  name does not supply a file extension. Use `StringOption` with an appropriate
+  regex if the application's accepted input differs from these rules.
+- Folder paths require a trailing separator: `/` for POSIX, `/` or `\` for
+  Windows. Paths retain exact text with no filesystem existence/access check,
+  normalization, quote stripping, or home/environment expansion. Creating,
+  opening, and checking paths are application responsibilities.
+- Dialect inference is host-independent: a Windows drive prefix or leading
+  backslash selects Windows; otherwise leading `/`, `./`, or `../` selects
+  POSIX, then a backslash selects Windows, with POSIX as the fallback. Ordinary
+  and extended drive/UNC filesystem paths are supported, not raw device
+  namespaces. Do not assume a path was interpreted using the host OS.
+- URLs require an explicit scheme and a nonempty ASCII DNS-style host or IP
+  literal. Localhost, single-label hosts, punycode, and bracketed IPv6 work;
+  any valid hosted scheme is allowed. Ports are 0–65535. Unicode outside the
+  host is supported. Malformed escapes, raw whitespace/control characters,
+  backslashes, scoped IPv6 zone IDs, and IPvFuture are rejected, not repaired.
+- `UrlValue.parse(text)` validates without a network request. `.original`
+  retains exact input and `.uri` exposes parsed components. Both may contain
+  credentials or query secrets; handle them as sensitive. Automatic default
+  displays and `toString()` use `[URL]`, not the original. This is redaction,
+  not a usable request URL; explicitly access the value when performing work.
+
+Defaults are checked at registration using the same validation metadata as
+supplied values. Constraints apply to whole assigned tokens; declarations are
+metadata, not validation callbacks. Quote paths/URLs as required by the shell:
+Mamba receives tokens after shell splitting and expansion.
+
+### File suffix hints
+
+Every scalar/repeatable file form accepts a retained `suffixes` list.
+An empty list offers all files. Each suffix must begin with a dot followed by
+at least one character, with ASCII letters, digits, dots, underscores, plus,
+or minus thereafter: `.json` and `.tar.gz`, not `json` or `go.mod`.
+Invalid suffixes fail registration. Prefer const lists and do not mutate
+configuration after registration.
+
+Suffixes only filter completion suggestions: they do not reject manually
+supplied values or defaults with another extension. Use explicit application
+validation when extensions are a business requirement. See
+[Completions](completion-commands.md#typed-path-and-url-completions) for dynamic
+Carapace actions and native-shell limits.
+
+```dart
+final class PublishCommand extends Command {
+  new() : super(options: [_source, _destination, _mirrors]);
+
+  static final _source = FilePathOption.required(
+    'source',
+    suffixes: const ['.json'],
+  );
+  static final _destination = UrlOption.withDefault(
+    'destination',
+    defaultValue: UrlValue.parse('https://example.com/upload'),
+  );
+  static final _mirrors = RepeatableUrlOption('mirror', unique: true);
+
+  @override
+  String get name => 'publish';
+
+  @override
+  String get shortDescription => 'Publish a file to a hosted destination.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) {
+    final source = valueOf(_source);
+    final destination = valueOf(_destination);
+    final mirrors = valueOf(_mirrors);
+    return '$source -> ${destination.uri.host} (${mirrors?.length ?? 0} mirrors)';
+  }
+}
+```
+
+## Prepared options
+
+`MambaPreparedOptions` supplies conventional optional declarations with no
+automatic application effects:
+
+| Factory | Spellings | Read type |
+| --- | --- | --- |
+| `.file(suffixes: ...)` | `--file`, `-f` | `String?` |
+| `.folder()` | `--folder`, `-F` | `String?` |
+| `.url()` | `--url`, `-u` | `UrlValue?` |
+
+Each call creates a fresh identity. Retain its result, register it, and read
+that same result; calling the factory again inside `run` is an unregistered
+handle. Use the ordinary families for required/defaulted/repeated variants.
+
+```dart
+final class InspectCommand extends Command {
+  new() : super(options: [_file, _folder, _url]);
+
+  static final _file = MambaPreparedOptions.file(suffixes: const ['.json']);
+  static final _folder = MambaPreparedOptions.folder();
+  static final _url = MambaPreparedOptions.url();
+
+  @override
+  String get name => 'inspect';
+
+  @override
+  String get shortDescription => 'Inspect optional input locations.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) {
+    final file = valueOf(_file);
+    final folder = valueOf(_folder);
+    final url = valueOf(_url);
+    return '${file ?? '-'} | ${folder ?? '-'} | ${url?.uri.host ?? '-'}';
+  }
+}
+```

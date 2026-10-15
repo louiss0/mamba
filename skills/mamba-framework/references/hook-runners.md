@@ -4,10 +4,9 @@ Use hook runners for lifecycle behavior that surrounds command execution.
 Hooks receive the selected invocation's `ValueOf` function, and may complete
 synchronously or return a `Future`.
 
-Import `package:mamba/command.dart` for hook mixins,
-`package:mamba/context.dart` for context types, and
-`package:mamba/processed_standard_input.dart` for stdin. Add `dart:async` when
-naming `FutureOr`, and `package:mamba/executor.dart` for result metadata.
+Import `package:mamba/mamba.dart` for hook mixins, context types, stdin, and
+`MambaException`. Add `dart:async` when naming `FutureOr`, and
+`package:mamba/executor.dart` for result metadata.
 
 ## Contents
 
@@ -16,6 +15,7 @@ naming `FutureOr`, and `package:mamba/executor.dart` for result metadata.
 - [Wrap group descendants](#wrap-group-descendants)
 - [Understand execution order](#understand-execution-order)
 - [Read input and share state](#read-input-and-share-state)
+- [Interpret hook failures](#interpret-hook-failures)
 
 ## Choose a hook runner
 
@@ -123,14 +123,40 @@ application-owned `try`/`finally` for mandatory cleanup.
 
 Use `valueOf` with the same retained declaration instances registered
 on the command. In `preRun`, inspect `ProcessedStandardInput.bytes`, `text`,
-`utf8Text`, or `json`; the value is `null` when no input is available.
+`utf8Text`, or `json`; the value is `null` when no input is available. These are
+views of the buffered input, not multiple reads from the process stream.
+Only the selected command's ordinary pre-hook receives stdin; persistent
+pre-hooks do not. Invalid UTF-8/JSON decoding throws in that pre-hook phase.
+`json` may be a map, list, scalar, or null; validate its shape before using it.
+The supplied bytes are retained without copying; do not mutate them while in use.
 
 Ordinary hooks and persistent post-hooks receive `MambaReadContext`, so they
 can read but not mutate executor state. Only persistent pre-hooks receive
 `MambaContext` and can store scalar state under retained `MambaContextKey<T>`
 instances. The executor supplies the same read-only view to command hooks and
 the persistent post-hook batch. The context belongs to the executor and
-survives when that executor instance is reused.
+survives when that executor instance is reused. A read-only view is not an
+invocation snapshot: overlapping invocations can observe shared context writes.
+Use fresh contexts/configurations when those values must be isolated.
+
+Store values with the matching scalar wrapper; `get` returns the unwrapped
+primitive or null when unset. Writers and readers must share the same key
+instance. Use separately allocated non-const keys for independent slots of the
+same type; identical const keys can be canonicalized to the same instance:
+
+```dart
+final workspaceKey = MambaContextKey<String>();
+final context = MambaContext()
+  ..set(workspaceKey, const MambaContextString('development'));
+final String? workspace = MambaReadContext(context).get(workspaceKey);
+```
+
+Use `MambaContextBool`, `MambaContextInt`, or `MambaContextDouble` for the other
+supported scalar types. Context cannot hold arbitrary domain services; inject
+those through application constructors instead. See the
+[executor ownership model](../SKILL.md#own-dependencies-and-shared-state).
+
+## Interpret hook failures
 
 Mamba records hook exceptions as `MambaExecutionException` values with the hook's
 execution phase and command path. Persistent hook errors identify the owning

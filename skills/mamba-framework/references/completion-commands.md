@@ -61,7 +61,33 @@ the default writer rejects that case rather than inventing a destination.
 Extend `CompletionCommand` when custom handling also needs access to the
 registry. Its shell and path declarations remain intrinsic to the command.
 
+## Typed path and URL completions
+
+Carapace uses declaration metadata for both options and positionals:
+
+| `valueType` | Dynamic action |
+| --- | --- |
+| `file` | `$files`, or `$files([.json, .tar.gz])` for declared suffixes. |
+| `folder` | `$directories`. |
+| `url` | `$carapace.net.http.Urls`. |
+
+A file's `suffixes` list is a completion filter, not parse validation. The
+bracketed array in the filtered `$files` action is required. Directory
+navigation candidates need not be complete file inputs. URL discovery is an
+HTTP host/port editing aid, not full discovery or validation for every accepted
+hosted scheme; raw URL defaults are not exposed as completion candidates.
+These dynamic producers are Carapace-specific: native Bash/Zsh/Fish/PowerShell
+generators do not gain them. Generated metadata and parser acceptance are not
+a promise that every shell will offer every accepted value.
+
+Manually persistent options receive these actions too; a local option with the
+same spelling takes precedence. Register declarations and regenerate the
+artifact instead of hand-maintaining its path/URL actions.
+
 ## Build a custom completion command
+
+Read this section and the record details below only for custom generation or
+integration work; the preset command needs no direct parser/registry usage.
 
 Import `package:mamba/integrations.dart` for direct converters and
 `package:mamba/registry.dart` to name record types. The main barrel exports
@@ -116,8 +142,12 @@ look independent.
 List order determines the parse position. `name` and `description` provide
 display text, while `required` distinguishes mandatory from discretionary
 values. Offer `choices` directly when present. `defaultValue` is textual,
-`pattern` contains the validation expression, and `repeatable == true` pairs
-with `times` to describe the maximum number of values the positional accepts.
+`pattern` contains the whole-token validation expression, including path
+patterns. `repeatable == true` pairs with `times` for the positive finite
+maximum, not an exact count. `valueType` identifies the string/choice/file/
+folder/URL kind, `suffixes` carries file-completion filters, and `unique` marks
+exact-text duplicate rejection for repeated typed paths/URLs. URL defaults
+are redacted display text, not raw values.
 
 ### `RegistryFlag`
 
@@ -130,13 +160,17 @@ entry when `hidden` is true and use `description` as candidate help text.
 
 Use `name`, `short`, `hidden`, and `description` for spelling and display.
 `required`, `repeatable`, and `unique` describe cardinality. Interpret
-`valueType` as `string`, `int`, `double`, or `choice`, then use the applicable
-validation metadata:
+`valueType` as `string`, `int`, `double`, `choice`, `file`, `folder`, `path`,
+or `url`, then use the applicable validation metadata. Prefer the exported
+file/folder families for application paths; generic `path` is advanced metadata:
 
 - offer `choices` as finite candidates;
-- treat `defaultValue` as text, including comma-separated list defaults;
-- retain `pattern` for string validation; and
-- use `min`, `max`, and `step` for bounded numeric candidates.
+- treat `defaultValue` as display text, including comma-separated list defaults
+  and redacted URLs, not a lossless value serialization;
+- retain `pattern` for whole-token string/path validation;
+- use `min`, `max`, and `step` for bounded numeric candidates; and
+- use `suffixes` only for file-completion filtering (empty means unfiltered
+  files, null means another kind), with dynamic actions as described above.
 
 `pairedOptions` names every member of the same all-or-nothing paired group.
 

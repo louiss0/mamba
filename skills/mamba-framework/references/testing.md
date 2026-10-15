@@ -5,11 +5,11 @@ to `Executor.fake().execute(...)`, then assert the complete structured result.
 Use Git-shaped examples and organize the test suite like the command tree so a
 failure immediately identifies the affected command path.
 
-Import `package:mamba/executor.dart` for results and phase metadata,
-`package:mamba/errors.dart` for `MambaException`, and
-`package:mamba/command.dart`, `package:mamba/context.dart`, and
-`package:mamba/processed_standard_input.dart` when defining hooks. These types
-are not exported from the main application barrel.
+Import `package:mamba/mamba.dart` for commands, hook mixins, context types,
+`ProcessedStandardInput`, and `MambaException`. Add
+`package:mamba/executor.dart` for execution results and phase metadata.
+Exception messages and fake results stay plain text; production execution
+renders failure diagnostics to stderr in Chalk red when color is enabled.
 
 ## Mirror the command tree
 
@@ -54,7 +54,15 @@ group('commit', () {
 
 Create a fresh fake executor in each test unless the behavior under test is
 executor reuse. This keeps command and context state local to the test that
-creates it.
+creates it. Creating another adapter from the same configured executor does
+not isolate its retained context or commands. For reuse/concurrency tests,
+make state sharing explicit; otherwise construct fresh commands and contexts.
+
+Fake execution does not intercept application-owned file/network calls,
+prompts, or progress. Inject those services through command constructors or
+callbacks, then assert the calls and returned result. `standardInput` only
+supplies the selected command pre-hook's buffered input; it is not a terminal
+prompt-answer mechanism.
 
 ## Assert the result contract
 
@@ -265,7 +273,13 @@ group('git', () {
 For optional and defaulted inputs, test both omission and explicit input. For
 repeatable, paired, selected, accessor, conflicting, and variadic inputs, test
 one accepted shape and every user-visible rejection rule configured by the
-command.
+command. For typed file/folder/URL inputs, cover the relevant lexical rejection
+rules, exact-text preservation, nullable/defaulted reads, and repeated capacity,
+uniqueness, order, and default replacement. Path parsing must not require a
+real file or folder. Suffixes filter completions only: include an otherwise
+valid different-extension value when this distinction matters. Use real
+`UrlValue.parse` values for defaults and assert intentional safe output rather
+than accidentally publishing raw credentials or query secrets.
 
 ## Test group commands
 
@@ -429,6 +443,11 @@ group('git', () {
 });
 ```
 
+The remote URL in this Git-shaped example deliberately uses `NormalPositional`:
+Git accepts SCP-style addresses such as `git@example.com:team/project.git`,
+which are not Mamba's explicit-scheme, host-bearing `UrlPositional` values.
+Choose a declaration by the application's accepted syntax, not just its name.
+
 Test group-owned help, propagated inputs, default subcommands, and persistent
 hooks directly inside the parent command's group. Test child behavior only
 inside that child's nested group.
@@ -553,7 +572,6 @@ Pass `ProcessedStandardInput` to `fake()` when `preRun` reads piped input:
 import 'dart:convert';
 import 'package:mamba/executor.dart';
 import 'package:mamba/mamba.dart';
-import 'package:mamba/processed_standard_input.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -587,8 +605,16 @@ Before finishing a command test suite, verify:
 - every registered input has meaningful accepted and rejected coverage;
 - command-domain failures are distinct from parse failures;
 - hook tests assert sequential setup, fail-fast phases, and concurrent
-  persistent post-hook completion; and
-- standard input and context are asserted when a hook consumes them.
+  persistent post-hook completion;
+- standard input and context are asserted when a hook consumes them;
+- fake execution is not mistaken for mocking application-owned effects; and
+- typed path/URL cases cover the configured validation, repetition, defaults,
+  and safe-display behavior.
+
+When changing global inputs, defaults, propagation, or help rendering, also
+check root and nested help, intrinsic help/version bypasses, canonical paths
+when aliases are invoked, and the affected completion artifacts. Keep these
+cases in the group that owns the behavior.
 
 The suite is complete only when every tested command and every expected user
 diagnostic can be located from the command-group tree alone.
