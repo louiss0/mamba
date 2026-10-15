@@ -693,15 +693,42 @@ dart test
 dart run tool/check_examples.dart
 ```
 
-The API documentation checker generates dartdoc pages in a temporary directory
-and rejects warnings as well as errors, including broken links and unresolved
-references. Tests compile and execute the Dart fences in public API comments.
+### Maintenance tools
 
-The example checker compiles every Dart code block in this README, `docs/`,
-and `skills/`, then executes the example assertions. Context templates under
-`tool/doc_examples/` provide imports and application-owned declarations;
-a new block without a template fails the check. See
+Run these development tools from the repository root. They validate documentation
+and maintain completion fixtures; they are not part of application execution.
+
+| Tool | Purpose | Rewrites tracked files? |
+| --- | --- | --- |
+| `tool/check_api_docs.dart` | Generates API documentation with `dart doc --validate-links`. Rejects errors and warnings, including broken links and unresolved references. | No; generated pages use a temporary directory that is removed afterward. |
+| `tool/check_examples.dart` | Analyzes and compiles every Dart code block in this README, `docs/`, and `skills/`, then runs the example assertion tests. Fails if any block lacks a context template or a template reference cannot resolve. | No; its generated workspace is temporary and removed afterward. |
+| `tool/regenerate_fixtures.dart` | Regenerates the Bash, Zsh, Fish, PowerShell, and Carapace completion artifacts from the `rig` fixture command tree. | Yes; rewrites `fixtures/rig/completions/`. |
+
+The API documentation checker validates generated documentation, while the
+example checker validates Markdown snippets. Separately, `dart test` compiles
+and executes the Dart examples in public API doc comments.
+
+`tool/doc_examples/` contains scaffolding templates, not independently runnable
+tools. Templates provide imports, enclosing declarations, and application-owned
+fixtures that documentation snippets leave implicit. A reference such as
+`{{README.md#2}}` inserts the second Dart code block from that document verbatim;
+examples are not copied into the templates. Templates ending in
+`_test.dart.template` also contain executable assertions. Adding or removing a
+Dart code block requires updating the template references. See
 [`tool/doc_examples/README.md`](https://github.com/louiss0/mamba/blob/main/tool/doc_examples/README.md) for the format.
+
+After changing a completion generator or the fixture command tree, regenerate
+and review the tracked artifacts:
+
+```sh
+dart run tool/regenerate_fixtures.dart
+git diff -- fixtures/rig/completions/
+```
+
+CI runs both documentation checkers and regenerates completion fixtures, failing
+if the checked-in artifacts differ from the generated output.
+
+### Documentation site
 
 The documentation site is an Astro Starlight project. To work on it locally:
 
