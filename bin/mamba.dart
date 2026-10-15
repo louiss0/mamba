@@ -9,11 +9,5 @@ Future<void> main(List<String> arguments) => Executor(
   'mamba',
   'Scaffold Mamba command-line applications.',
   _mambaVersion,
-  [
-    CreateProjectCommand(Directory.current),
-    ScaffoldBinaryCommand(Directory.current),
-    ScaffoldCommand(Directory.current),
-    ScaffoldTestCommand(Directory.current),
-    ScaffoldComponentCommand(Directory.current),
-  ],
+  mambaScaffoldCommands(Directory.current),
 ).create().execute(arguments);

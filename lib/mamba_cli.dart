@@ -4,6 +4,20 @@ import 'dart:io';
 import 'package:clix/clix.dart' as clix;
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
+import 'package:mamba/src/declaration_scaffolder.dart';
+
+import 'src/scaffold_syntax.dart';
+
+/// Builds the command list used by the `mamba` scaffolding executable.
+List<Command> mambaScaffoldCommands(Directory packageRoot) => [
+  CreateProjectCommand(packageRoot),
+  ScaffoldBinaryCommand(packageRoot),
+  ScaffoldCommand(packageRoot),
+  ScaffoldTestCommand(packageRoot),
+  ScaffoldComponentCommand(packageRoot),
+  ScaffoldClassCommand(packageRoot),
+  ScaffoldServiceCommand(packageRoot),
+];
 
 /// Versions a newly scaffolded application executor.
 const _applicationVersion = '0.0.0';
@@ -112,24 +126,6 @@ doc/api/
 # End of https://www.toptal.com/developers/gitignore/api/dart
 ''';
 
-/// A single-quoted Dart string literal for [value].
-String _dartString(String value) {
-  final replacements = <String, String>{
-    r'\': r'\\',
-    "'": r"\'",
-    r'$': r'\$',
-    '\r': r'\r',
-    '\n': r'\n',
-  };
-  final escaped = replacements.entries.fold(
-    value,
-    (source, replacement) =>
-        source.replaceAll(replacement.key, replacement.value),
-  );
-
-  return "'$escaped'";
-}
-
 /// A single-quoted YAML scalar keeps colons, hashes, and leading spaces from
 /// changing the meaning of the generated `pubspec.yaml`.
 String _yamlString(String value) => "'${value.replaceAll("'", "''")}'";
@@ -141,8 +137,8 @@ String _yamlString(String value) => "'${value.replaceAll("'", "''")}'";
 String _executableSource(String executableName, String shortDescription) =>
     "import 'package:mamba/mamba.dart';\n\n"
     'Future<void> main(List<String> args) => Executor(\n'
-    '  ${_dartString(executableName)},\n'
-    '  ${_dartString(shortDescription)},\n'
+    '  ${scaffoldStringLiteral(executableName)},\n'
+    '  ${scaffoldStringLiteral(shortDescription)},\n'
     "  '$_applicationVersion',\n"
     '  [],\n'
     ').create().execute(args);\n';
@@ -157,7 +153,8 @@ in this project documents the Mamba API; this file documents driving the
 
 ## The mamba CLI
 
-Four commands write files. Run `mamba --help` for the full surface.
+Use the generators below to start files, then implement their behavior.
+Run `mamba --help` for the full surface.
 
 | Command | Writes | Use it to |
 | --- | --- | --- |
@@ -167,6 +164,8 @@ Four commands write files. Run `mamba --help` for the full surface.
 | `mamba command <name> --append <file>` | appends to `<file>` | Add a command to an existing file. |
 | `mamba test <name>` | `test/<name>_test.dart` | Add a suite for an existing command. |
 | `mamba binary <name>` | `bin/<name>.dart` | Add a second executable. |
+| `mamba class <name>` | `lib/src/<name>.dart` | Start an ordinary Dart class. |
+| `mamba service <name>` | `lib/src/services/<name>_service.dart` | Start a concrete interface-class service. |
 | `mamba component prompt <name>` | `lib/components/<name>.dart` | Wrap Clix line input. |
 | `mamba component selector <name>` | `lib/components/<name>.dart` | Select or filter numbered choices. |
 | `mamba component picker <name>` | `lib/components/<name>.dart` | Browse directories with numbered choices. |
@@ -179,13 +178,42 @@ text prompt: `Input` remains Mamba's typed declaration.
 
 `<file>` and `--append` require each other, so pass both or neither. `mamba
 test` mirrors `lib/a/b.dart` to `test/a/b_test.dart` and rejects a source file
-outside `lib/`.
+outside `lib/`. Syntax-aware append rejects invalid Dart, duplicate top-level
+names, part layouts, and unsupported test suites before changing files.
+This checks syntax, not types or dependency resolution.
+
+## Classes and services
+
+Run these commands from the package root with a valid `pubspec.yaml` declaring
+Dart 3.13 or newer. Use lower_snake_case names: `auth_token` becomes `AuthToken`;
+service `auth` or `auth_service` becomes `AuthService` in `auth_service.dart`.
+
+- `mamba class <name> --kind <kind>` selects `plain`, `final` (default),
+  `interface`, `abstract`, `abstract-interface`, `base`, or `sealed`.
+- `mamba class <name> --directory lib/src/auth` chooses an eligible directory.
+  Classes cannot target `lib/` itself, `lib/components/` or its descendants,
+  or `lib/src/services/` or its descendants. Missing eligible directories are
+  created. Services always live directly in `lib/src/services/`.
+- Both commands support `<file> --append` and `--test`. Append uses an existing
+  eligible Dart library; services can append only directly in their directory.
+  `--directory` and `--append` cannot be combined. Existing files are never
+  overwritten in create mode.
+- `--test` mirrors the library path under `test/`, including `src/`, and adds a
+  grouped, explicitly skipped behavior-test placeholder. Replace the placeholder
+  with real tests. The package must provide `package:test`; generation does not
+  install dependencies. The standalone `mamba test` remains command-specific.
+- Templates contain only a const constructor. Add application behavior and
+  dependencies yourself; wire services through constructors or focused callbacks.
+  Public exports and consumer imports remain application-owned. These commands
+  use in-process parsing and formatting without launching subprocesses; older
+  generators retain their existing formatter behavior.
 
 ## What not to do
 
-- **Do not hand-write `lib/` or `test/` Dart files.** Scaffold each command and
-  each suite with `mamba command` and `mamba test`, so imports, class names,
-  and mirrored paths stay correct.
+- **Start supported declarations with their matching generator.** Use `mamba
+  command`, `mamba component`, `mamba class`, or `mamba service`, with `--test`
+  where supported; use `mamba test` for existing commands. Then edit the generated
+  files to implement behavior and replace starter tests.
 - **Do not leave a scaffolded command unwired.** It runs nothing until its
   instance reaches the executor's command list or its parent's constructor.
 - **Do not call `Executor.fake()` from `bin/`.** Call `create()` in the
@@ -227,6 +255,11 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
     required bool initializeGitRepository,
     bool installCliMaker = false,
   }) {
+    validateScaffoldSource(
+      _executableSource(packageName, shortDescription),
+      '${_parentDirectory.path}${Platform.pathSeparator}$packageName'
+      '${Platform.pathSeparator}bin${Platform.pathSeparator}$packageName.dart',
+    );
     final target = _createTarget(packageName);
 
     _createProjectFiles(
@@ -548,10 +581,10 @@ final class ScaffoldBinaryCommand extends Command {
       throw MambaException('Cannot create $name: the file already exists.');
     }
 
+    final source = _executableSource(name, 'A command-line application.');
+    validateScaffoldSource(source, file.path);
     file.parent.createSync(recursive: true);
-    file.writeAsStringSync(
-      _executableSource(name, 'A command-line application.'),
-    );
+    file.writeAsStringSync(source);
     _sourceFormatter.formatSource(file.path);
 
     return 'Created executable in ${file.path}.';
@@ -632,6 +665,7 @@ final class ScaffoldTestCommand extends Command {
         'Cannot create a test for $name: ${sourceFile.path} does not exist.',
       );
     }
+    validateScaffoldSource(sourceFile.readAsStringSync(), sourceFile.path);
     final pubspec = File(
       '${_parentDirectory.path}${Platform.pathSeparator}pubspec.yaml',
     );
@@ -704,37 +738,29 @@ final class ScaffoldTestCommand extends Command {
         '    });\n'
         '  });\n';
 
+    // Keep the new-suite template's original sorted import order and layout.
+    final directives = [
+      'package:$packageName/$libraryPath',
+      'package:mamba/executor.dart',
+      'package:test/test.dart',
+    ]..sort();
+    final source = appendToSuite && testFile.existsSync()
+        ? appendScaffoldTestGroup(
+            testFile.readAsStringSync(),
+            suite,
+            testFile.path,
+            imports: directives,
+          )
+        : '${directives.map(scaffoldImportDirective).join('\n')}'
+              '\n\n'
+              '// A floor, not coverage: these two tests hold for any command. Add a\n'
+              '// valid invocation with observable output or effects, and a case for\n'
+              '// each way this command is meant to reject an invocation.\n'
+              'void main() {\n'
+              '$suite}\n';
+    validateScaffoldSource(source, testFile.path);
     testFile.parent.createSync(recursive: true);
-    if (appendToSuite && testFile.existsSync()) {
-      final existing = testFile.readAsStringSync().trimRight();
-      final mainClosingBrace = existing.lastIndexOf('}');
-      if (mainClosingBrace == -1) {
-        throw MambaException(
-          'Cannot append $name: ${testFile.path} is not a test suite.',
-        );
-      }
-      testFile.writeAsStringSync(
-        '${existing.substring(0, mainClosingBrace)}\n$suite}\n',
-      );
-    } else {
-      // The generated package name decides where its own import sorts, so the
-      // directives are ordered rather than written in a fixed sequence.
-      final directives = [
-        'package:$packageName/$libraryPath',
-        'package:mamba/executor.dart',
-        'package:test/test.dart',
-      ]..sort();
-
-      testFile.writeAsStringSync(
-        '${directives.map((directive) => "import '$directive';").join('\n')}'
-        '\n\n'
-        '// A floor, not coverage: these two tests hold for any command. Add a\n'
-        '// valid invocation with observable output or effects, and a case for\n'
-        '// each way this command is meant to reject an invocation.\n'
-        'void main() {\n'
-        '$suite}\n',
-      );
-    }
+    testFile.writeAsStringSync(source);
 
     _sourceFormatter.formatSource(testFile.path);
 
@@ -837,15 +863,13 @@ final class ScaffoldCommand extends Command {
               '}\n';
 
     final previousSource = shouldAppend ? file.readAsStringSync() : null;
+    final proposedSource = previousSource == null
+        ? "import 'package:mamba/mamba.dart';\n\n$implementation"
+        : appendScaffoldDeclaration(previousSource, implementation, file.path);
+    validateScaffoldSource(proposedSource, file.path);
     try {
-      if (shouldAppend) {
-        file.writeAsStringSync('\n$implementation', mode: FileMode.append);
-      } else {
-        file.parent.createSync(recursive: true);
-        file.writeAsStringSync(
-          "import 'package:mamba/mamba.dart';\n\n$implementation",
-        );
-      }
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(proposedSource);
 
       if (shouldCreateTest) {
         ScaffoldTestCommand(
@@ -950,6 +974,109 @@ final class _ComponentKind {
   static final values = [prompt, selector, picker, indicator];
 }
 
+/// Generates a concrete, fakeable service in `lib/src/services/`.
+final class ScaffoldServiceCommand extends Command {
+  /// Uses in-memory formatting and byte writes; adapters may replace either
+  /// system boundary without changing path validation or rollback.
+  new(
+    Directory parentDirectory, {
+    String Function(String source)? formatSource,
+    void Function(File file, List<int> bytes)? writeFile,
+  }) : _scaffolder = DeclarationScaffolder(
+         parentDirectory,
+         formatSource: formatSource,
+         writeFile: writeFile,
+       ),
+       super(
+         mandatoryPositionals: [ScaffoldClassCommand._name],
+         discretionaryPositionals: [ScaffoldClassCommand._file],
+         flags: [ScaffoldClassCommand._append, ScaffoldClassCommand._test],
+       );
+
+  final DeclarationScaffolder _scaffolder;
+
+  @override
+  String get name => 'service';
+
+  @override
+  String get shortDescription => 'Create an application-owned Dart service.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) => _scaffolder.scaffold(
+    valueOf(ScaffoldClassCommand._name),
+    service: true,
+    targetPath: valueOf(ScaffoldClassCommand._file),
+    append: valueOf(ScaffoldClassCommand._append),
+    test: valueOf(ScaffoldClassCommand._test),
+  );
+}
+
+/// Generates an ordinary Dart class in an implementation library.
+final class ScaffoldClassCommand extends Command {
+  /// Uses in-memory formatting and byte writes; adapters may replace either
+  /// system boundary without changing path validation or rollback.
+  new(
+    Directory parentDirectory, {
+    String Function(String source)? formatSource,
+    void Function(File file, List<int> bytes)? writeFile,
+  }) : _scaffolder = DeclarationScaffolder(
+         parentDirectory,
+         formatSource: formatSource,
+         writeFile: writeFile,
+       ),
+       super(
+         mandatoryPositionals: [_name],
+         discretionaryPositionals: [_file],
+         options: [_kind, _directory],
+         flags: [_append, _test],
+       );
+
+  static final _name = NormalPositional(
+    'name',
+    regex: RegExp(r'[a-z][a-z0-9]*(?:_[a-z0-9]+)*'),
+  );
+
+  static final _file = NormalPositional.optional('file');
+  static const _test = BooleanFlag(
+    'test',
+    description: 'Create a mirrored suite with a skipped behavior placeholder.',
+  );
+  static const _append = BooleanFlag(
+    'append',
+    description: 'Append to an existing eligible Dart library.',
+  );
+
+  static final _directory = StringOption(
+    'directory',
+    description: 'Eligible directory under lib/; defaults to lib/src/.',
+  );
+
+  static final _kind = ChoiceOption.withDefault(
+    'kind',
+    choices: DeclarationKind.values,
+    defaultValue: DeclarationKind.closed,
+    description: 'Dart class kind; defaults to final.',
+  );
+
+  final DeclarationScaffolder _scaffolder;
+
+  @override
+  String get name => 'class';
+
+  @override
+  String get shortDescription => 'Create an ordinary Dart class.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) => _scaffolder.scaffold(
+    valueOf(_name),
+    kind: valueOf(_kind),
+    directory: valueOf(_directory),
+    targetPath: valueOf(_file),
+    append: valueOf(_append),
+    test: valueOf(_test),
+  );
+}
+
 /// Creates a component that encapsulates one Clix-backed interaction.
 ///
 /// The component is a plain class rather than a command: it owns one question
@@ -1027,17 +1154,18 @@ final class _ScaffoldComponentKindCommand extends Command {
               '  /// $labelDoc\n'
               '  final String label;\n';
 
+    final source =
+        "import 'package:mamba/mamba.dart';\n"
+        '\n'
+        '/// Encapsulates a Clix-backed ${kind.name} behind one async `render`.\n'
+        'final class $className {\n'
+        '$constructor'
+        '\n'
+        '  ${kind.body}\n'
+        '}\n';
+    validateScaffoldSource(source, file.path);
     file.parent.createSync(recursive: true);
-    file.writeAsStringSync(
-      "import 'package:mamba/mamba.dart';\n"
-      '\n'
-      '/// Encapsulates a Clix-backed ${kind.name} behind one async `render`.\n'
-      'final class $className {\n'
-      '$constructor'
-      '\n'
-      '  ${kind.body}\n'
-      '}\n',
-    );
+    file.writeAsStringSync(source);
     _sourceFormatter.formatSource(file.path);
 
     return 'Created ${kind.name} component in ${file.path}.';

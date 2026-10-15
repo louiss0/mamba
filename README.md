@@ -25,7 +25,8 @@ CLI's syntax and the code that implements it.
 - Add lifecycle hooks and typed executor-scoped context.
 - Test invocations without writing to process streams through `Executor.fake()`.
 - Generate Bash, Zsh, Fish, PowerShell, and Carapace completions.
-- Scaffold Dart CLI projects, executables, commands, and tests with `mamba`.
+- Scaffold Dart CLI projects, executables, commands, classes, services, and tests
+  with `mamba`.
 - Build interactive prompts and progress indicators with the re-exported Clix
   toolkit and Mamba's line-based component adapters.
 
@@ -106,6 +107,60 @@ and rejection of an undeclared input, so the starter suite works for both
 command's output or effects: the starter tests do not execute its `run` method.
 Run `mamba --help`, `mamba command --help`, or `mamba test --help` for all
 scaffolding options.
+
+### Classes and services
+
+Use `mamba class` and `mamba service` from a Dart package root containing a
+valid `pubspec.yaml` and package name. They do not search parent directories.
+The target package must declare Dart language version 3.13 or newer; append
+targets must also have a compatible file-level language override, if present.
+These commands do not edit SDK constraints or dependencies or install packages.
+
+```sh
+mamba class auth_token
+mamba class http_client --kind abstract --directory lib/src/http --test
+mamba class session lib/src/auth_token.dart --append --test
+mamba service auth
+mamba service audit lib/src/services/auth_service.dart --append --test
+```
+
+Names must be strict `lower_snake_case`, not PascalCase or kebab-case.
+`auth_token` becomes `AuthToken`; both `auth` and `auth_service` produce
+`AuthService` in `auth_service.dart`. Classes default to `final`; `--kind`
+accepts `plain`, `final`, `interface`, `abstract`, `abstract-interface`, `base`,
+or `sealed`. Services are concrete `interface class` declarations, not a
+separate contract/implementation pair. Both templates contain only an explicit
+zero-argument `const` constructor.
+
+Classes default to `lib/src/`; `--directory` may select another subdirectory
+under `lib/`, except `lib/` itself, `lib/components/` and its descendants, or
+`lib/src/services/` and its descendants. Services go directly in
+`lib/src/services/`, with no directory override or nesting. Paths are relative
+to the current package root; traversal and symlinks cannot bypass these rules.
+`lib/src/` is a convention, not identifier-level privacy. Imports, public
+exports, consumer wiring, and service dependencies remain application-owned;
+there is no service container, registration, or lifecycle management.
+
+The optional file positional and `--append` require one another and an existing
+eligible `.dart` file. `--directory` cannot be used with append. Neither command
+overwrites existing files or offers `--force`. With `--test`, suites mirror the
+source path (for example, `test/src/services/auth_service_test.dart`) and append
+groups to that library's suite. Each group contains a deliberately **skipped
+behavior-test placeholder** to replace, not a passing type-existence assertion.
+Add `package:test` yourself first. Standalone `mamba test` remains command-only.
+
+All scaffolds use in-process `analyzer` parsing for syntax checks, including
+safe source/test append handling; this does not resolve dependencies or prove
+that a package compiles. Unsafe append structures, syntax errors, and
+conflicting top-level names are rejected. Only the new class/service generators
+also format in-process with `dart_style` and run no subprocesses. Existing
+generators keep their CLI interfaces, naming, templates, output locations, and
+formatter behavior, including `dart format` subprocesses. See the
+[scaffolding guide](https://mamba-docs.onrender.com/guides/getting-started/#scaffold-classes-and-services)
+for placement and append details, or run `mamba class --help` and
+`mamba service --help`.
+
+### Interactive components
 
 `mamba component <kind> <name>` writes `lib/components/<name>.dart`: a plain
 class that encapsulates one Clix-backed interaction behind one async `render`

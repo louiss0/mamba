@@ -5,9 +5,9 @@ sidebar:
   order: 1
 ---
 
-Mamba can scaffold a Dart console package and generate command skeletons for
-it. You can use the generated project as a starting point, then register your
-commands with an `Executor`.
+Mamba can scaffold a Dart console package, commands, ordinary classes, and
+application-owned services. Use the generated project as a starting point,
+then register your commands with an `Executor`.
 
 ## Install the Mamba CLI
 
@@ -250,6 +250,135 @@ Future<void> main(List<String> args) => Executor(
 With this setting, running `dart run bin/my_app.dart` executes `greet`. An
 explicit command name, such as `dart run bin/my_app.dart greet`, still selects
 the command directly.
+
+## Scaffold classes and services
+
+Run these commands from the target Dart package root, with a valid
+`pubspec.yaml` and package name. They do not search ancestor directories. The
+package must declare a Dart language version of **3.13 or newer**; append targets
+with older file-level language overrides are rejected without changing their
+language markers. These requirements apply to the new commands, not as a new
+policy for older scaffolds.
+
+```sh
+mamba class <name> [<file>] [--kind <kind>] [--directory <directory>] [--append] [--test]
+mamba service <name> [<file>] [--append] [--test]
+```
+
+Names must be strict `lower_snake_case`; PascalCase and kebab-case are not
+accepted. Multiword names become UpperCamelCase types:
+
+| Command | Type | New source file |
+| --- | --- | --- |
+| `mamba class auth_token` | `AuthToken` | `lib/src/auth_token.dart` |
+| `mamba class http_client` | `HttpClient` | `lib/src/http_client.dart` |
+| `mamba service auth` | `AuthService` | `lib/src/services/auth_service.dart` |
+| `mamba service auth_service` | `AuthService` | `lib/src/services/auth_service.dart` |
+
+The service suffix is normalized once. In append mode the file positional
+controls the filename, but type naming stays the same.
+
+### Kinds and application ownership
+
+`mamba class` defaults to `--kind final` and accepts only these kinds:
+
+| Kind | Declaration |
+| --- | --- |
+| `plain` | `class` |
+| `final` | `final class` |
+| `interface` | `interface class` |
+| `abstract` | `abstract class` |
+| `abstract-interface` | `abstract interface class` |
+| `base` | `base class` |
+| `sealed` | `sealed class` |
+
+`mamba service` creates one concrete `interface class`: you can instantiate it
+or implement a fake in another library, but cannot extend it from another
+library. There is no separate abstract contract or implementation file.
+
+Both templates are minimal declarations with an explicit zero-argument `const`
+constructor using Dart 3.13 syntax. Abstract and sealed classes remain
+non-instantiable. No fields, example dependencies, placeholder operations,
+`UnimplementedError`, singleton state, JSON/equality helpers, or Mamba imports
+are generated. DTOs, mixins, and arbitrary modifier combinations are out of
+scope.
+
+Services are application-owned: pass dependencies through constructors or
+focused callbacks. Mamba adds no registration, resolution, or lifecycle
+machinery; `MambaContext` remains scalar hook state, not a dependency container.
+Imports into consumers, public exports, and wiring are manual. `lib/src/` is an
+implementation-library convention, not identifier-level privacy. Neither new
+command edits package dependencies or SDK constraints, installs packages, or
+generates `part` / `part of` layouts.
+
+### Placement and append
+
+- Classes default to `lib/src/`. `--directory` can choose another subdirectory
+  under `lib/`; missing eligible directories are created. `lib/` itself,
+  `lib/components/` and its descendants, and `lib/src/services/` and its
+  descendants are reserved and rejected, including for append.
+- New services go directly in `lib/src/services/`. Service append targets must
+  be existing Dart files directly in that directory. There is no directory
+  override or nested service destination.
+- Destinations resolve relative to the current package root. Paths are checked
+  for containment and reserved locations; traversal, absolute paths, alternate
+  separators, and symlinks cannot bypass placement rules. Invalid destinations
+  are rejected, not silently relocated.
+- The file positional and `--append` require one another. Append requires an
+  existing eligible `.dart` file; `--directory` cannot accompany append.
+  New-file generation rejects existing source or requested test files. There
+  is no overwrite/`--force` option or interactive directory picker.
+
+```sh
+mamba class auth_token --kind abstract --directory lib/src/auth --test
+mamba class session lib/src/auth/auth_token.dart --append --test
+mamba service auth --test
+mamba service audit lib/src/services/auth_service.dart --append --test
+```
+
+### Optional tests
+
+Add `package:test` to the target package yourself before requesting `--test`;
+the generators do not add or install it. Suites mirror the owning library:
+`lib/src/auth_token.dart` maps to `test/src/auth_token_test.dart`, and
+`lib/src/services/auth_service.dart` maps to
+`test/src/services/auth_service_test.dart`. Appended declarations share their
+library's mirrored suite.
+
+Each declaration gets a named group with an explicitly **skipped behavior-test
+placeholder**. Replace it with real behavior tests; it is not a passing
+assertion that the type exists and does not instantiate abstract or sealed
+types. Existing block-bodied test `main()` functions support structural group
+insertion, preserving groups, setup, and tests. Missing standard test/source
+imports are added where safe; incompatible imports or unsupported `main()`
+shapes are rejected without changing source or tests. Standalone `mamba test`
+remains specific to command scaffolds, not generic classes or services.
+
+The new generators prepare and validate source and optional tests together
+before writing. Ordinary caught write failures restore existing contents and
+remove newly created output files; this is not a crash-safe transaction.
+
+## Syntax checks and formatting
+
+All scaffolds (`create`, `binary`, `command`, `component`, `test`, `class`, and
+`service`) use the in-process `analyzer` parser to validate applicable Dart
+output before writing. Append checks existing source/test syntax and
+conflicting top-level declarations, and uses syntax structure rather than
+blind source concatenation or last-brace test insertion. Unsupported or unsafe
+append structures, including `part` / `part of` layouts, are rejected without
+partially appending output.
+
+These are **syntax-only checks**: no `dart analyze`, analysis server, dependency
+resolution, or whole-package compilation guarantee is involved. Run your own
+analysis and behavior tests after filling in the scaffolds.
+
+Only `class` and `service` also use the in-process `dart_style` formatter; their
+generation paths launch no subprocesses. Existing generators retain their CLI
+interfaces, naming, templates, output locations, and formatter behavior,
+including `dart format` subprocesses. Parser checks do not automatically supply
+application-owned imports or wiring.
+
+Use `mamba class --help` or `mamba service --help` for command options.
 
 ## Next steps
 
