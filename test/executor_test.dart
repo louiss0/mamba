@@ -427,6 +427,33 @@ MambaExecutor<MambaExecutionResult> _probeExecutor(_ValueProbe command) =>
 
 void main() {
   test(
+    'retains caller-supplied executor configuration after validating it',
+    () {
+      final commands = <Command>[TestCommand('run', 'Run.')];
+      final flags = <Flag<Object?>>[const BooleanFlag('trace')];
+      final options = <Option<Object?>>[const FilePathOption('file')];
+      final accessors = <AccessorListOption>[
+        const AccessorListOption('config', [AccessorIntOption('port')]),
+      ];
+      final defaultPath = ['run'];
+      final executor = Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        commands,
+        flags: flags,
+        options: options,
+        accessors: accessors,
+        defaultCommandPath: defaultPath,
+      );
+      expect(identical(executor.commands, commands), isTrue);
+      expect(identical(executor.flags, flags), isTrue);
+      expect(identical(executor.options, options), isTrue);
+      expect(identical(executor.accessors, accessors), isTrue);
+      expect(identical(executor.defaultCommandPath, defaultPath), isTrue);
+    },
+  );
+  test(
     'owner retains default and injected scalar context across adapters',
     () async {
       for (final injected in <MambaContext?>[null, MambaContext()]) {

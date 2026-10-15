@@ -268,6 +268,197 @@ Parser _pathUrlParser(List<Option<Object?>> options) =>
 void main() {
   registerFallbackValue(valueOfWithoutValues);
 
+  group('Retained declaration configuration', () {
+    test(
+      'choice families retain caller lists and permit const declarations',
+      () {
+        final choices = [OutputFormat.yaml, OutputFormat.json];
+        final declarations = <InputDefinition>[
+          ChoicePositional('format', choices: choices),
+          ChoicePositional.optional('format', choices: choices),
+          ChoicePositional.withDefault(
+            'format',
+            choices: choices,
+            defaultValue: OutputFormat.yaml,
+          ),
+          RepeatedChoicePositional('format', choices: choices),
+          RepeatedChoicePositional.optional('format', choices: choices),
+          RepeatedChoicePositional.withDefault(
+            'format',
+            choices: choices,
+            defaultValue: [OutputFormat.yaml],
+          ),
+          ChoiceOption('format', choices: choices),
+          ChoiceOption.required('format', choices: choices),
+          ChoiceOption.withDefault(
+            'format',
+            choices: choices,
+            defaultValue: OutputFormat.yaml,
+          ),
+          RepeatableChoiceOption('format', choices),
+          RepeatableChoiceOption.required('format', choices),
+          RepeatableChoiceOption.withDefault(
+            'format',
+            choices,
+            defaultValue: [OutputFormat.yaml],
+          ),
+          PairChoiceOption('format', choices: choices),
+          AccessorChoiceOption('format', choices: choices),
+          AccessorChoiceOption.required('format', choices: choices),
+          AccessorChoiceOption.withDefault(
+            'format',
+            choices: choices,
+            defaultValue: OutputFormat.yaml,
+          ),
+        ];
+        for (final input in declarations) {
+          expect(
+            identical((input as ChoiceValidated).choices, choices),
+            isTrue,
+          );
+        }
+        const scalar = ChoiceOption('format', choices: [OutputFormat.yaml]);
+        const repeated = RepeatableChoiceOption('format', [OutputFormat.yaml]);
+        const positional = RepeatedChoicePositional(
+          'format',
+          choices: [OutputFormat.yaml],
+          times: 2,
+        );
+        const variadic = ChoiceVariadic(choices: [OutputFormat.yaml]);
+        expect([scalar, repeated, positional, variadic], hasLength(4));
+      },
+    );
+    test('all repeated default families retain their supplied lists', () {
+      final strings = ['a.txt'];
+      final folders = ['output/'];
+      final integers = [1];
+      final decimals = [0.5];
+      final choices = [OutputFormat.yaml];
+      final urls = [UrlValue.parse('https://example.com')];
+      for (final (input, defaults) in <(InputDefinition, Object)>[
+        (
+          RepeatableStringOption.withDefault('input', defaultValue: strings),
+          strings,
+        ),
+        (
+          RepeatableFilePathOption.withDefault('input', defaultValue: strings),
+          strings,
+        ),
+        (
+          RepeatableFolderPathOption.withDefault(
+            'input',
+            defaultValue: folders,
+          ),
+          folders,
+        ),
+        (
+          RepeatablePathOption.withDefault('input', defaultValue: strings),
+          strings,
+        ),
+        (
+          RepeatableIntOption.withDefault('input', defaultValue: integers),
+          integers,
+        ),
+        (
+          RepeatableDoubleOption.withDefault('input', defaultValue: decimals),
+          decimals,
+        ),
+        (
+          RepeatableChoiceOption.withDefault(
+            'input',
+            OutputFormat.values,
+            defaultValue: choices,
+          ),
+          choices,
+        ),
+        (RepeatableUrlOption.withDefault('input', defaultValue: urls), urls),
+        (
+          RepeatedChoicePositional.withDefault(
+            'input',
+            choices: OutputFormat.values,
+            defaultValue: choices,
+          ),
+          choices,
+        ),
+      ]) {
+        expect(
+          identical((input as DefaultValue).defaultValue, defaults),
+          isTrue,
+        );
+      }
+    });
+    test(
+      'groups, accessors and command configuration retain the supplied lists',
+      () {
+        final members = <PairOption<String>>[
+          PairStringOption('left'),
+          PairStringOption('right'),
+        ];
+        final pair = PairedOptions(members);
+        final selected = SelectedOptions(members);
+        expect(identical(pair.options, members), isTrue);
+        expect(identical(selected.options, members), isTrue);
+        final leaves = <AccessorOption>[AccessorStringOption('host')];
+        final accessor = AccessorListOption('config', leaves);
+        expect(identical(accessor.options, leaves), isTrue);
+        final aliases = ['r'];
+        final flags = <Flag<Object?>>[const BooleanFlag('trace')];
+        final options = <Option<Object?>>[const FilePathOption('file')];
+        final inputs = <MandatoryPositional<Object?>>[
+          const NormalPositional('input'),
+        ];
+        final accessors = [accessor];
+        final conflicts = <String, List<String>>{};
+        final command = fixtures.TestCommand(
+          'read',
+          'Read.',
+          aliases: aliases,
+          flags: flags,
+          options: options,
+          mandatoryPositionals: inputs,
+          accessors: accessors,
+          conflicts: conflicts,
+        );
+        expect(identical(command.aliases, aliases), isTrue);
+        expect(identical(command.flags, flags), isTrue);
+        expect(identical(command.options, options), isTrue);
+        expect(identical(command.mandatoryPositionals, inputs), isTrue);
+        expect(identical(command.accessors, accessors), isTrue);
+        expect(identical(command.conflicts, conflicts), isTrue);
+        final commands = <Command>[command];
+        final group = fixtures.TestGroupCommand(
+          'group',
+          commands,
+          'Group.',
+          propagatedFlags: flags,
+          propagatedOptions: options,
+        );
+        expect(identical(group.commands, commands), isTrue);
+        expect(identical(group.inheritedFlags, flags), isTrue);
+        expect(identical(group.inheritedOptions, options), isTrue);
+        const constantPair = PairedOptions<int>([PairIntOption('a')]);
+        const constantSelected = SelectedOptions<int>([PairIntOption('a')]);
+        const constantAccessor = AccessorListOption('config', [
+          AccessorIntOption('port'),
+        ]);
+        expect([
+          constantPair,
+          constantSelected,
+          constantAccessor,
+        ], hasLength(3));
+      },
+    );
+    test('validation sees changes made before registration, without copying choices', () {
+      final choices = [OutputFormat.yaml];
+      final option = ChoiceOption('format', choices: choices);
+      choices.add(OutputFormat.yaml);
+      expect(
+        () => CommandRegistry.create('tool', 'Tool.', options: [option]),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+  });
+
   group('URL values', () {
     for (final entry in _urlForms.entries) {
       test('URL structure: ${entry.key}', () {
@@ -1160,7 +1351,7 @@ void main() {
       },
     );
 
-    test('fallback lists are copied and optional unique lists reject exact duplicates', () {
+    test('fallback lists are retained but parsed defaults stay immutable', () {
       final originalPaths = ['./fallback.txt'];
       final originalUrls = [UrlValue.parse('https://example.com/fallback')];
       final paths = RepeatableFilePathOption.withDefault(
@@ -1171,9 +1362,11 @@ void main() {
         'urls',
         defaultValue: originalUrls,
       );
+      expect(identical(paths.defaultValue, originalPaths), isTrue);
+      expect(identical(urls.defaultValue, originalUrls), isTrue);
+      final values = Parser(_pathUrlRegistry([paths, urls])).parse([]).$2;
       originalPaths.clear();
       originalUrls.clear();
-      final values = Parser(_pathUrlRegistry([paths, urls])).parse([]).$2;
       expect(values(paths), ['./fallback.txt']);
       expect(values(urls).single.original, 'https://example.com/fallback');
       expect(() => values(paths).clear(), throwsUnsupportedError);
@@ -1834,7 +2027,7 @@ void main() {
         () => (defaultedFormats as DefaultValue<List<OutputFormat>>)
             .defaultValue
             .add(OutputFormat.json),
-        throwsUnsupportedError,
+        returnsNormally,
       );
     });
 
@@ -1933,7 +2126,7 @@ void main() {
       expect(requiredDouble, isA<RequiredInput<List<double>>>());
       expect(
         () => (defaulted as DefaultValue<List<double>>).defaultValue.add(2),
-        throwsUnsupportedError,
+        returnsNormally,
       );
     });
 
@@ -2111,14 +2304,26 @@ void main() {
 
     test('rejects negative repeated positional counts', () {
       expect(
-        () => RepeatedStringPositional('files', times: -1),
+        () => CommandRegistry.create(
+          'tool',
+          'Tool.',
+          mandatoryPositionals: [
+            const RepeatedStringPositional('files', times: -1),
+          ],
+        ),
         throwsA(isA<MambaRegistryError>()),
       );
       expect(
-        () => RepeatedChoicePositional<OutputFormat>(
-          'formats',
-          choices: OutputFormat.values,
-          times: -1,
+        () => CommandRegistry.create(
+          'tool',
+          'Tool.',
+          mandatoryPositionals: [
+            RepeatedChoicePositional<OutputFormat>(
+              'formats',
+              choices: OutputFormat.values,
+              times: -1,
+            ),
+          ],
         ),
         throwsA(isA<MambaRegistryError>()),
       );

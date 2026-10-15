@@ -2932,7 +2932,7 @@ void main() {
   });
 
   group('framework consistency fixes', () {
-    test('direct registry creation snapshots caller-owned collections', () {
+    test('direct registry creation retains caller-owned configuration', () {
       final commands = <Command>[TestCommand('initial', 'Initial.')];
       final flags = <Flag<Object?>>[BooleanFlag('visible')];
       final registry = CommandRegistry.create(
@@ -2941,19 +2941,10 @@ void main() {
         flags: flags,
         commands: commands,
       );
-      commands.add(TestCommand('later', 'Later.'));
-      flags.add(BooleanFlag('later-flag'));
-
+      expect(identical(registry.commands, commands), isTrue);
+      expect(identical(registry.flags, flags), isTrue);
       expect(registry.commandRegistries, hasLength(1));
-      expect(registry.flags.map((flag) => flag.name), contains('visible'));
-      expect(
-        registry.flags.map((flag) => flag.name),
-        isNot(contains('later-flag')),
-      );
-      expect(
-        registry.toRecord().commands?.map((command) => command.name),
-        isNot(contains('later')),
-      );
+      expect(registry.flags.map((flag) => flag.name), ['visible']);
     });
 
     test('cardinality overrides must preserve the inherited output shape', () {
@@ -3070,40 +3061,61 @@ void main() {
       expect(group.pattern, isNull);
     });
 
-    test('copies the declared conflicts rather than sharing caller lists', () {
-      final members = ['quiet'];
-      final registry = CommandRegistry.create(
-        'tool',
-        'Tool command.',
-        commands: [
-          TestCommand(
-            'run',
-            'Run command.',
-            flags: [BooleanFlag('verbose'), BooleanFlag('quiet')],
-            conflicts: {'verbose': members},
-          ),
-        ],
-      ).commandRegistries.single;
-      members.add('injected');
+    test(
+      'resolved conflict snapshots stay separate from retained configuration',
+      () {
+        final members = ['quiet'];
+        final registry = CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          commands: [
+            TestCommand(
+              'run',
+              'Run command.',
+              flags: [BooleanFlag('verbose'), BooleanFlag('quiet')],
+              conflicts: {'verbose': members},
+            ),
+          ],
+        ).commandRegistries.single;
+        members.add('injected');
 
-      expect(registry.conflicts['verbose'], ['quiet']);
-    });
+        expect(registry.conflicts['verbose'], ['quiet']);
+      },
+    );
 
     test('rejects a repeated positional that can hold no values', () {
       expect(
-        () => RepeatedStringPositional('tags', times: 0),
+        () => CommandRegistry.create(
+          'tool',
+          'Tool.',
+          mandatoryPositionals: [
+            const RepeatedStringPositional('tags', times: 0),
+          ],
+        ),
         throwsA(isA<MambaRegistryError>()),
       );
       expect(
-        () => RepeatedStringPositional.optional('tags', times: 0),
+        () => CommandRegistry.create(
+          'tool',
+          'Tool.',
+          discretionaryPositionals: [
+            RepeatedStringPositional.optional('tags', times: 0),
+          ],
+        ),
         throwsA(isA<MambaRegistryError>()),
       );
       expect(
-        () => RepeatedChoicePositional.withDefault(
-          'formats',
-          choices: DeploymentFormat.values,
-          defaultValue: const <DeploymentFormat>[],
-          times: 0,
+        () => CommandRegistry.create(
+          'tool',
+          'Tool.',
+          discretionaryPositionals: [
+            RepeatedChoicePositional.withDefault(
+              'formats',
+              choices: DeploymentFormat.values,
+              defaultValue: const <DeploymentFormat>[],
+              times: 0,
+            ),
+          ],
         ),
         throwsA(isA<MambaRegistryError>()),
       );

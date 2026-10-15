@@ -141,26 +141,24 @@ abstract interface class MambaExecutor<T> {
 /// fresh commands and context in separate configurations for isolation.
 final class Executor {
   /// Configures an application and validates its command tree before execution.
+  /// Supplied configuration lists are retained directly; prefer const lists and
+  /// do not mutate configuration after construction.
   new(
     this.name,
     this.shortDescription,
     String version,
-    List<Command> commands, {
+    this.commands, {
     this.longDescription,
     List<AccessorListOption>? accessors,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
-    List<String>? defaultCommandPath,
+    this.defaultCommandPath,
     this.context,
     this.helpFormatter,
   }) : _version = _validateVersion(version),
-       commands = List.unmodifiable(commands),
-       accessors = List.unmodifiable(accessors ?? const []),
-       flags = List.unmodifiable(flags ?? const []),
-       options = List.unmodifiable(options ?? const []),
-       defaultCommandPath = defaultCommandPath == null
-           ? null
-           : List.unmodifiable(defaultCommandPath) {
+       accessors = accessors ?? const [],
+       flags = flags ?? const [],
+       options = options ?? const [] {
     _execution = _Execution(this);
   }
 
@@ -176,13 +174,13 @@ final class Executor {
   /// Detailed application help, or `null` for no extended description.
   final String? longDescription;
 
-  /// Immutable root accessor declarations available at every command scope.
+  /// Retained root accessor declarations available at every command scope.
   final List<AccessorListOption> accessors;
 
-  /// Immutable, explicitly registered global flags; empty by default.
+  /// Retained explicitly registered global flags; empty by default.
   final List<Flag<Object?>> flags;
 
-  /// Immutable root options available at every command scope.
+  /// Retained root options available at every command scope.
   final List<Option<Object?>> options;
 
   /// The command path selected when no root child is explicitly named.
@@ -190,7 +188,7 @@ final class Executor {
   /// Excludes the application name. Help describes the explicit scope instead.
   final List<String>? defaultCommandPath;
 
-  /// The immutable list of root commands.
+  /// The retained list of root commands.
   final List<Command> commands;
 
   /// The supplied shared context, or `null` when an internal context is created.

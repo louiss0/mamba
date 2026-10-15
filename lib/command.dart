@@ -338,7 +338,7 @@ abstract interface class MambaEnumValue {
 
 /// Internal metadata for the enum members offered by a choice declaration.
 mixin ChoiceValidated<T extends Enum> {
-  /// The nonempty, immutable offered choices with unique CLI spellings.
+  /// Retained offered choices, validated for nonempty unique CLI spellings.
   List<T> get choices;
 }
 
@@ -367,62 +367,46 @@ abstract interface class DefaultValue<T> {
   T get defaultValue;
 }
 
-List<T>? _copyList<T>(List<T>? items) =>
-    items == null ? null : List.unmodifiable(items);
-
-Map<String, List<String>>? _copyStringLists(
-  Map<String, List<String>>? entries,
-) => entries == null
-    ? null
-    : Map<String, List<String>>.unmodifiable({
-        for (final entry in entries.entries)
-          entry.key: List<String>.unmodifiable(entry.value),
-      });
-
-void _validateRepeatedTimes(int times) {
-  if (times <= 0) {
-    throw MambaRegistryError.value(times, 'times', 'must be positive');
-  }
-}
-
 /// A value assigned by its position before the first `--` delimiter.
 ///
 /// Positionals are allocated in declaration order, not by validator matching.
 /// A supplied regex must match the entire assigned token. The default accepts
 /// empty and whitespace-containing strings; shell tokenization is already done.
 sealed class Positional<T> extends Input<T> with RegExpValidated {
-  new(this.name, {this.description, RegExp? regex})
-    : _regex = regex ?? RegExpValidated.anyToken;
+  // Retain the public regex parameter while deferring the default lookup so
+  // declarations without a regex can be const.
+  // ignore: prefer_initializing_formals
+  const new(this.name, {this.description, RegExp? regex}) : _regex = regex;
   @override
   final String name;
   @override
   final String? description;
-  final RegExp _regex;
+  final RegExp? _regex;
   @override
-  RegExp get regex => _regex;
+  RegExp get regex => _regex ?? RegExpValidated.anyToken;
 }
 
 /// A positional that must receive at least one token.
 sealed class MandatoryPositional<T> extends Positional<T>
     implements RequiredInput<T> {
-  new(super.name, {super.description, super.regex});
+  const new(super.name, {super.description, super.regex});
 }
 
 /// A positional that may be omitted, returning null or a declared default.
 sealed class DiscretionaryPositional<T> extends Positional<T> {
-  new(super.name, {super.description, super.regex});
+  const new(super.name, {super.description, super.regex});
 }
 
 /// A positional whose omitted value is `null`.
 sealed class OptionalPositional<T> extends DiscretionaryPositional<T?>
     implements OptionalInput<T> {
-  new(super.name, {super.description, super.regex});
+  const new(super.name, {super.description, super.regex});
 }
 
 /// A positional whose omitted value is its declared default.
 sealed class DefaultedPositional<T> extends DiscretionaryPositional<T>
     implements DefaultedInput<T> {
-  new(super.name, {super.description, super.regex});
+  const new(super.name, {super.description, super.regex});
 }
 
 /// A required string positional validated against an optional whole-token regex.
@@ -451,7 +435,7 @@ sealed class DefaultedPositional<T> extends DiscretionaryPositional<T>
 /// ]).create().execute(['slug', 'release-1']); // Slug: release-1
 /// ```
 final class NormalPositional extends MandatoryPositional<String> {
-  new(super.name, {super.description, super.regex});
+  const new(super.name, {super.description, super.regex});
 
   /// Declares a string positional that reads as `null` when omitted.
   static OptionalPositional<String> optional(
@@ -462,14 +446,14 @@ final class NormalPositional extends MandatoryPositional<String> {
 }
 
 final class _OptionalNormalPositional extends OptionalPositional<String> {
-  new(super.name, {super.description, super.regex});
+  const new(super.name, {super.description, super.regex});
 }
 
 /// A required positional that resolves an exact spelling to an enum member.
 ///
 /// Offered choices must be nonempty and have unique spellings. Ordinary enums
 /// use their member names; [MambaEnumValue] enums use their declared values.
-/// Choices are copied into an immutable list.
+/// Choices are retained directly and validated at registration.
 ///
 /// The positional spelling resolves to an enum member, not a raw string.
 ///
@@ -494,8 +478,7 @@ final class _OptionalNormalPositional extends OptionalPositional<String> {
 /// ```
 final class ChoicePositional<T extends Enum> extends MandatoryPositional<T>
     with ChoiceValidated<T> {
-  new(super.name, {super.description, required List<T> choices})
-    : choices = List.unmodifiable(choices);
+  const new(super.name, {super.description, required this.choices});
 
   /// Declares an enum positional that reads as `null` when omitted.
   static OptionalPositional<T> optional<T extends Enum>(
@@ -530,8 +513,7 @@ final class ChoicePositional<T extends Enum> extends MandatoryPositional<T>
 final class _OptionalChoicePositional<T extends Enum>
     extends OptionalPositional<T>
     with ChoiceValidated<T> {
-  new(super.name, {super.description, required List<T> choices})
-    : choices = List.unmodifiable(choices);
+  const new(super.name, {super.description, required this.choices});
 
   @override
   final List<T> choices;
@@ -541,12 +523,12 @@ final class _DefaultedChoicePositional<T extends Enum>
     extends DefaultedPositional<T>
     with ChoiceValidated<T>
     implements DefaultValue<T> {
-  new(
+  const new(
     super.name, {
     super.description,
-    required List<T> choices,
+    required this.choices,
     required this.defaultValue,
-  }) : choices = List.unmodifiable(choices);
+  });
 
   @override
   final List<T> choices;
@@ -568,9 +550,8 @@ abstract interface class RepeatedPositionalDefinition
 /// A validator rejects assigned values; it never discovers a boundary.
 sealed class RepeatedPositional<T> extends MandatoryPositional<List<T>>
     implements RepeatedPositionalDefinition {
-  new(super.name, {super.description, super.regex, this.times = 1}) {
-    _validateRepeatedTimes(times);
-  }
+  const new(super.name, {super.description, super.regex, this.times = 1});
+
   @override
   final int times;
   @override
@@ -605,7 +586,7 @@ sealed class RepeatedPositional<T> extends MandatoryPositional<List<T>>
 /// ]).create().execute(['files', 'one.txt', 'two.txt']); // one.txt, two.txt
 /// ```
 final class RepeatedStringPositional extends RepeatedPositional<String> {
-  new(super.name, {super.description, super.regex, super.times = 1});
+  const new(super.name, {super.description, super.regex, super.times = 1});
 
   /// Declares a finite string list that reads as `null` when omitted.
   ///
@@ -626,9 +607,7 @@ final class RepeatedStringPositional extends RepeatedPositional<String> {
 final class _OptionalRepeatedStringPositional
     extends OptionalPositional<List<String>>
     implements RepeatedPositionalDefinition {
-  new(super.name, {super.description, super.regex, this.times = 1}) {
-    _validateRepeatedTimes(times);
-  }
+  const new(super.name, {super.description, super.regex, this.times = 1});
 
   @override
   final int times;
@@ -639,7 +618,7 @@ final class _OptionalRepeatedStringPositional
 
 /// A required, finite list of enum positionals using exact choice spellings.
 ///
-/// Supplied lists and retained choices are immutable. See [ChoicePositional]
+/// Parsed lists are immutable; choices are retained directly. See [ChoicePositional]
 /// for spelling rules and [RepeatedPositional] for token allocation.
 ///
 /// Register a bounded list of enum positionals and read the resulting members.
@@ -669,12 +648,12 @@ final class _OptionalRepeatedStringPositional
 final class RepeatedChoicePositional<T extends Enum>
     extends RepeatedPositional<T>
     with ChoiceValidated<T> {
-  new(
+  const new(
     super.name, {
     super.description,
-    required List<T> choices,
+    required this.choices,
     super.times = 1,
-  }) : choices = List.unmodifiable(choices);
+  });
 
   /// Declares a finite enum list that reads as `null` when omitted.
   static OptionalPositional<List<T>> optional<T extends Enum>(
@@ -715,10 +694,12 @@ final class _OptionalRepeatedChoicePositional<T extends Enum>
     extends OptionalPositional<List<T>>
     with ChoiceValidated<T>
     implements RepeatedPositionalDefinition {
-  new(super.name, {super.description, required List<T> choices, this.times = 1})
-    : choices = List.unmodifiable(choices) {
-    _validateRepeatedTimes(times);
-  }
+  const new(
+    super.name, {
+    super.description,
+    required this.choices,
+    this.times = 1,
+  });
 
   @override
   final List<T> choices;
@@ -733,16 +714,13 @@ final class _DefaultedRepeatedChoicePositional<T extends Enum>
     extends DefaultedPositional<List<T>>
     with ChoiceValidated<T>
     implements DefaultValue<List<T>>, RepeatedPositionalDefinition {
-  new(
+  const new(
     super.name, {
     super.description,
-    required List<T> choices,
-    required List<T> defaultValue,
+    required this.choices,
+    required this.defaultValue,
     this.times = 1,
-  }) : choices = List.unmodifiable(choices),
-       defaultValue = List.unmodifiable(defaultValue) {
-    _validateRepeatedTimes(times);
-  }
+  });
 
   @override
   final List<T> choices;
@@ -826,8 +804,7 @@ final class NormalVariadic extends Variadic with RegExpValidated {
 /// ]).create().execute(['action', '--', 'start']); // Action: start
 /// ```
 class ChoiceVariadic<T extends Enum> extends Variadic with ChoiceValidated<T> {
-  new({super.description, required List<T> choices})
-    : choices = List.unmodifiable(choices);
+  const new({super.description, required this.choices});
   @override
   final List<T> choices;
 }
@@ -1564,7 +1541,7 @@ final class _RequiredDoubleOption extends RequiredOption<double>
 
 /// An optional named enum value that reads as `null` when omitted.
 ///
-/// Choices are copied into an immutable, nonempty list with unique spellings.
+/// Choices are retained directly; registration checks nonempty unique spellings.
 /// Matching is exact and case-sensitive; see [MambaEnumValue] for custom text.
 ///
 /// Register the enum declaration, then read an enum member rather than parsing
@@ -1594,13 +1571,13 @@ final class _RequiredDoubleOption extends RequiredOption<double>
 final class ChoiceOption<T extends Enum> extends SingleOption<T?>
     with ChoiceValidated<T>
     implements OptionalInput<T> {
-  new(
+  const new(
     super.name, {
-    required List<T> choices,
+    required this.choices,
     super.short,
     super.description,
     super.hidden,
-  }) : choices = List.unmodifiable(choices);
+  });
 
   /// Declares an enum option that must be supplied using an offered spelling.
   static RequiredOption<T> required<T extends Enum>(
@@ -1640,13 +1617,13 @@ final class ChoiceOption<T extends Enum> extends SingleOption<T?>
 
 final class _RequiredChoiceOption<T extends Enum> extends RequiredOption<T>
     with ChoiceValidated<T> {
-  new(
+  const new(
     super.name, {
-    required List<T> choices,
+    required this.choices,
     super.short,
     super.description,
     super.hidden,
-  }) : choices = List.unmodifiable(choices);
+  });
 
   @override
   final List<T> choices;
@@ -1661,14 +1638,14 @@ sealed class DefaultedOption<T> extends SingleOption<T>
 final class _DefaultedChoiceOption<T extends Enum> extends DefaultedOption<T>
     with ChoiceValidated<T>
     implements DefaultValue<T> {
-  new(
+  const new(
     super.name, {
-    required List<T> choices,
+    required this.choices,
     required this.defaultValue,
     super.short,
     super.description,
     super.hidden,
-  }) : choices = List.unmodifiable(choices);
+  });
 
   @override
   final List<T> choices;
@@ -1713,7 +1690,7 @@ sealed class RequiredRepeatableOption<T> extends Option<List<T>>
       List.unmodifiable([...?existing as List<T>?, value as T]);
 }
 
-/// A named list with an immutable default used only when omitted.
+/// A named list retaining its fallback directly, frozen into an immutable parsed value.
 ///
 /// Explicit occurrences replace, rather than extend, the default list. An empty
 /// default is allowed and remains a readable, non-null immutable list.
@@ -1722,13 +1699,16 @@ sealed class DefaultedRepeatableOption<T> extends Option<List<T>>
         DefaultedInput<List<T>>,
         RepeatableOptionDefinition,
         DefaultValue<List<T>> {
-  new(
+  const new(
     super.name, {
-    required List<T> defaultValue,
+    required this.defaultValue,
     super.short,
     super.description,
     super.hidden,
-  }) : defaultValue = List.unmodifiable(defaultValue);
+  });
+
+  /// Freezes a retained fallback only when producing a parsed result.
+  List<T> freezeDefaultValue() => List.unmodifiable(defaultValue);
 
   @override
   final List<T> defaultValue;
@@ -1852,7 +1832,7 @@ final class RepeatableFolderPathOption extends RepeatableOption<String>
     hidden: hidden,
   );
 
-  /// Copies and validates a fallback list; explicit occurrences replace it.
+  /// Retains a fallback list, validated at registration; explicit occurrences replace it.
   static DefaultedRepeatableOption<String> withDefault(
     String name, {
     required List<String> defaultValue,
@@ -1933,7 +1913,7 @@ final class RepeatablePathOption extends RepeatableOption<String>
     hidden: hidden,
   );
 
-  /// Uses a defensively copied fallback, checked by the registry.
+  /// Uses a retained fallback, checked by the registry and frozen when parsed.
   ///
   /// Explicit occurrences replace the whole fallback rather than extending it.
   /// Empty defaults are allowed; duplicates are rejected when [unique] is true.
@@ -2016,7 +1996,7 @@ final class RepeatableUrlOption extends RepeatableOption<UrlValue>
     hidden: hidden,
   );
 
-  /// Uses a defensively copied list of already validated URL values.
+  /// Retains a list of already validated URLs, frozen when producing parsed values.
   ///
   /// Explicit occurrences replace the whole fallback. Empty defaults are
   /// allowed; duplicates are rejected when [unique] is true.
@@ -2442,14 +2422,14 @@ final class _RequiredRepeatableDoubleOption
 /// ```
 final class RepeatableChoiceOption<T extends Enum> extends RepeatableOption<T>
     with ChoiceValidated<T> {
-  new(
+  const new(
     super.name,
-    List<T> choices, {
+    this.choices, {
     super.short,
     super.description,
     super.hidden,
     this.unique = false,
-  }) : choices = List.unmodifiable(choices);
+  });
 
   /// Declares an enum list requiring at least one offered choice.
   ///
@@ -2501,15 +2481,15 @@ final class RepeatableChoiceOption<T extends Enum> extends RepeatableOption<T>
 final class _DefaultedRepeatableChoiceOption<T extends Enum>
     extends DefaultedRepeatableOption<T>
     with ChoiceValidated<T> {
-  new(
+  const new(
     super.name,
-    List<T> choices, {
+    this.choices, {
     required super.defaultValue,
     super.short,
     super.description,
     super.hidden,
     this.unique = false,
-  }) : choices = List.unmodifiable(choices);
+  });
   @override
   final List<T> choices;
   @override
@@ -2519,14 +2499,14 @@ final class _DefaultedRepeatableChoiceOption<T extends Enum>
 final class _RequiredRepeatableChoiceOption<T extends Enum>
     extends RequiredRepeatableOption<T>
     with ChoiceValidated<T> {
-  new(
+  const new(
     super.name,
-    List<T> choices, {
+    this.choices, {
     super.short,
     super.description,
     super.hidden,
     this.unique = false,
-  }) : choices = List.unmodifiable(choices);
+  });
 
   @override
   final List<T> choices;
@@ -2590,14 +2570,10 @@ abstract interface class PairedOptionsDefinition {
 /// ```
 final class PairedOptions<T extends Object>
     implements PairedOptionsDefinition, ParsedValue<Map<String, T>> {
-  new(List<PairOption<T>> options, {this.description})
-    : options = List.unmodifiable(options),
-      required = false;
+  const new(this.options, {this.description}) : required = false;
 
   /// Declares a group whose every member must be supplied.
-  new required(List<PairOption<T>> options, {this.description})
-    : options = List.unmodifiable(options),
-      required = true;
+  const new required(this.options, {this.description}) : required = true;
 
   @override
   final List<PairOption<T>> options;
@@ -2786,8 +2762,12 @@ final class PairDoubleOption extends PairOption<double>
 /// ```
 final class PairChoiceOption<T extends Enum> extends PairOption<T>
     with ChoiceValidated<T> {
-  new(super.name, {required List<T> choices, super.short, super.description})
-    : choices = List.unmodifiable(choices);
+  const new(
+    super.name, {
+    required this.choices,
+    super.short,
+    super.description,
+  });
   @override
   final List<T> choices;
 }
@@ -2963,17 +2943,12 @@ final class RepeatablePairDoubleOption extends RepeatablePairOption<double>
 /// ```
 final class SelectedOptions<T extends Object>
     implements PairedOptionsDefinition, ParsedValue<Map<String, T>> {
-  new(List<PairOption<T>> options, {this.description, this.single = false})
-    : options = List.unmodifiable(options),
-      required = false;
+  const new(this.options, {this.description, this.single = false})
+    : required = false;
 
   /// Declares a selection requiring at least one member, or exactly one if single.
-  new required(
-    List<PairOption<T>> options, {
-    this.description,
-    this.single = false,
-  }) : options = List.unmodifiable(options),
-       required = true;
+  const new required(this.options, {this.description, this.single = false})
+    : required = true;
 
   @override
   final String? description;
@@ -3054,12 +3029,7 @@ sealed class AccessorPrimitiveOption<T> extends Input<T>
 /// on `Executor` instead of on the command; reads still use the same leaf handles.
 final class AccessorListOption extends Input<Map<String, Object?>>
     implements AccessorOption {
-  new(
-    this.name,
-    List<AccessorOption> options, {
-    this.description,
-    this.hidden = false,
-  }) : options = List.unmodifiable(options);
+  const new(this.name, this.options, {this.description, this.hidden = false});
 
   @override
   final String name;
@@ -3355,8 +3325,7 @@ final class AccessorChoiceOption<T extends Enum>
     extends AccessorPrimitiveOption<T?>
     with ChoiceValidated<T>
     implements OptionalInput<T> {
-  new(super.name, {required List<T> choices, super.description})
-    : choices = List.unmodifiable(choices);
+  const new(super.name, {required this.choices, super.description});
 
   /// Declares an enum leaf requiring an explicitly supplied offered spelling.
   static RequiredAccessorOption<T> required<T extends Enum>(
@@ -3389,8 +3358,7 @@ final class AccessorChoiceOption<T extends Enum>
 final class _RequiredAccessorChoiceOption<T extends Enum>
     extends RequiredAccessorOption<T>
     with ChoiceValidated<T> {
-  new(super.name, {required List<T> choices, super.description})
-    : choices = List.unmodifiable(choices);
+  const new(super.name, {required this.choices, super.description});
   @override
   final List<T> choices;
 }
@@ -3399,12 +3367,12 @@ final class _DefaultedAccessorChoiceOption<T extends Enum>
     extends DefaultedAccessorOption<T>
     with ChoiceValidated<T>
     implements DefaultValue<T> {
-  new(
+  const new(
     super.name, {
-    required List<T> choices,
+    required this.choices,
     required this.defaultValue,
     super.description,
-  }) : choices = List.unmodifiable(choices);
+  });
 
   @override
   final List<T> choices;
@@ -3430,7 +3398,9 @@ typedef ValueOf = T Function<T>(ParsedValue<T> input);
 ///
 /// Subclass this type and implement [name], [shortDescription], and [run]. Retain
 /// input declarations, register them in the constructor, and read those same
-/// handles through [ValueOf]. Input lists are copied into immutable collections.
+/// handles through [ValueOf]. Input lists are retained directly. Prefer const
+/// collections and do not mutate configuration after registration; registry
+/// construction validates it, but does not make a protective copy.
 /// Local inputs are not available to descendants; groups can propagate inputs.
 ///
 /// Command instances may be reused, but their mutable state and injected help
@@ -3479,7 +3449,7 @@ abstract class Command {
   /// Detailed help text, or `null` for no extended description.
   final String? longDescription;
 
-  /// Additional command spellings, copied into an immutable list.
+  /// Retained additional command spellings, validated at registration.
   final List<String>? aliases;
 
   /// Required positionals assigned before discretionary positionals.
@@ -3515,28 +3485,21 @@ abstract class Command {
   /// compatible overrides by declaration identity, not just matching names.
   final Map<String, List<String>>? conflicts;
 
-  /// Registers immutable copies of this command's input declarations.
-  new({
+  /// Retains supplied configuration directly; validation happens at registration.
+  /// Prefer const collections and do not mutate configuration after registration.
+  const new({
     this.longDescription,
-    List<String>? aliases,
-    List<MandatoryPositional<Object?>>? mandatoryPositionals,
-    List<DiscretionaryPositional<Object?>>? discretionaryPositionals,
+    this.aliases,
+    this.mandatoryPositionals,
+    this.discretionaryPositionals,
     this.variadic,
-    List<Flag<Object?>>? flags,
-    List<Option<Object?>>? options,
-    List<PairedOptionsDefinition>? pairedOptions,
-    List<SelectedOptions>? selectedOptions,
-    List<AccessorListOption>? accessors,
-    Map<String, List<String>>? conflicts,
-  }) : aliases = _copyList(aliases),
-       mandatoryPositionals = _copyList(mandatoryPositionals),
-       discretionaryPositionals = _copyList(discretionaryPositionals),
-       flags = _copyList(flags),
-       options = _copyList(options),
-       pairedOptions = _copyList(pairedOptions),
-       selectedOptions = _copyList(selectedOptions),
-       accessors = _copyList(accessors),
-       conflicts = _copyStringLists(conflicts);
+    this.flags,
+    this.options,
+    this.pairedOptions,
+    this.selectedOptions,
+    this.accessors,
+    this.conflicts,
+  });
 
   /// The canonical command spelling, without the application name.
   String get name;
@@ -3582,7 +3545,7 @@ abstract class GroupCommand extends Command {
   /// Propagated options available to this group and all descendants.
   final List<Option<Object?>>? inheritedOptions;
 
-  /// The immutable list of immediate child commands.
+  /// The retained list of immediate child commands.
   final List<Command> commands;
 
   /// The help machinery the executor assigns before it runs this group.
@@ -3595,7 +3558,7 @@ abstract class GroupCommand extends Command {
   /// given.
   GroupHelp? help;
   new(
-    List<Command> commands, {
+    this.commands, {
     List<String>? defaultSubCommandPath,
     super.aliases,
     List<Flag<Object?>>? propagatedFlags,
@@ -3610,18 +3573,17 @@ abstract class GroupCommand extends Command {
     super.selectedOptions,
     super.accessors,
     super.conflicts,
-  }) : commands = List.unmodifiable(commands),
-       inheritedFlags = _copyList(propagatedFlags),
-       inheritedOptions = _copyList(propagatedOptions),
-       defaultSubCommandPath = _copyPath(defaultSubCommandPath);
-  static List<String>? _copyPath(List<String>? path) {
+  }) : inheritedFlags = propagatedFlags,
+       inheritedOptions = propagatedOptions,
+       defaultSubCommandPath = _validatePath(defaultSubCommandPath);
+  static List<String>? _validatePath(List<String>? path) {
     if (path == null) return null;
     if (path.isEmpty || path.any((part) => part.isEmpty)) {
       throw MambaRegistryError(
         'defaultSubCommandPath must contain command names',
       );
     }
-    return List.unmodifiable(path);
+    return path;
   }
 
   /// Calls a descendant's [Command.run] directly using the supplied reader.

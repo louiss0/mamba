@@ -11,6 +11,11 @@ see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
 
 ### Breaking
 
+- Retain supplied declaration/application configuration lists instead of copying
+  them. Validate at registration; callers must not mutate them afterwards.
+  Parsed results and generated snapshots remain immutable. Repeated positional
+  cardinality validation moves from constructors to registration, enabling const
+  declarations.
 - Make help (`--help` / `-h`) and version (`--version` / `-v`) intrinsic parser
   controls. Remove `MambaBuiltInFlags.help` and `.version`; low-level consumers
   read `ParsedArguments.help` and `.version` instead. Their spellings are

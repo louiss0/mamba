@@ -601,7 +601,12 @@ final class Parser {
   void _addDefaults(CommandRegistry registry, Map<Object, Object?> values) {
     for (final option in registry.applicableOptions) {
       if (option case DefaultValue(defaultValue: final value)) {
-        values.putIfAbsent(option, () => value);
+        values.putIfAbsent(
+          option,
+          () => option is DefaultedRepeatableOption
+              ? option.freezeDefaultValue()
+              : value,
+        );
       }
     }
     void access(AccessorOption input) {

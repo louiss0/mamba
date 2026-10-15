@@ -1856,14 +1856,6 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
     };
   }
 
-  /** Returns the Carapace action for a value-bearing option based on valueType. */
-  String? _carapaceAction(String valueType) => switch (valueType) {
-        'file' => r'$files',
-        'folder' => r'$directories',
-        'url' => r'$carapace.net.http.Urls',
-        _ => null,
-      };
-
   /// Builds the ordered Carapace key for one named input.
   String _inputKey({
     required String name,

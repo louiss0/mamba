@@ -28,13 +28,11 @@ extension ClixSpinnerWork on clix.Spinner {
 ///
 /// Text filters all choices case-insensitively; a number selects an entry from
 /// the displayed list. A blank line or an empty choice list returns `null`.
+/// The supplied options list is retained directly, not copied.
 final class ClixSelector({
   required final String prompt,
-  required List<String> options,
+  required final List<String> options,
 }) extends clix.Prompt<String?> {
-  /// A retained, immutable copy of the choices to search and display.
-  final List<String> options = List.unmodifiable(options);
-
   @override
   Future<String?> run(clix.CliIO io, clix.CliTheme theme) async {
     if (options.isEmpty) return null;

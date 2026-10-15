@@ -416,26 +416,18 @@ final class CommandRegistry {
     List<Flag<Object?>>? publishedFlags,
     List<Option<Object?>>? publishedOptions,
     List<AccessorListOption>? publishedAccessors,
-  }) : flags = List.unmodifiable(flags ?? const []),
-       options = List.unmodifiable(options ?? const []),
-       pairedOptionGroups = List.unmodifiable(pairedOptions ?? const []),
-       selectedOptions = List.unmodifiable(selectedOptions ?? const []),
-       _declaredConflicts = Map<String, List<String>>.unmodifiable({
-         for (final entry
-             in (conflicts ?? const <String, List<String>>{}).entries)
-           entry.key: List<String>.unmodifiable(entry.value),
-       }),
-       mandatoryPositionals = List.unmodifiable(
-         mandatoryPositionals ?? const [],
-       ),
-       discretionaryPositionals = List.unmodifiable(
-         discretionaryPositionals ?? const [],
-       ),
-       accessors = List.unmodifiable(accessors ?? const []),
-       publishedFlags = List.unmodifiable(publishedFlags ?? const []),
-       publishedOptions = List.unmodifiable(publishedOptions ?? const []),
-       publishedAccessors = List.unmodifiable(publishedAccessors ?? const []),
-       commands = List.unmodifiable(commands ?? const []) {
+  }) : flags = flags ?? const [],
+       options = options ?? const [],
+       pairedOptionGroups = pairedOptions ?? const [],
+       selectedOptions = selectedOptions ?? const [],
+       _declaredConflicts = conflicts ?? const {},
+       mandatoryPositionals = mandatoryPositionals ?? const [],
+       discretionaryPositionals = discretionaryPositionals ?? const [],
+       accessors = accessors ?? const [],
+       publishedFlags = publishedFlags ?? const [],
+       publishedOptions = publishedOptions ?? const [],
+       publishedAccessors = publishedAccessors ?? const [],
+       commands = commands ?? const [] {
     _validateEffectiveSpellings();
     _effectiveConflictEdges;
   }
@@ -661,7 +653,8 @@ final class CommandRegistry {
   /// Builds and validates an application root and all its descendants.
   ///
   /// Root [flags], [options], and [accessors] apply at every command scope.
-  /// Collections are defensively copied. Names, aliases, reserved spellings,
+  /// Supplied configuration collections are retained directly and must not be
+  /// mutated after registration. Names, aliases, reserved spellings,
   /// collisions, defaults, bounds, steps, groups, and conflicts are validated.
   /// [defaultCommandPath] is relative to the root and may use command aliases.
   ///
@@ -700,9 +693,7 @@ final class CommandRegistry {
     );
     final registry = CommandRegistry._(
       name: name,
-      defaultCommandPath: defaultCommandPath == null
-          ? null
-          : List.unmodifiable(defaultCommandPath),
+      defaultCommandPath: defaultCommandPath,
       shortDescription: shortDescription,
       longDescription: longDescription,
       flags: flags,
@@ -1108,7 +1099,9 @@ final class CommandRegistry {
     return RegistryCommand(
       name: record.name,
       description: record.description,
-      aliases: registry.commandAliases,
+      aliases: registry.commandAliases == null
+          ? null
+          : List.unmodifiable(registry.commandAliases!),
       commands: record.commands,
       variadic: record.variadic,
       positionals: record.positionals,
@@ -1447,11 +1440,16 @@ final class CommandRegistry {
       validateChoices(input);
     }
     for (final positional in [...?mandatory, ...?discretionary]) {
-      if (positional is! RepeatedPositionalDefinition ||
-          positional is! DefaultValue) {
-        continue;
-      }
+      if (positional is! RepeatedPositionalDefinition) continue;
       final repeated = positional as RepeatedPositionalDefinition;
+      if (repeated.times <= 0) {
+        throw MambaRegistryError.value(
+          repeated.times,
+          'times',
+          'must be positive',
+        );
+      }
+      if (positional is! DefaultValue) continue;
       final defaults = (positional as DefaultValue).defaultValue;
       if (defaults is List && defaults.length > repeated.times) {
         throw MambaRegistryError(

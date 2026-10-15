@@ -23,6 +23,11 @@ final class RecordingSpinner() extends Spinner {
 }
 
 void main() {
+  test('selector retains the supplied choices instead of copying them', () {
+    final choices = ['one', 'two'];
+    final selector = ClixSelector(prompt: 'Pick.', options: choices);
+    expect(identical(selector.options, choices), isTrue);
+  });
   test(
     'selector chooses an option by its displayed number without raw input',
     () async {

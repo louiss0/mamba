@@ -292,6 +292,20 @@ Mamba receives already-tokenized arguments. Quote paths containing spaces and
 URLs containing shell metacharacters as required by your shell; a parser cannot
 reconstruct input the shell already split or expanded.
 
+### Configuration ownership
+
+Declarations and application configuration retain supplied lists rather than
+copying them: choices, defaults, group/accessor members, aliases,
+commands, input lists, and default command paths. Registry construction validates
+those lists. Prefer `const` lists and **do not mutate configuration after
+registration**; later mutations are not automatically revalidated. A `const`
+constructor called without `const` can still retain a mutable caller-owned list.
+
+Generated registry snapshots and parsed result collections remain immutable.
+In particular, fallback lists are frozen when producing parsed values—not when
+constructing the declaration. Repeated positional cardinality is validated at
+registration so declarations can also be const.
+
 ### Input types
 
 | Input | Use |

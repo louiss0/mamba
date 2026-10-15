@@ -5,6 +5,21 @@ record the behavior introduced in those releases; where superseded, follow the
 1.0.0 guidance instead. Package versions and publication are not changed by
 this guide.
 
+## 1.0.0: retained declaration and application configuration
+
+Caller-supplied lists are validated, not defensively copied: choice/default lists,
+group/accessor members, aliases, command/input lists, propagated inputs,
+default command paths, and executor configuration. Conflict configuration is
+also retained directly, including its member lists. Prefer const collections;
+do not mutate configuration after registration. Validation is not a guarantee
+against subsequent external mutation.
+
+Parsed results and generated registry snapshots remain immutable. List defaults
+are frozen when producing parsed values instead of at declaration construction.
+Repeated positional `times` is now validated by `CommandRegistry.create` or
+`Executor` construction, not by the positional constructor. Existing invalid
+cardinalities still fail before execution, while constructors can be const.
+
 ## 1.0.0: application-only main library exports
 
 `package:mamba/mamba.dart` exports command/input authoring, `ValueOf`,
