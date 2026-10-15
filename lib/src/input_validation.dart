@@ -4,6 +4,12 @@ bool matchesEntireValue(RegExp regex, String value) {
   return match != null && match.start == 0 && match.end == value.length;
 }
 
+final _fileSuffix = RegExp(r'\.[A-Za-z0-9._+-]+');
+
+/// Completion suffixes require a leading dot and a nonempty, literal suffix.
+bool isValidFileSuffix(String suffix) =>
+    matchesEntireValue(_fileSuffix, suffix);
+
 bool followsNumericStep(num value, num origin, num step) {
   final increments = (value.toDouble() - origin.toDouble()) / step;
   return increments.isFinite &&

@@ -5,10 +5,38 @@ record the behavior introduced in those releases; where superseded, follow the
 1.0.0 guidance instead. Package versions and publication are not changed by
 this guide.
 
+## 1.0.0: typed file/folder/URL positionals and suffix completion
+
+Use `FilePathPositional`, `FolderPathPositional`, or `UrlPositional` for required
+positionals, and their `.optional` / `.withDefault` factories for discretionary
+positionals. Repeated counterparts are `RepeatedFilePathPositional`,
+`RepeatedFolderPathPositional`, and `RepeatedUrlPositional`; they share the option
+families' validation, typed outputs, immutable defaults/lists, and exact-text
+uniqueness, with a finite positional `times` maximum.
+
+File options and positionals accept `suffixes: ['.txt', '.md']` for Carapace
+suggestions, emitted as `$files([.txt, .md])`. An empty array offers all files.
+Suffixes do not restrict manually supplied values. File option and positional
+constructors retain suffixes directly and can be const. A leading dot is mandatory:
+use `.txt`, `.mod`, or `.tar.gz`; `txt`, `go.mod`, and a lone `.` are rejected
+at registration. Manual Carapace records follow the same rule at conversion.
+
+Prepared options are factory methods in `MambaPreparedOptions` (in
+`prepared_flags.dart`): `.file(suffixes: [...])`, `.folder()`, `.url()`. Retain
+each result and register it explicitly. The shorts are `-f`, `-F`, `-u`.
+Existing `MambaPreparedFlags.dryRun` and `.verbose` remain unchanged.
+
+Manually constructed `RegistryOption` records now include nullable `suffixes`.
+`RegistryPositional` records include `valueType`, nullable `suffixes`, and nullable
+`unique`; prefer `CommandRegistry.toRecord()` to constructing records manually.
+Carapace value-taking flags now use `=` whether the declaration is optional or
+required, with `!` separately marking required presence; regenerate checked-in
+specs. URL default display text is no longer sent to native flag state.
+
 ## 1.0.0: retained declaration and application configuration
 
 Caller-supplied lists are validated, not defensively copied: choice/default lists,
-group/accessor members, aliases, command/input lists, propagated inputs,
+suffixes, group/accessor members, aliases, command/input lists, propagated inputs,
 default command paths, and executor configuration. Conflict configuration is
 also retained directly, including its member lists. Prefer const collections;
 do not mutate configuration after registration. Validation is not a guarantee

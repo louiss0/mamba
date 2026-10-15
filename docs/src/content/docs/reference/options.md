@@ -99,11 +99,23 @@ ChoiceOption.withDefault(
 
 Generic factories infer their type from `choices` and `defaultValue`.
 
-### `PathOption`
+### `FilePathOption` and `FolderPathOption`
 
-`PathOption('file')` reads as `String?`; `.required('file')` reads as `String`.
-`.withDefault('file', defaultValue: './output')` validates its string fallback
-when the registry is created. No filesystem access or existence checks occur.
+`FilePathOption('file')` reads as `String?`; `.required('file')` reads as `String`.
+`.withDefault('file', defaultValue: './output.txt')` validates its string fallback
+when the registry is created. Files require a nonempty stem and extension;
+`report.txt` passes, while `README`, `.env` and `report.` fail. `FolderPathOption`
+uses the same optional/required/defaulted forms, but requires a trailing `/` or
+Windows `\`. No filesystem access or existence checks occur.
+
+Every file form accepts `suffixes: ['.txt', '.tar.gz']`. The list is retained
+without copying, so constructors can be const. An empty list means all files.
+Each suffix must start with a dot followed by at least one character, such as
+`.txt`, `.mod`, or `.tar.gz`. Suffixes like `txt`, `go.mod`, and a lone `.` are
+rejected at registration. The remaining characters must be ASCII letters, digits,
+dots, underscores, plus or minus. Carapace uses
+`$files([.txt, .tar.gz])` (a bracketed suffix array), or `$files` without filters.
+Suffixes constrain suggestions only, not argv or default validation.
 
 Paths retain their exact text: no trimming, quote stripping, separator changes,
 relative resolution or home/environment expansion. A drive prefix or leading
@@ -144,15 +156,38 @@ registry default display are `[URL]`; framework value-validation and duplicate
 errors do not echo the URL. Explicit `.original` and `.uri` access is not a safe
 logging API. Applications remain responsible for their own logging and output.
 
-`RepeatablePathOption` and `RepeatableUrlOption` provide optional, `.required`
-and `.withDefault` forms. Lists are immutable, defensively copy defaults, and
-preserve supply order. Omission reads as null, required lists need an occurrence,
+`RepeatableFilePathOption`, `RepeatableFolderPathOption`, and `RepeatableUrlOption`
+provide optional, `.required`
+and `.withDefault` forms. Parsed lists are immutable and preserve supply order;
+configured defaults are retained directly and frozen when parsed. Omission reads as null, required lists need an occurrence,
 and explicit values replace rather than extend default lists. `unique: true`
 rejects exact-text duplicates, not normalized path/resource equivalents.
 
-These are value options, not valueless flags. They do not add positional,
-accessor or dedicated Carapace completion producers. Mamba receives argv after
-shell tokenization: shell quoting/expansion is outside this parser contract.
+These are value options, not valueless flags. Matching positional families are
+`FilePathPositional`, `FolderPathPositional`, and `UrlPositional`: their constructors
+and `.required` factories are mandatory, while `.optional` and `.withDefault`
+create discretionary declarations. `RepeatedFilePathPositional`,
+`RepeatedFolderPathPositional`, and `RepeatedUrlPositional` support a positive
+finite `times` maximum, immutable lists, exact-text `unique`, and default
+replacement. Allocation follows declaration order, never validator matching.
+File positionals accept the same `suffixes` filters as file options.
+
+All declaration choice/default/member lists are retained, not copied. Registry
+construction validates them. Prefer const collections and do not mutate them
+after registration. Generated snapshots and parsed results remain immutable.
+
+`MambaPreparedOptions.file(suffixes: ['.txt'])`, `.folder()`, and `.url()` create
+optional declarations with conventional names and aliases: `--file` / `-f`,
+`--folder` / `-F`, and `--url` / `-u`. They live in `prepared_flags.dart` alongside
+`MambaPreparedFlags`. Retain and explicitly register the returned declarations;
+each call creates a fresh handle.
+
+Carapace folder suggestions use `$directories`; URLs use
+`$carapace.net.http.Urls`, an HTTP host/port editing aid rather than a full generic
+URL completer. Automatic URL defaults stay redacted and never become candidates.
+Navigation directories are hints, not valid final file values. These producers
+do not change other shell generators or add accessor families. Mamba receives
+argv after shell tokenization: shell quoting/expansion is outside this parser contract.
 
 ## Repeatable options
 

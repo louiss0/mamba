@@ -13,13 +13,16 @@ void choicePositional() {
 void defaultedChoice() {
   {{docs/src/content/docs/reference/arguments.md#5}}
 }
-void repeatedPositional(ValueOf valueOf) {
+void typedPathAndUrlPositionals() {
   {{docs/src/content/docs/reference/arguments.md#6}}
 }
-void repeatedChoice() {
+void repeatedPositional(ValueOf valueOf) {
   {{docs/src/content/docs/reference/arguments.md#7}}
 }
-void variadics() {
+void repeatedChoice() {
   {{docs/src/content/docs/reference/arguments.md#8}}
+}
+void variadics() {
   {{docs/src/content/docs/reference/arguments.md#9}}
+  {{docs/src/content/docs/reference/arguments.md#10}}
 }

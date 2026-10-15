@@ -258,15 +258,17 @@ fails.
 
 ### Filesystem paths and hosted URLs
 
-Use `PathOption('file')` for a path read as `String?`, or
-`PathOption.required('file')` for `String`. The path is preserved exactly, with
+Use `FilePathOption('file')` for a file path read as `String?`, or
+`FilePathOption.required('file')` for `String`. A file needs a nonempty filename
+stem and extension (`report.txt`, not `README` or `.env`). Use `FolderPathOption`
+for folders ending in `/` (or `\` for Windows paths). The path is preserved exactly, with
 no existence check, normalization, quote stripping or home/environment expansion.
 Windows drive prefixes and leading backslashes select Windows syntax; otherwise
 `/`, `./` and `../` select POSIX, then a backslash selects Windows, with POSIX as
 the fallback. Inference is host-independent, not proof of intent: a bare `CON`
 is POSIX while `C:\\CON` is rejected as an ordinary Windows device name.
 Ordinary Windows and extended drive/UNC filesystem paths are supported, not raw
-device namespaces. `PathOption.withDefault` validates its string at registration.
+device namespaces. The `.withDefault` factories validate their strings at registration.
 
 Use `UrlOption('url')` for `UrlValue?` or `UrlOption.required('url')` for
 `UrlValue`. URLs require an explicit scheme and nonempty ASCII DNS-style host
@@ -282,11 +284,36 @@ for components; `.toString()` and registry default displays deliberately return
 `.uri` as sensitive data. `UrlOption.withDefault` takes an already validated
 `UrlValue`, not unchecked text.
 
-`RepeatablePathOption` and `RepeatableUrlOption` also offer `.required` and
+`RepeatableFilePathOption`, `RepeatableFolderPathOption`, and `RepeatableUrlOption`
+also offer `.required` and
 `.withDefault`. Lists are immutable and ordered; omission is null unless a
 required/defaulted form is used. Explicit occurrences replace default lists.
 `unique: true` rejects exact-text duplicates without case or URI normalization.
-No file/URL-specific completion producers are added yet, including for Carapace.
+The same semantics are available as `FilePathPositional`, `FolderPathPositional`,
+and `UrlPositional`. Their constructors (and `.required` factories) are mandatory;
+`.optional` and `.withDefault` create discretionary declarations. The
+`RepeatedFilePathPositional`, `RepeatedFolderPathPositional`, and
+`RepeatedUrlPositional` families add a positive finite `times` maximum, immutable
+lists, default replacement, and optional exact-text `unique` checks.
+
+All file option and positional forms retain the supplied `suffixes` list,
+for example `suffixes: ['.txt', '.tar.gz']`. Their constructors can be `const`.
+An empty list offers all files. **Every suffix must start with a dot**, followed
+by at least one character: use `.txt`, `.mod`, or `.tar.gz`, not `txt` or `go.mod`.
+The remaining characters must be ASCII letters, digits, dots, underscores, plus
+or minus. Invalid suffixes are rejected at registration. **They filter completion suggestions only**, not
+manually supplied values or defaults. Carapace emits `$files([.txt, .tar.gz])`,
+with the required bracketed array syntax, or `$files` without filters. Folders
+use `$directories`; URLs use `$carapace.net.http.Urls`. URL discovery is an HTTP
+host/port editing aid, not complete validation or discovery for every accepted
+URL scheme. Directory navigation candidates may be incomplete file inputs.
+Other shell generators do not gain these dynamic producers.
+
+`MambaPreparedOptions` lives alongside `MambaPreparedFlags` in
+`package:mamba/prepared_flags.dart`; both are also exported by the main barrel.
+Retain and register `MambaPreparedOptions.file(suffixes: ['.txt'])` for
+`--file` / `-f`, `.folder()` for `--folder` / `-F`, and `.url()` for `--url` / `-u`.
+Each factory creates a fresh optional declaration; there are no automatic effects.
 
 Mamba receives already-tokenized arguments. Quote paths containing spaces and
 URLs containing shell metacharacters as required by your shell; a parser cannot
@@ -295,7 +322,7 @@ reconstruct input the shell already split or expanded.
 ### Configuration ownership
 
 Declarations and application configuration retain supplied lists rather than
-copying them: choices, defaults, group/accessor members, aliases,
+copying them: suffixes, choices, defaults, group/accessor members, aliases,
 commands, input lists, and default command paths. Registry construction validates
 those lists. Prefer `const` lists and **do not mutate configuration after
 registration**; later mutations are not automatically revalidated. A `const`
@@ -314,7 +341,9 @@ registration so declarations can also be const.
 | `NormalVariadic` / `ChoiceVariadic` | Validate values supplied after `--`. |
 | `BooleanFlag` / `CountFlag` | Valueless switches, aliases, bundles, and verbosity counts. |
 | `StringOption`, `IntOption`, `DoubleOption`, `ChoiceOption` | Typed named values with optional aliases, defaults, ranges, or validation. |
-| `PathOption` / `UrlOption` | Preserved filesystem paths and validated original-plus-URI URL values. |
+| `FilePathOption` / `FolderPathOption` / `UrlOption` | Preserved file/folder paths and validated original-plus-URI URLs. |
+| `FilePathPositional` / `FolderPathPositional` / `UrlPositional` | The same typed validation in positional order, with optional/defaulted forms. |
+| `RepeatedFilePathPositional` / `RepeatedFolderPathPositional` / `RepeatedUrlPositional` | Bounded, immutable typed positional lists. |
 | `Repeatable*Option` | Collect multiple values into typed lists. |
 | `PairedOptions` | Require members together and map them by option name. |
 | `SelectedOptions<T>` | Map selected pair options to an immutable `Map<String, T>`. |
@@ -619,7 +648,7 @@ It uses explicit export lists for ordinary application authoring:
 - `Command`, `GroupCommand`, typed input declarations and their handle types;
 - `ValueOf`, the typed callback used when implementing `Command.run`;
 - `Executor` and `MambaExecutor` for production invocation delivery;
-- `MambaPreparedFlags`, `MambaEnumValue`, and the built-in completion command;
+- `MambaPreparedFlags`, `MambaPreparedOptions`, `MambaEnumValue`, and the built-in completion command;
 - `HelpFormatter`, `MambaHelpFormatter`, their styled fragments, and `MambaColors`;
 - `ClixInput`, `ClixSelector`, `ClixDirectoryPicker`, and `ClixSpinnerWork`;
 - intentional Clix (excluding its colliding `Input` name), Chalk, and YAML

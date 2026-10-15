@@ -754,7 +754,15 @@ final class Parser {
         final available = source.length - index - reserved;
         while (collected.length < available &&
             collected.length < definition.times) {
-          collected.add(_positionalValue(positional, source[index]));
+          final value = _positionalValue(positional, source[index]);
+          if (positional is PositionalUniqueness &&
+              (positional as PositionalUniqueness).unique &&
+              collected.contains(value)) {
+            throw MambaParseException(
+              'Duplicate value for ${positional.name}.',
+            );
+          }
+          collected.add(value);
           index++;
         }
         if (collected.isEmpty && positional is DefaultValue) {
@@ -911,6 +919,19 @@ final class Parser {
   }
 
   Object _positionalValue(Positional<Object?> input, String value) {
+    if (input is UrlValidated) {
+      try {
+        return UrlValue.parse(value);
+      } on FormatException {
+        throw MambaParseException('Invalid URL for ${input.name}.');
+      }
+    }
+    if (input is PathValidated) {
+      if (!(input as PathValidated).acceptsPath(value)) {
+        throw MambaParseException('Invalid path for ${input.name}.');
+      }
+      return value;
+    }
     if (input is ChoiceValidated) {
       return _choice(input as ChoiceValidated, value);
     }

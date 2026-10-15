@@ -121,6 +121,68 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('Typed positional allocation', () {
+    test(
+      'reserves following required tokens and keeps trailing args separate',
+      () {
+        final files = RepeatedFilePathPositional('files', times: 3);
+        final url = UrlPositional('url');
+        final input = parser(mandatory: [files, url]);
+        final result = input.parse([
+          'a.txt',
+          'b.txt',
+          'https://example.com',
+          '--',
+          'forward.txt',
+        ]);
+        final List<String> values = result.$2(files);
+        final UrlValue endpoint = result.$2(url);
+        expect(values, ['a.txt', 'b.txt']);
+        expect(endpoint.original, 'https://example.com');
+        expect(
+          () => input.parse(['a.txt', '--', 'https://example.com']),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+    test(
+      'does not use suffixes to discover a repeated positional boundary',
+      () {
+        final files = RepeatedFilePathPositional(
+          'files',
+          times: 2,
+          suffixes: ['.txt'],
+        );
+        final folder = FolderPathPositional('folder');
+        final input = parser(mandatory: [files, folder]);
+        expect(input.parse(['a.json', 'b.md', 'output/']).$2(files), [
+          'a.json',
+          'b.md',
+        ]);
+        expect(
+          () => input.parse(['output/', 'a.txt']),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+    test('URLs retain exact equality and secret-safe duplicate errors', () {
+      final urls = RepeatedUrlPositional('urls', times: 3, unique: true);
+      final input = parser(mandatory: [urls]);
+      const first = 'https://example.com/?q=fixture-private';
+      const distinct = 'https://EXAMPLE.com/?q=fixture-private';
+      expect(input.parse([first, distinct]).$2(urls).length, 2);
+      expect(
+        () => input.parse([first, first]),
+        throwsA(
+          isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            isNot(contains('fixture-private')),
+          ),
+        ),
+      );
+    });
+  });
   test('overflowing numeric step arithmetic reports an ordinary validation failure', () {
     final option = DoubleOption('ratio', min: -1e308, max: 1e308, step: 1e308);
     final registry = CommandRegistry.create('app', 'App.', options: [option]);

@@ -91,6 +91,45 @@ final format = ChoicePositional.withDefault(
 
 Generic factories infer their type from `choices` and `defaultValue`.
 
+## File, folder, and URL positionals
+
+`FilePathPositional` returns an unchanged extension-bearing `String`;
+`FolderPathPositional` returns an unchanged separator-terminated `String`;
+`UrlPositional` returns a validated `UrlValue`. They share the lexical rules,
+secret-safe errors, and no-filesystem/no-network parsing contract of their
+[named options](../options/).
+
+```dart
+final inputFile = FilePathPositional('input', suffixes: ['.txt', '.md']);
+final outputFolder = FolderPathPositional.optional('output');
+final endpoint = UrlPositional.withDefault(
+  'endpoint', defaultValue: UrlValue.parse('https://example.com'),
+);
+```
+
+Constructors and `.required` factories create mandatory declarations. `.optional`
+creates nullable discretionary declarations; `.withDefault` creates non-null
+ones. File defaults are strings validated at registry creation; URL defaults
+must already be `UrlValue` instances. URL default displays remain `[URL]`.
+
+`RepeatedFilePathPositional`, `RepeatedFolderPathPositional`, and
+`RepeatedUrlPositional` support all three forms, positive finite `times` maxima,
+immutable lists, and `unique: true` for exact-original-text duplicate rejection.
+Explicit tokens replace default lists rather than extending them.
+
+File positionals retain the same supplied `suffixes` list as file options.
+Each suffix requires a leading dot and at least one following character, such as
+`.txt` or `.tar.gz`. Their constructors can be const; validation happens when
+the registry is created.
+Choices, defaults, and other declaration lists are also retained without copying.
+Prefer const lists and do not mutate them after registration. Parsed result lists
+remain immutable, including defaults. Repeated `times` validity is checked at
+registration rather than construction.
+Suffixes filter Carapace suggestions only, never parsing or token allocation.
+Carapace emits `$files([.txt, .md])`; folders use `$directories`, URLs use
+`$carapace.net.http.Urls`. These are editing/navigation aids, not substitutes
+for parser validation.
+
 ## Repeated positionals
 
 `RepeatedStringPositional` and `RepeatedChoicePositional<T>` allocate at most

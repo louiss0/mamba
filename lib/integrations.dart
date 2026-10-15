@@ -35,6 +35,7 @@ RegistryOption _accessorOption(RegistryAccessorValue accessor, String name) => (
   max: null,
   step: null,
   pairedOptions: null,
+  suffixes: null,
 );
 
 /// Encodes a name for use inside a generated identifier.
@@ -1625,7 +1626,7 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
           takesValue: false,
         ),
         flag.description,
-        defaultValue: booleanFlag && flag.defaultValue == true ? true : null,
+        defaultValue: booleanFlag && flag.defaultValue == true ? 'true' : null,
       );
       if (booleanFlag && flag.negatable == true) {
         placeEntry(
@@ -1664,7 +1665,7 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
           takesValue: true,
         ),
         description ?? option.description,
-        defaultValue: option.defaultValue,
+        defaultValue: option.valueType == 'url' ? null : option.defaultValue,
       );
     }
 
@@ -1805,33 +1806,48 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
     if (positionals != null) {
       for (final positionalValue in positionals) {
         final positional = positionalValue;
-        final values = _stringList(positional.choices);
+        final action = _carapaceAction(
+          positional.valueType,
+          positional.suffixes,
+        );
+        final values = action == null
+            ? _stringList(positional.choices)
+            : [action];
         for (var slot = 0; slot < positional.slots; slot++) {
           positionalChoices.add(values);
         }
       }
     }
 
-    final options = command.options;
-    if (options != null) {
-      for (final entry in options) {
-        final option = entry;
-        switch (option.valueType) {
-          case 'choice':
-            flagChoices[entry.name] = _stringList(option.choices);
-          case 'int':
-            final min = option.min;
-            final max = option.max;
-            if (min is num && max is num) {
-              flagChoices[entry.name] = [
-                r'$carapace.number.Range({start: '
-                    '$min, end: $max})',
-              ];
-            }
-          case 'double':
-            final values = _steppedDoubleValuesFor(option);
-            if (values.isNotEmpty) flagChoices[entry.name] = values;
-        }
+    final options = _mergeOptions([
+      ...?command.persistentOptions,
+      ...?command.options,
+    ]);
+    for (final option in options) {
+      final entry = option;
+      final action = _carapaceAction(option.valueType, option.suffixes);
+      if (action != null) {
+        flagChoices[option.name] = [action];
+        continue;
+      }
+      // Register an empty local action too, so a plain override cannot inherit
+      // a stale file/folder producer from its parent.
+      flagChoices[option.name] = [];
+      switch (option.valueType) {
+        case 'choice':
+          flagChoices[entry.name] = _stringList(option.choices);
+        case 'int':
+          final min = option.min;
+          final max = option.max;
+          if (min is num && max is num) {
+            flagChoices[entry.name] = [
+              r'$carapace.number.Range({start: '
+                  '$min, end: $max})',
+            ];
+          }
+        case 'double':
+          final values = _steppedDoubleValuesFor(option);
+          if (values.isNotEmpty) flagChoices[entry.name] = values;
       }
     }
 
@@ -1856,6 +1872,24 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
     };
   }
 
+  /// Uses the upstream variadic macro's bracketed suffix-array syntax.
+  String? _carapaceAction(String valueType, List<String>? suffixes) {
+    if (valueType == 'file' && suffixes != null && suffixes.isNotEmpty) {
+      if (suffixes.any((suffix) => !validation.isValidFileSuffix(suffix))) {
+        throw MambaIntegrationException(
+          'File completion suffixes must start with a leading dot followed by a nonempty literal suffix.',
+        );
+      }
+      return '\$files([${suffixes.join(', ')}])';
+    }
+    return switch (valueType) {
+      'file' => r'$files',
+      'folder' => r'$directories',
+      'url' => r'$carapace.net.http.Urls',
+      _ => null,
+    };
+  }
+
   /// Builds the ordered Carapace key for one named input.
   String _inputKey({
     required String name,
@@ -1867,7 +1901,7 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
   }) =>
       '${short == null ? '' : '-$short, '}--$name'
       '${repeatable ? '*' : ''}'
-      '${takesValue ? (mandatory ? '!' : '?') : ''}'
+      '${takesValue && mandatory ? '!' : ''}'
       '${hidden ? '&' : ''}'
       '${takesValue ? '=' : ''}';
 

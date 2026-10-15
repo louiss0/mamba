@@ -180,6 +180,14 @@ mixin PathValidated {
 ///
 /// Not exported by `package:mamba/mamba.dart`.
 mixin FilePathValidated implements PathValidated {
+  /// Literal case-sensitive suffix filters for completion, not parsing.
+  /// An empty list offers all files. Each suffix must start with a dot and
+  /// contain at least one following character, for example `.txt` or `.tar.gz`.
+  /// Registry creation rejects suffixes without a leading dot.
+  /// The supplied list is retained, not copied. Prefer a const list and do not
+  /// mutate it after registration. The registry validates its entries.
+  List<String> get suffixes => const [];
+
   @override
   bool acceptsPath(String text) => PathValidated.isValidFilePath(text);
 }
@@ -733,6 +741,468 @@ final class _DefaultedRepeatedChoicePositional<T extends Enum>
       List.unmodifiable(values.cast<T>());
 }
 
+/// A required extension-bearing file path, preserved exactly like [FilePathOption].
+///
+/// [suffixes] filters Carapace suggestions only, never manually supplied values.
+/// Use [optional] or [withDefault] for discretionary declarations.
+final class FilePathPositional extends MandatoryPositional<String>
+    with FilePathValidated {
+  const new(super.name, {super.description, this.suffixes = const []});
+  @override
+  final List<String> suffixes;
+
+  /// Declares a required file positional, equivalent to the constructor.
+  static MandatoryPositional<String> required(
+    String name, {
+    String? description,
+    List<String> suffixes = const [],
+  }) => FilePathPositional(name, description: description, suffixes: suffixes);
+
+  /// Declares a file positional that reads as null when omitted.
+  static OptionalPositional<String> optional(
+    String name, {
+    String? description,
+    List<String> suffixes = const [],
+  }) => _OptionalFilePathPositional(
+    name,
+    description: description,
+    suffixes: suffixes,
+  );
+
+  /// Uses a fallback validated by the registry with the same rules as argv.
+  static DefaultedPositional<String> withDefault(
+    String name, {
+    required String defaultValue,
+    String? description,
+    List<String> suffixes = const [],
+  }) => _DefaultedFilePathPositional(
+    name,
+    defaultValue: defaultValue,
+    description: description,
+    suffixes: suffixes,
+  );
+}
+
+final class _OptionalFilePathPositional extends OptionalPositional<String>
+    with FilePathValidated {
+  const new(super.name, {super.description, this.suffixes = const []});
+  @override
+  final List<String> suffixes;
+}
+
+final class _DefaultedFilePathPositional extends DefaultedPositional<String>
+    with FilePathValidated
+    implements DefaultValue<String> {
+  const new(
+    super.name, {
+    required this.defaultValue,
+    super.description,
+    this.suffixes = const [],
+  });
+  @override
+  final String defaultValue;
+  @override
+  final List<String> suffixes;
+}
+
+/// A required separator-terminated folder path, following [FolderPathOption].
+final class FolderPathPositional extends MandatoryPositional<String>
+    with FolderPathValidated {
+  const new(super.name, {super.description});
+
+  /// Declares a required folder positional, equivalent to the constructor.
+  static MandatoryPositional<String> required(
+    String name, {
+    String? description,
+  }) => FolderPathPositional(name, description: description);
+
+  /// Declares a folder positional that reads as null when omitted.
+  static OptionalPositional<String> optional(
+    String name, {
+    String? description,
+  }) => _OptionalFolderPathPositional(name, description: description);
+
+  /// Uses a fallback validated by the registry with the same rules as argv.
+  static DefaultedPositional<String> withDefault(
+    String name, {
+    required String defaultValue,
+    String? description,
+  }) => _DefaultedFolderPathPositional(
+    name,
+    defaultValue: defaultValue,
+    description: description,
+  );
+}
+
+final class _OptionalFolderPathPositional extends OptionalPositional<String>
+    with FolderPathValidated {
+  const new(super.name, {super.description});
+}
+
+final class _DefaultedFolderPathPositional extends DefaultedPositional<String>
+    with FolderPathValidated
+    implements DefaultValue<String> {
+  const new(super.name, {required this.defaultValue, super.description});
+  @override
+  final String defaultValue;
+}
+
+/// A required hosted URL, returning a validated [UrlValue] like [UrlOption].
+///
+/// Original text is explicit raw data; automatic default displays are redacted.
+final class UrlPositional extends MandatoryPositional<UrlValue>
+    with UrlValidated {
+  const new(super.name, {super.description});
+
+  /// Declares a required URL positional, equivalent to the constructor.
+  static MandatoryPositional<UrlValue> required(
+    String name, {
+    String? description,
+  }) => UrlPositional(name, description: description);
+
+  /// Declares a URL positional that reads as null when omitted.
+  static OptionalPositional<UrlValue> optional(
+    String name, {
+    String? description,
+  }) => _OptionalUrlPositional(name, description: description);
+
+  /// Uses an already validated fallback from [UrlValue.parse].
+  static DefaultedPositional<UrlValue> withDefault(
+    String name, {
+    required UrlValue defaultValue,
+    String? description,
+  }) => _DefaultedUrlPositional(
+    name,
+    defaultValue: defaultValue,
+    description: description,
+  );
+}
+
+final class _OptionalUrlPositional extends OptionalPositional<UrlValue>
+    with UrlValidated {
+  const new(super.name, {super.description});
+}
+
+final class _DefaultedUrlPositional extends DefaultedPositional<UrlValue>
+    with UrlValidated
+    implements DefaultValue<UrlValue> {
+  const new(super.name, {required this.defaultValue, super.description});
+  @override
+  final UrlValue defaultValue;
+}
+
+/// Internal exact-value duplicate policy for typed repeated positionals.
+mixin PositionalUniqueness {
+  bool get unique;
+}
+
+/// A required immutable list of file paths, collecting one to [times] tokens.
+///
+/// Allocation follows [RepeatedPositional], not suffix or validator matching.
+/// [unique] rejects exact-text duplicates. Suffixes affect completion only.
+final class RepeatedFilePathPositional extends RepeatedPositional<String>
+    with FilePathValidated, PositionalUniqueness {
+  const new(
+    super.name, {
+    super.description,
+    super.times = 1,
+    this.unique = false,
+    this.suffixes = const [],
+  });
+  @override
+  final bool unique;
+  @override
+  final List<String> suffixes;
+
+  /// Declares a required file list, equivalent to the constructor.
+  static MandatoryPositional<List<String>> required(
+    String name, {
+    String? description,
+    int times = 1,
+    bool unique = false,
+    List<String> suffixes = const [],
+  }) => RepeatedFilePathPositional(
+    name,
+    description: description,
+    times: times,
+    unique: unique,
+    suffixes: suffixes,
+  );
+
+  /// Declares a bounded file list that reads as null when omitted.
+  static OptionalPositional<List<String>> optional(
+    String name, {
+    String? description,
+    int times = 1,
+    bool unique = false,
+    List<String> suffixes = const [],
+  }) => _OptionalRepeatedFilePathPositional(
+    name,
+    description: description,
+    times: times,
+    unique: unique,
+    suffixes: suffixes,
+  );
+
+  /// Retains a fallback list; parsed values are immutable and explicit tokens replace it.
+  static DefaultedPositional<List<String>> withDefault(
+    String name, {
+    required List<String> defaultValue,
+    String? description,
+    int times = 1,
+    bool unique = false,
+    List<String> suffixes = const [],
+  }) => _DefaultedRepeatedFilePathPositional(
+    name,
+    defaultValue: defaultValue,
+    description: description,
+    times: times,
+    unique: unique,
+    suffixes: suffixes,
+  );
+}
+
+final class _OptionalRepeatedFilePathPositional
+    extends OptionalPositional<List<String>>
+    with FilePathValidated, PositionalUniqueness
+    implements RepeatedPositionalDefinition {
+  const new(
+    super.name, {
+    super.description,
+    this.times = 1,
+    this.unique = false,
+    this.suffixes = const [],
+  });
+  @override
+  final int times;
+  @override
+  final bool unique;
+  @override
+  final List<String> suffixes;
+  @override
+  List<String> freezeValues(List<Object> values) =>
+      List.unmodifiable(values.cast<String>());
+}
+
+final class _DefaultedRepeatedFilePathPositional
+    extends DefaultedPositional<List<String>>
+    with FilePathValidated, PositionalUniqueness
+    implements RepeatedPositionalDefinition, DefaultValue<List<String>> {
+  const new(
+    super.name, {
+    required this.defaultValue,
+    super.description,
+    this.times = 1,
+    this.unique = false,
+    this.suffixes = const [],
+  });
+  @override
+  final List<String> defaultValue;
+  @override
+  final int times;
+  @override
+  final bool unique;
+  @override
+  final List<String> suffixes;
+  @override
+  List<String> freezeValues(List<Object> values) =>
+      List.unmodifiable(values.cast<String>());
+}
+
+/// A required immutable folder list with a finite [times] maximum.
+///
+/// Each token follows [FolderPathOption]; [unique] compares exact original text.
+final class RepeatedFolderPathPositional extends RepeatedPositional<String>
+    with FolderPathValidated, PositionalUniqueness {
+  const new(
+    super.name, {
+    super.description,
+    super.times = 1,
+    this.unique = false,
+  });
+  @override
+  final bool unique;
+
+  /// Declares a required folder list, equivalent to the constructor.
+  static MandatoryPositional<List<String>> required(
+    String name, {
+    String? description,
+    int times = 1,
+    bool unique = false,
+  }) => RepeatedFolderPathPositional(
+    name,
+    description: description,
+    times: times,
+    unique: unique,
+  );
+
+  /// Declares a bounded folder list that reads as null when omitted.
+  static OptionalPositional<List<String>> optional(
+    String name, {
+    String? description,
+    int times = 1,
+    bool unique = false,
+  }) => _OptionalRepeatedFolderPathPositional(
+    name,
+    description: description,
+    times: times,
+    unique: unique,
+  );
+
+  /// Retains a fallback list; parsed values are immutable and explicit tokens replace it.
+  static DefaultedPositional<List<String>> withDefault(
+    String name, {
+    required List<String> defaultValue,
+    String? description,
+    int times = 1,
+    bool unique = false,
+  }) => _DefaultedRepeatedFolderPathPositional(
+    name,
+    defaultValue: defaultValue,
+    description: description,
+    times: times,
+    unique: unique,
+  );
+}
+
+final class _OptionalRepeatedFolderPathPositional
+    extends OptionalPositional<List<String>>
+    with FolderPathValidated, PositionalUniqueness
+    implements RepeatedPositionalDefinition {
+  const new(
+    super.name, {
+    super.description,
+    this.times = 1,
+    this.unique = false,
+  });
+  @override
+  final int times;
+  @override
+  final bool unique;
+  @override
+  List<String> freezeValues(List<Object> values) =>
+      List.unmodifiable(values.cast<String>());
+}
+
+final class _DefaultedRepeatedFolderPathPositional
+    extends DefaultedPositional<List<String>>
+    with FolderPathValidated, PositionalUniqueness
+    implements RepeatedPositionalDefinition, DefaultValue<List<String>> {
+  const new(
+    super.name, {
+    required this.defaultValue,
+    super.description,
+    this.times = 1,
+    this.unique = false,
+  });
+  @override
+  final List<String> defaultValue;
+  @override
+  final int times;
+  @override
+  final bool unique;
+  @override
+  List<String> freezeValues(List<Object> values) =>
+      List.unmodifiable(values.cast<String>());
+}
+
+/// A required immutable URL list with a finite [times] maximum.
+///
+/// Each token returns [UrlValue]; [unique] compares exact original spellings.
+final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
+    with UrlValidated, PositionalUniqueness {
+  const new(
+    super.name, {
+    super.description,
+    super.times = 1,
+    this.unique = false,
+  });
+  @override
+  final bool unique;
+
+  /// Declares a required URL list, equivalent to the constructor.
+  static MandatoryPositional<List<UrlValue>> required(
+    String name, {
+    String? description,
+    int times = 1,
+    bool unique = false,
+  }) => RepeatedUrlPositional(
+    name,
+    description: description,
+    times: times,
+    unique: unique,
+  );
+
+  /// Declares a bounded URL list that reads as null when omitted.
+  static OptionalPositional<List<UrlValue>> optional(
+    String name, {
+    String? description,
+    int times = 1,
+    bool unique = false,
+  }) => _OptionalRepeatedUrlPositional(
+    name,
+    description: description,
+    times: times,
+    unique: unique,
+  );
+
+  /// Retains already validated defaults; parsed values are frozen and explicit tokens replace them.
+  static DefaultedPositional<List<UrlValue>> withDefault(
+    String name, {
+    required List<UrlValue> defaultValue,
+    String? description,
+    int times = 1,
+    bool unique = false,
+  }) => _DefaultedRepeatedUrlPositional(
+    name,
+    defaultValue: defaultValue,
+    description: description,
+    times: times,
+    unique: unique,
+  );
+}
+
+final class _OptionalRepeatedUrlPositional
+    extends OptionalPositional<List<UrlValue>>
+    with UrlValidated, PositionalUniqueness
+    implements RepeatedPositionalDefinition {
+  const new(
+    super.name, {
+    super.description,
+    this.times = 1,
+    this.unique = false,
+  });
+  @override
+  final int times;
+  @override
+  final bool unique;
+  @override
+  List<UrlValue> freezeValues(List<Object> values) =>
+      List.unmodifiable(values.cast<UrlValue>());
+}
+
+final class _DefaultedRepeatedUrlPositional
+    extends DefaultedPositional<List<UrlValue>>
+    with UrlValidated, PositionalUniqueness
+    implements RepeatedPositionalDefinition, DefaultValue<List<UrlValue>> {
+  const new(
+    super.name, {
+    required this.defaultValue,
+    super.description,
+    this.times = 1,
+    this.unique = false,
+  });
+  @override
+  final List<UrlValue> defaultValue;
+  @override
+  final int times;
+  @override
+  final bool unique;
+  @override
+  List<UrlValue> freezeValues(List<Object> values) =>
+      List.unmodifiable(values.cast<UrlValue>());
+}
+
 /// Validation for the separate raw arguments after the first `--` delimiter.
 ///
 /// Trailing arguments never satisfy ordinary positionals and are passed to
@@ -952,7 +1422,16 @@ sealed class SingleOption<T> extends Option<T> {
 final class FilePathOption extends SingleOption<String?>
     with FilePathValidated
     implements OptionalInput<String> {
-  const new(super.name, {super.short, super.description, super.hidden});
+  const new(
+    super.name, {
+    super.short,
+    super.description,
+    super.hidden,
+    this.suffixes = const [],
+  });
+
+  @override
+  final List<String> suffixes;
 
   /// Requires an explicitly supplied, extension-bearing file path.
   static RequiredOption<String> required(
@@ -960,11 +1439,13 @@ final class FilePathOption extends SingleOption<String?>
     String? short,
     String? description,
     bool hidden = false,
+    List<String> suffixes = const [],
   }) => _RequiredFilePathOption(
     name,
     short: short,
     description: description,
     hidden: hidden,
+    suffixes: suffixes,
   );
 
   /// Uses a fallback checked by the registry with the same rules as argv.
@@ -974,18 +1455,28 @@ final class FilePathOption extends SingleOption<String?>
     String? short,
     String? description,
     bool hidden = false,
+    List<String> suffixes = const [],
   }) => _DefaultedFilePathOption(
     name,
     defaultValue: defaultValue,
     short: short,
     description: description,
     hidden: hidden,
+    suffixes: suffixes,
   );
 }
 
 final class _RequiredFilePathOption extends RequiredOption<String>
     with FilePathValidated {
-  const new(super.name, {super.short, super.description, super.hidden});
+  const new(
+    super.name, {
+    super.short,
+    super.description,
+    super.hidden,
+    this.suffixes = const [],
+  });
+  @override
+  final List<String> suffixes;
 }
 
 final class _DefaultedFilePathOption extends DefaultedOption<String>
@@ -997,9 +1488,12 @@ final class _DefaultedFilePathOption extends DefaultedOption<String>
     super.short,
     super.description,
     super.hidden,
+    this.suffixes = const [],
   });
   @override
   final String defaultValue;
+  @override
+  final List<String> suffixes;
 }
 
 /// An optional folder path retaining a required trailing separator.
@@ -1731,11 +2225,14 @@ final class RepeatableFilePathOption extends RepeatableOption<String>
     super.short,
     super.description,
     super.hidden,
+    this.suffixes = const [],
   });
 
   /// Whether exact-text duplicates are rejected.
   @override
   final bool unique;
+  @override
+  final List<String> suffixes;
 
   /// Requires at least one explicit file path.
   static RequiredRepeatableOption<String> required(
@@ -1744,15 +2241,17 @@ final class RepeatableFilePathOption extends RepeatableOption<String>
     String? short,
     String? description,
     bool hidden = false,
+    List<String> suffixes = const [],
   }) => _RequiredRepeatableFilePathOption(
     name,
     unique: unique,
     short: short,
     description: description,
     hidden: hidden,
+    suffixes: suffixes,
   );
 
-  /// Copies and validates a fallback list; explicit occurrences replace it.
+  /// Retains a fallback list, validated at registration; explicit occurrences replace it.
   static DefaultedRepeatableOption<String> withDefault(
     String name, {
     required List<String> defaultValue,
@@ -1760,6 +2259,7 @@ final class RepeatableFilePathOption extends RepeatableOption<String>
     String? short,
     String? description,
     bool hidden = false,
+    List<String> suffixes = const [],
   }) => _DefaultedRepeatableFilePathOption(
     name,
     defaultValue: defaultValue,
@@ -1767,6 +2267,7 @@ final class RepeatableFilePathOption extends RepeatableOption<String>
     short: short,
     description: description,
     hidden: hidden,
+    suffixes: suffixes,
   );
 }
 
@@ -1779,9 +2280,12 @@ final class _RequiredRepeatableFilePathOption
     super.short,
     super.description,
     super.hidden,
+    this.suffixes = const [],
   });
   @override
   final bool unique;
+  @override
+  final List<String> suffixes;
 }
 
 final class _DefaultedRepeatableFilePathOption
@@ -1794,9 +2298,12 @@ final class _DefaultedRepeatableFilePathOption
     super.short,
     super.description,
     super.hidden,
+    this.suffixes = const [],
   });
   @override
   final bool unique;
+  @override
+  final List<String> suffixes;
 }
 
 /// An optional immutable list of separator-terminated folder paths.

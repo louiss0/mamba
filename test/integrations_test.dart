@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mamba/errors.dart';
@@ -112,6 +113,7 @@ RegistryOption _option(
   num? max,
   num? step,
   List<String>? pairedOptions,
+  List<String>? suffixes,
 }) => (
   name: name,
   short: short,
@@ -128,6 +130,7 @@ RegistryOption _option(
   max: max,
   step: step,
   pairedOptions: pairedOptions,
+  suffixes: suffixes,
 );
 
 RegistryRecord _complexRecord() {
@@ -194,6 +197,9 @@ RegistryRecord _complexRecord() {
         repeatable: true,
         times: 1,
         pattern: null,
+        valueType: 'choice',
+        suffixes: null,
+        unique: null,
       ),
       (
         name: 'note',
@@ -204,6 +210,9 @@ RegistryRecord _complexRecord() {
         repeatable: null,
         times: null,
         pattern: null,
+        valueType: 'string',
+        suffixes: null,
+        unique: null,
       ),
     ],
     variadic: (
@@ -268,6 +277,9 @@ RegistryRecord _complexRecord() {
         repeatable: false,
         times: null,
         pattern: null,
+        valueType: 'choice',
+        suffixes: null,
+        unique: null,
       ),
     ],
     flags: [
@@ -542,7 +554,7 @@ void main() {
       );
       expect(
         CarapaceSpecConverter(record).convert(),
-        contains('--secret.token?&='),
+        contains('--secret.token&='),
       );
       for (final converter in <RegistryRecordConverter>[
         ToBashCompletionConverter(record),
@@ -791,6 +803,361 @@ void main() {
     });
   });
 
+  group('Carapace native suffix filtering', () {
+    final pinned = File(
+      '.dart_tool/carapace-1.8.0/carapace${Platform.isWindows ? '.exe' : ''}',
+    );
+    final runtime =
+        Platform.environment['MAMBA_CARAPACE_BIN'] ??
+        (pinned.existsSync() ? pinned.absolute.path : shellOnPath('carapace'));
+    test(
+      'exports matching suffixes and navigation directories for options and positionals',
+      () {
+        final directory = Directory.systemTemp.createTempSync(
+          'mamba-suffix-test-',
+        );
+        try {
+          for (final name in [
+            'one.txt',
+            'two.md',
+            'three.json',
+            'archive.tar.gz',
+            'bare-txt',
+            'go.mod',
+          ]) {
+            File('${directory.path}/$name').writeAsStringSync('fixture');
+          }
+          Directory('${directory.path}/nested').createSync();
+          final record = CommandRegistry.create(
+            'suffix-probe',
+            'Suffix probe.',
+            options: [
+              const FilePathOption(
+                'file',
+                short: 'f',
+                suffixes: ['.txt', '.md'],
+              ),
+              const FilePathOption('literal', suffixes: ['.txt', '.mod']),
+              const FolderPathOption('folder'),
+            ],
+            commands: [
+              TestCommand(
+                'read',
+                'Read.',
+                mandatoryPositionals: [
+                  FilePathPositional('input', suffixes: ['.tar.gz']),
+                ],
+              ),
+            ],
+          ).toRecord();
+          CarapaceSpecWriter(
+            CarapaceSpecConverter(record),
+            outputPath: '${directory.path}/carapace/specs/suffix-probe.yaml',
+          ).write();
+          List<String> candidates(List<String> arguments) {
+            final result = Process.runSync(
+              runtime!,
+              ['suffix-probe', 'export', 'suffix-probe', ...arguments],
+              workingDirectory: directory.path,
+              environment: {
+                'XDG_CONFIG_HOME': directory.path,
+                'APPDATA': directory.path,
+                'CARAPACE_BRIDGES': '',
+              },
+            );
+            expect(result.exitCode, 0, reason: '${result.stderr}');
+            final output =
+                jsonDecode('${result.stdout}') as Map<String, Object?>;
+            final values = output['values'] as List<Object?>;
+            return values
+                .map(
+                  (value) => (value as Map<String, Object?>)['value'] as String,
+                )
+                .toList();
+          }
+
+          final files = candidates(['--file', '']);
+          expect(files, containsAll(['one.txt', 'two.md', 'nested/']));
+          expect(files, isNot(contains('three.json')));
+          expect(files, isNot(contains('archive.tar.gz')));
+          expect(files, isNot(contains('bare-txt')));
+          expect(
+            candidates(['--literal', '']),
+            containsAll(['one.txt', 'go.mod']),
+          );
+          expect(candidates(['--literal', '']), isNot(contains('bare-txt')));
+          expect(candidates(['-f', '']), unorderedEquals(files));
+          expect(
+            candidates(['--file=']),
+            containsAll(['--file=one.txt', '--file=two.md']),
+          );
+          final positional = candidates(['read', '']);
+          expect(positional, containsAll(['archive.tar.gz', 'nested/']));
+          expect(positional, isNot(contains('one.txt')));
+          expect(
+            candidates(['--folder', '']),
+            unorderedEquals(['carapace/', 'nested/']),
+          );
+        } finally {
+          directory.deleteSync(recursive: true);
+        }
+      },
+      skip: runtime == null
+          ? 'Native Carapace is unavailable; set MAMBA_CARAPACE_BIN.'
+          : null,
+    );
+  });
+
+  group('Carapace typed paths and URLs', () {
+    test(
+      'uses identical producers for positional slots and all file option forms',
+      () {
+        final record = CommandRegistry.create(
+          'tool',
+          'Tool.',
+          options: [
+            FilePathOption('file', suffixes: ['.txt', '.md']),
+            FilePathOption.required('source', suffixes: ['.txt', '.md']),
+            FilePathOption.withDefault(
+              'output',
+              defaultValue: 'out.txt',
+              suffixes: ['.txt', '.md'],
+            ),
+            RepeatableFilePathOption('files', suffixes: ['.txt', '.md']),
+            RepeatableFilePathOption.required(
+              'sources',
+              suffixes: ['.txt', '.md'],
+            ),
+            RepeatableFilePathOption.withDefault(
+              'outputs',
+              defaultValue: ['out.txt'],
+              suffixes: ['.txt', '.md'],
+            ),
+            FolderPathOption('folder'),
+            UrlOption('url'),
+          ],
+          commands: [
+            TestCommand(
+              'read',
+              'Read.',
+              mandatoryPositionals: [
+                RepeatedFilePathPositional(
+                  'inputs',
+                  times: 2,
+                  suffixes: ['.txt', '.md'],
+                ),
+                FolderPathPositional('directory'),
+                UrlPositional('endpoint'),
+              ],
+            ),
+          ],
+        ).toRecord();
+        final spec = CarapaceSpecConverter(record).convert();
+        expect(
+          RegExp(r'\$files\(\[\.txt, \.md\]\)').allMatches(spec),
+          hasLength(14),
+        );
+        expect(spec, contains(r'$directories'));
+        expect(spec, contains(r'$carapace.net.http.Urls'));
+        expect(spec, isNot(contains('?=')));
+        expect(spec, contains('--source!='));
+      },
+    );
+    test('optional and defaulted file positional forms carry the same suffix arrays', () {
+      final suffixes = ['.txt', '.tar.gz'];
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [
+          TestCommand(
+            'read',
+            'Read.',
+            discretionaryPositionals: [
+              FilePathPositional.optional('file', suffixes: suffixes),
+              FilePathPositional.withDefault(
+                'default-file',
+                defaultValue: 'a.txt',
+                suffixes: suffixes,
+              ),
+              RepeatedFilePathPositional.optional(
+                'files',
+                times: 2,
+                suffixes: suffixes,
+              ),
+              RepeatedFilePathPositional.withDefault(
+                'default-files',
+                times: 2,
+                defaultValue: ['a.txt'],
+                suffixes: suffixes,
+              ),
+            ],
+          ),
+        ],
+      ).toRecord();
+      suffixes.clear();
+      final spec = CarapaceSpecConverter(record).convert();
+      expect(
+        RegExp(r'\$files\(\[\.txt, \.tar.gz\]\)').allMatches(spec),
+        hasLength(6),
+      );
+      for (final input in record.commands!.single.positionals!) {
+        expect(input.suffixes, ['.txt', '.tar.gz']);
+        expect(() => input.suffixes!.clear(), throwsUnsupportedError);
+      }
+    });
+    test('manual persistent options get actions and local overrides win', () {
+      final base = _emptyRecord();
+      final record = (
+        name: base.name,
+        description: base.description,
+        commands: <RegistryCommand>[
+          RegistryCommand(
+            name: 'read',
+            description: 'Read.',
+            persistentOptions: [
+              _option('file', valueType: 'file', suffixes: ['.txt']),
+              _option('folder', valueType: 'folder'),
+            ],
+            options: [
+              _option('file', valueType: 'file', suffixes: ['.md']),
+            ],
+          ),
+        ],
+        conflicts: base.conflicts,
+        defaultCommandPath: base.defaultCommandPath,
+        variadic: base.variadic,
+        positionals: base.positionals,
+        flags: base.flags,
+        persistentFlags: base.persistentFlags,
+        options: base.options,
+        persistentOptions: base.persistentOptions,
+        optionGroups: base.optionGroups,
+        accessors: base.accessors,
+      );
+      final spec = CarapaceSpecConverter(record).convert();
+      expect(spec, contains(r'$files([.md])'));
+      expect(spec, isNot(contains(r'$files([.txt])')));
+      expect(spec, contains(r'$directories'));
+    });
+    test(
+      'URL defaults never become completion values or native flag defaults',
+      () {
+        final spec = CarapaceSpecConverter(
+          CommandRegistry.create(
+            'tool',
+            'Tool.',
+            options: [
+              UrlOption.withDefault(
+                'url',
+                defaultValue: UrlValue.parse(
+                  'https://example.com/?q=fixture-private',
+                ),
+              ),
+            ],
+            commands: [
+              TestCommand(
+                'read',
+                'Read.',
+                discretionaryPositionals: [
+                  RepeatedUrlPositional.withDefault(
+                    'urls',
+                    times: 2,
+                    defaultValue: [UrlValue.parse('https://example.com')],
+                  ),
+                ],
+              ),
+            ],
+          ).toRecord(),
+        ).convert();
+        expect(spec, isNot(contains('fixture-private')));
+        expect(spec, isNot(contains('[URL]')));
+        expect(spec, contains(r'$carapace.net.http.Urls'));
+      },
+    );
+    test(
+      'plain overrides emit empty actions and boolean defaults are strings',
+      () {
+        final record = CommandRegistry.create(
+          'tool',
+          'Tool.',
+          flags: [BooleanFlag('enabled', defaultValue: true)],
+          options: [StringOption('plain')],
+        ).toRecord();
+        final spec = CarapaceSpecConverter(record).convert();
+        expect(spec, contains('plain: []'));
+        expect(spec, contains('default: "true"'));
+      },
+    );
+    test(
+      'unfiltered files use the bare macro and unsafe manual suffixes fail',
+      () {
+        final spec = CarapaceSpecConverter(
+          CommandRegistry.create(
+            'tool',
+            'Tool.',
+            options: [FilePathOption('file')],
+          ).toRecord(),
+        ).convert();
+        expect(spec, contains('"\$files"'));
+        final base = _emptyRecord();
+        for (final suffix in [
+          '',
+          '.',
+          'txt',
+          'go.mod',
+          '.txt], .md',
+          '.txt\n',
+        ]) {
+          for (final location in ['option', 'persistent', 'positional']) {
+            final file = _option('file', valueType: 'file', suffixes: [suffix]);
+            final unsafe = (
+              name: base.name,
+              description: base.description,
+              commands: base.commands,
+              conflicts: base.conflicts,
+              defaultCommandPath: base.defaultCommandPath,
+              variadic: base.variadic,
+              positionals: location == 'positional'
+                  ? <RegistryPositional>[
+                      (
+                        name: 'file',
+                        required: true,
+                        description: null,
+                        choices: null,
+                        defaultValue: null,
+                        repeatable: null,
+                        times: null,
+                        pattern: null,
+                        valueType: 'file',
+                        suffixes: [suffix],
+                        unique: null,
+                      ),
+                    ]
+                  : null,
+              flags: base.flags,
+              persistentFlags: base.persistentFlags,
+              options: location == 'option' ? [file] : null,
+              persistentOptions: location == 'persistent' ? [file] : null,
+              optionGroups: base.optionGroups,
+              accessors: base.accessors,
+            );
+            expect(
+              () => CarapaceSpecConverter(unsafe).convert(),
+              throwsA(
+                isA<MambaIntegrationException>().having(
+                  (error) => error.toString(),
+                  'diagnostic',
+                  contains('leading dot'),
+                ),
+              ),
+              reason: '$location must reject suffix "$suffix"',
+            );
+          }
+        }
+      },
+    );
+  });
+
   group('Carapace conversion', () {
     test('does not require every member of a required selected group', () {
       final record = CommandRegistry.create(
@@ -818,7 +1185,7 @@ void main() {
       expect(completion, contains('--host!='));
       expect(completion, contains('--port!='));
       for (final name in ['json', 'text', 'log', 'report']) {
-        expect(completion, contains('--$name?='));
+        expect(completion, contains('--$name='));
         expect(completion, isNot(contains('--$name!=')));
       }
     });

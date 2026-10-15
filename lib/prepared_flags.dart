@@ -20,3 +20,28 @@ abstract final class MambaPreparedFlags {
     description: 'Increase output verbosity.',
   );
 }
+
+/// Conventional named options, with no automatic application effects.
+///
+/// Retain the result of each factory and register it before reading [ValueOf].
+/// Each call creates a new declaration identity. Use the ordinary option
+/// factories for required, defaulted, or repeated declarations.
+abstract final class MambaPreparedOptions {
+  /// Declares `--file` / `-f`, with optional Carapace suffix filters.
+  /// Each filter requires a leading dot, such as `.txt`, validated at registration.
+  static FilePathOption file({List<String> suffixes = const []}) =>
+      FilePathOption(
+        'file',
+        short: 'f',
+        description: 'Input file path.',
+        suffixes: suffixes,
+      );
+
+  /// Declares `--folder` / `-F`, retaining the trailing separator.
+  static FolderPathOption folder() =>
+      FolderPathOption('folder', short: 'F', description: 'Input folder path.');
+
+  /// Declares `--url` / `-u`, returning a validated [UrlValue].
+  static UrlOption url() =>
+      UrlOption('url', short: 'u', description: 'Input hosted URL.');
+}

@@ -242,6 +242,209 @@ Matcher matchRegistry(
 }
 
 void main() {
+  group('Typed positional and suffix metadata', () {
+    test('all six file option forms retain immutable suffixes', () {
+      final suffixes = ['.txt', '.tar.gz'];
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        options: [
+          FilePathOption('optional-file', suffixes: suffixes),
+          FilePathOption.required('required-file', suffixes: suffixes),
+          FilePathOption.withDefault(
+            'default-file',
+            defaultValue: 'a.txt',
+            suffixes: suffixes,
+          ),
+          RepeatableFilePathOption('optional-files', suffixes: suffixes),
+          RepeatableFilePathOption.required(
+            'required-files',
+            suffixes: suffixes,
+          ),
+          RepeatableFilePathOption.withDefault(
+            'default-files',
+            defaultValue: ['a.txt'],
+            suffixes: suffixes,
+          ),
+        ],
+      ).toRecord();
+      suffixes.clear();
+      for (final option in record.options!) {
+        expect(option.valueType, 'file');
+        expect(option.suffixes, ['.txt', '.tar.gz']);
+        expect(() => option.suffixes!.clear(), throwsUnsupportedError);
+      }
+    });
+    test('typed positional metadata and URL defaults are secret-safe', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [
+          TestCommand(
+            'read',
+            'Read.',
+            mandatoryPositionals: [
+              RepeatedFilePathPositional(
+                'files',
+                times: 2,
+                unique: true,
+                suffixes: ['.txt'],
+              ),
+            ],
+            discretionaryPositionals: [
+              FolderPathPositional.optional('folder'),
+              UrlPositional.withDefault(
+                'url',
+                defaultValue: UrlValue.parse(
+                  'https://example.com/?q=fixture-private',
+                ),
+              ),
+              RepeatedUrlPositional.withDefault(
+                'urls',
+                times: 2,
+                defaultValue: [UrlValue.parse('https://example.com')],
+              ),
+            ],
+          ),
+        ],
+      ).toRecord();
+      final inputs = record.commands!.single.positionals!;
+      expect(inputs.map((input) => input.valueType), [
+        'file',
+        'folder',
+        'url',
+        'url',
+      ]);
+      expect(inputs.first.suffixes, ['.txt']);
+      expect(inputs.first.unique, isTrue);
+      expect(inputs.first.times, 2);
+      expect(inputs[2].defaultValue, '[URL]');
+      expect(inputs[3].defaultValue, '[URL]');
+      expect(record.toString(), isNot(contains('fixture-private')));
+    });
+    test(
+      'const file suffixes are validated at registration, not construction',
+      () {
+        const input = FilePathOption('input', suffixes: ['txt']);
+        expect(input.suffixes, ['txt']);
+        expect(
+          () => CommandRegistry.create('tool', 'Tool.', options: [input]),
+          throwsA(
+            isA<MambaRegistryError>().having(
+              (error) => error.toString(),
+              'diagnostic',
+              contains('leading dot'),
+            ),
+          ),
+        );
+      },
+    );
+    test('rejects invalid defaults, cardinality, uniqueness, and unsafe suffix macros', () {
+      final url = UrlValue.parse('https://example.com');
+      for (final input in <DiscretionaryPositional<Object?>>[
+        FilePathPositional.withDefault('input', defaultValue: 'folder/'),
+        FolderPathPositional.withDefault('input', defaultValue: 'file.txt'),
+        RepeatedFilePathPositional.withDefault(
+          'input',
+          times: 2,
+          unique: true,
+          defaultValue: ['a.txt', 'a.txt'],
+        ),
+        RepeatedFolderPathPositional.withDefault(
+          'input',
+          times: 2,
+          unique: true,
+          defaultValue: ['a/', 'a/'],
+        ),
+        RepeatedUrlPositional.withDefault(
+          'input',
+          times: 2,
+          unique: true,
+          defaultValue: [url, url],
+        ),
+        RepeatedUrlPositional.withDefault(
+          'input',
+          times: 1,
+          defaultValue: [url, url],
+        ),
+        FilePathPositional.optional('input', suffixes: ['.txt], .md']),
+      ]) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool.',
+            discretionaryPositionals: [input],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+      for (final suffix in [
+        '',
+        '.',
+        'txt',
+        'go.mod',
+        r'$files',
+        '.txt, .md',
+        '.txt)',
+        '.a/b',
+        '.a b',
+        '.txt\n',
+      ]) {
+        for (final input in <InputDefinition>[
+          FilePathOption('input', suffixes: [suffix]),
+          FilePathOption.required('input', suffixes: [suffix]),
+          FilePathOption.withDefault(
+            'input',
+            defaultValue: 'a.txt',
+            suffixes: [suffix],
+          ),
+          RepeatableFilePathOption('input', suffixes: [suffix]),
+          RepeatableFilePathOption.required('input', suffixes: [suffix]),
+          RepeatableFilePathOption.withDefault(
+            'input',
+            defaultValue: ['a.txt'],
+            suffixes: [suffix],
+          ),
+          FilePathPositional('input', suffixes: [suffix]),
+          FilePathPositional.optional('input', suffixes: [suffix]),
+          FilePathPositional.withDefault(
+            'input',
+            defaultValue: 'a.txt',
+            suffixes: [suffix],
+          ),
+          RepeatedFilePathPositional('input', suffixes: [suffix]),
+          RepeatedFilePathPositional.optional('input', suffixes: [suffix]),
+          RepeatedFilePathPositional.withDefault(
+            'input',
+            defaultValue: ['a.txt'],
+            suffixes: [suffix],
+          ),
+        ]) {
+          expect(
+            () => CommandRegistry.create(
+              'tool',
+              'Tool.',
+              options: [if (input is Option<Object?>) input],
+              mandatoryPositionals: [
+                if (input is MandatoryPositional<Object?>) input,
+              ],
+              discretionaryPositionals: [
+                if (input is DiscretionaryPositional<Object?>) input,
+              ],
+            ),
+            throwsA(
+              isA<MambaRegistryError>().having(
+                (error) => error.toString(),
+                'diagnostic',
+                contains('leading dot'),
+              ),
+            ),
+            reason: '${input.runtimeType} must reject suffix "$suffix"',
+          );
+        }
+      }
+    });
+  });
   test('accessor overrides cannot omit retained ancestor paths', () {
     expect(
       () => CommandRegistry.create(

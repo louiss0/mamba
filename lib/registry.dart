@@ -65,6 +65,8 @@ typedef RegistryFlag = ({
 /// `repeatable` and `unique` describe accumulation and duplicate rejection.
 /// `pairedOptions` lists paired members, is empty for selected members, and is
 /// null for ordinary options. Group-level requiredness lives in option groups.
+/// `suffixes` is an immutable file-completion filter list, empty for unfiltered
+/// files and null for other kinds; it does not constrain parsing.
 typedef RegistryOption = ({
   String name,
   String? short,
@@ -81,6 +83,7 @@ typedef RegistryOption = ({
   num? max,
   num? step,
   List<String>? pairedOptions,
+  List<String>? suffixes,
 });
 
 /// Metadata for one positional declaration, including finite repetition.
@@ -88,7 +91,10 @@ typedef RegistryOption = ({
 /// `times` is the positive maximum when `repeatable` is true, otherwise null.
 /// Required repeated declarations need at least one value, not exactly `times`.
 /// `pattern` applies to the entire assigned token. Choices and defaults use
-/// CLI spelling text; default lists are comma-joined for display.
+/// CLI spelling text; default lists are comma-joined for display, with URL values
+/// redacted as `[URL]`. `valueType` uses the same kinds as [RegistryOption].
+/// `suffixes` is a file-completion-only list and `unique` marks exact-text
+/// duplicate rejection for repeated typed paths/URLs.
 typedef RegistryPositional = ({
   String name,
   bool required,
@@ -98,6 +104,9 @@ typedef RegistryPositional = ({
   bool? repeatable,
   int? times,
   String? pattern,
+  String valueType,
+  List<String>? suffixes,
+  bool? unique,
 });
 
 /// Internal slot-count interpretation of registry positional metadata.
@@ -1139,6 +1148,9 @@ final class CommandRegistry {
       hidden: input is Option ? input.hidden : false,
       description: input.description,
       valueType: valueKindOf(input).wireName,
+      suffixes: input is FilePathValidated
+          ? List.unmodifiable((input as FilePathValidated).suffixes)
+          : null,
       repeatable:
           input is RepeatableOptionDefinition || input is RepeatablePairOption
           ? true
@@ -1190,13 +1202,18 @@ final class CommandRegistry {
           ? null
           : List.unmodifiable(choices.map(choiceSpelling)),
       defaultValue: switch (input) {
-        DefaultValue(:final defaultValue) when defaultValue is List<Enum> =>
-          defaultValue.map(choiceSpelling).join(','),
-        DefaultValue(:final defaultValue) => choiceSpelling(
-          defaultValue as Enum,
-        ),
+        DefaultValue(:final defaultValue) => _defaultText(defaultValue),
         _ => null,
       },
+      valueType: valueKindOf(input).wireName,
+      suffixes: input is FilePathValidated
+          ? List.unmodifiable((input as FilePathValidated).suffixes)
+          : null,
+      unique:
+          input is PositionalUniqueness &&
+              (input as PositionalUniqueness).unique
+          ? true
+          : null,
       repeatable: input is RepeatedPositionalDefinition ? true : null,
       times: input is RepeatedPositionalDefinition
           ? (input as RepeatedPositionalDefinition).times
@@ -1458,6 +1475,14 @@ final class CommandRegistry {
       }
     }
     void validateNumeric(InputDefinition input) {
+      if (input is FilePathValidated &&
+          (input as FilePathValidated).suffixes.any(
+            (suffix) => !validation.isValidFileSuffix(suffix),
+          )) {
+        throw MambaRegistryError(
+          'Suffix filters for ${input.name} must start with a leading dot followed by a nonempty literal suffix using letters, digits, dots, underscores, plus or minus.',
+        );
+      }
       if (input is NumericRangeValidated) {
         final range = input as NumericRangeValidated;
         if ((range.min != null && !range.min!.isFinite) ||
@@ -1493,8 +1518,9 @@ final class CommandRegistry {
             ? defaulted.defaultValue as List
             : [defaulted.defaultValue];
         if ((input is PathValidated || input is UrlValidated) &&
-            input is RepeatableOptionDefinition &&
-            input.unique &&
+            ((input is RepeatableOptionDefinition && input.unique) ||
+                (input is PositionalUniqueness &&
+                    (input as PositionalUniqueness).unique)) &&
             defaults.toSet().length != defaults.length) {
           throw MambaRegistryError(
             'Unique defaults for ${input.name} must not repeat a value.',
@@ -1515,6 +1541,7 @@ final class CommandRegistry {
           }
           if (input is RegExpValidated &&
               input is! ChoiceValidated &&
+              input is! UrlValidated &&
               (value is! String ||
                   !validation.matchesEntireValue(
                     (input as RegExpValidated).regex,

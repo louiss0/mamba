@@ -57,7 +57,7 @@ export 'package:yaml_writer/yaml_writer.dart';
 // RepeatableFilePathOption replaces RepeatablePathOption for repeated file paths
 // RepeatableFolderPathOption replaces FolderPathOption for repeated folder paths
 
-export 'prepared_flags.dart' show MambaPreparedFlags;
+export 'prepared_flags.dart' show MambaPreparedFlags, MambaPreparedOptions;
 export 'command.dart'
     show
         AccessorChoiceOption,
@@ -100,6 +100,13 @@ export 'command.dart'
         PairStringOption,
         ParsedValue,
         FilePathOption,
+        FolderPathOption,
+        FilePathPositional,
+        FolderPathPositional,
+        UrlPositional,
+        RepeatedFilePathPositional,
+        RepeatedFolderPathPositional,
+        RepeatedUrlPositional,
         Positional,
         RepeatableChoiceOption,
         RepeatableDoubleOption,

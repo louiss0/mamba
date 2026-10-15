@@ -265,6 +265,24 @@ CommandRegistry _pathUrlRegistry(List<Option<Object?>> options) =>
 Parser _pathUrlParser(List<Option<Object?>> options) =>
     Parser(_pathUrlRegistry(options));
 
+Parser _typedPositionalParser({
+  List<MandatoryPositional<Object?>> mandatory = const [],
+  List<DiscretionaryPositional<Object?>> discretionary = const [],
+}) => Parser(
+  CommandRegistry.create(
+    'tool',
+    'Typed positionals.',
+    commands: [
+      fixtures.TestCommand(
+        'read',
+        'Read values.',
+        mandatoryPositionals: mandatory,
+        discretionaryPositionals: discretionary,
+      ),
+    ],
+  ),
+);
+
 void main() {
   registerFallbackValue(valueOfWithoutValues);
 
@@ -324,8 +342,24 @@ void main() {
           choices: [OutputFormat.yaml],
           times: 2,
         );
+        const file = RepeatableFilePathOption(
+          'file',
+          suffixes: ['.txt', '.mod'],
+        );
+        const files = RepeatedFilePathPositional(
+          'files',
+          suffixes: ['.txt'],
+          times: 2,
+        );
         const variadic = ChoiceVariadic(choices: [OutputFormat.yaml]);
-        expect([scalar, repeated, positional, variadic], hasLength(4));
+        expect([
+          scalar,
+          repeated,
+          positional,
+          file,
+          files,
+          variadic,
+        ], hasLength(6));
       },
     );
     test('all repeated default families retain their supplied lists', () {
@@ -372,6 +406,21 @@ void main() {
           choices,
         ),
         (RepeatableUrlOption.withDefault('input', defaultValue: urls), urls),
+        (
+          RepeatedFilePathPositional.withDefault(
+            'input',
+            defaultValue: strings,
+          ),
+          strings,
+        ),
+        (
+          RepeatedFolderPathPositional.withDefault(
+            'input',
+            defaultValue: folders,
+          ),
+          folders,
+        ),
+        (RepeatedUrlPositional.withDefault('input', defaultValue: urls), urls),
         (
           RepeatedChoicePositional.withDefault(
             'input',
@@ -456,7 +505,252 @@ void main() {
         () => CommandRegistry.create('tool', 'Tool.', options: [option]),
         throwsA(isA<MambaRegistryError>()),
       );
+      final suffixes = ['.txt'];
+      final file = FilePathOption('file', suffixes: suffixes);
+      suffixes.add('.txt, .md');
+      expect(
+        () => CommandRegistry.create('tool', 'Tool.', options: [file]),
+        throwsA(isA<MambaRegistryError>()),
+      );
     });
+  });
+
+  group('Typed path and URL positionals', () {
+    for (final (kind, forms) in [
+      ('file', _fileForms),
+      ('folder', _folderForms),
+      ('url', _urlForms),
+    ]) {
+      group(kind, () {
+        for (final entry in forms.entries) {
+          test('preserves ${entry.key} at argv and default boundaries', () {
+            final text = entry.value;
+            final Object expected = kind == 'url' ? UrlValue.parse(text) : text;
+            final MandatoryPositional<Object?> required = switch (kind) {
+              'file' => FilePathPositional.required('input'),
+              'folder' => FolderPathPositional.required('input'),
+              _ => UrlPositional.required('input'),
+            };
+            final DiscretionaryPositional<Object?> defaulted = switch (kind) {
+              'file' => FilePathPositional.withDefault(
+                'input',
+                defaultValue: text,
+              ),
+              'folder' => FolderPathPositional.withDefault(
+                'input',
+                defaultValue: text,
+              ),
+              _ => UrlPositional.withDefault(
+                'input',
+                defaultValue: UrlValue.parse(text),
+              ),
+            };
+            expect(
+              _typedPositionalParser(mandatory: [required])
+                  .parse(['read', text])
+                  .$2(required),
+              expected,
+            );
+            expect(
+              () =>
+                  _typedPositionalParser(mandatory: [required]).parse(['read']),
+              throwsA(isA<MambaParseException>()),
+            );
+            expect(
+              _typedPositionalParser(discretionary: [defaulted])
+                  .parse(['read'])
+                  .$2(defaulted),
+              expected,
+            );
+          });
+        }
+        test('optional omission and invalid input', () {
+          final OptionalPositional<Object> optional = switch (kind) {
+            'file' => FilePathPositional.optional('input'),
+            'folder' => FolderPathPositional.optional('input'),
+            _ => UrlPositional.optional('input'),
+          };
+          final parser = _typedPositionalParser(discretionary: [optional]);
+          expect(parser.parse(['read']).$2(optional), isNull);
+          final invalid = kind == 'file'
+              ? 'folder/'
+              : kind == 'folder'
+              ? 'report.txt'
+              : 'https://example.com:bad/?q=fixture-private';
+          expect(
+            () => parser.parse(['read', invalid]),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.message,
+                'secret-safe error',
+                isNot(contains('fixture-private')),
+              ),
+            ),
+          );
+        });
+      });
+    }
+    test(
+      'repeated forms use typed immutable lists and exact-value uniqueness',
+      () {
+        final url = UrlValue.parse('https://example.com/a');
+        final otherUrl = UrlValue.parse('https://example.com/b');
+        for (final (required, optional, defaulted, first, second) in [
+          (
+            RepeatedFilePathPositional.required(
+              'inputs',
+              times: 3,
+              unique: true,
+            ),
+            RepeatedFilePathPositional.optional(
+              'inputs',
+              times: 3,
+              unique: true,
+            ),
+            RepeatedFilePathPositional.withDefault(
+              'inputs',
+              times: 3,
+              unique: true,
+              defaultValue: ['fallback.txt'],
+            ),
+            'a.txt',
+            'b.txt',
+          ),
+          (
+            RepeatedFolderPathPositional.required(
+              'inputs',
+              times: 3,
+              unique: true,
+            ),
+            RepeatedFolderPathPositional.optional(
+              'inputs',
+              times: 3,
+              unique: true,
+            ),
+            RepeatedFolderPathPositional.withDefault(
+              'inputs',
+              times: 3,
+              unique: true,
+              defaultValue: ['fallback/'],
+            ),
+            'a/',
+            'b/',
+          ),
+          (
+            RepeatedUrlPositional.required('inputs', times: 3, unique: true),
+            RepeatedUrlPositional.optional('inputs', times: 3, unique: true),
+            RepeatedUrlPositional.withDefault(
+              'inputs',
+              times: 3,
+              unique: true,
+              defaultValue: [url],
+            ),
+            url.original,
+            otherUrl.original,
+          ),
+        ]) {
+          final parser = _typedPositionalParser(mandatory: [required]);
+          final values =
+              parser.parse(['read', first, second]).$2(required)
+                  as List<Object?>;
+          expect(
+            values.map((value) => value is UrlValue ? value.original : value),
+            [first, second],
+          );
+          expect(() => values.clear(), throwsUnsupportedError);
+          expect(
+            () => parser.parse(['read', first, first]),
+            throwsA(isA<MambaParseException>()),
+          );
+          expect(
+            () => parser.parse(['read']),
+            throwsA(isA<MambaParseException>()),
+          );
+          expect(
+            () => parser.parse(['read', first, second, first, second]),
+            throwsA(isA<MambaParseException>()),
+          );
+          expect(
+            _typedPositionalParser(discretionary: [optional])
+                .parse(['read'])
+                .$2(optional),
+            isNull,
+          );
+          final fallbackParser = _typedPositionalParser(
+            discretionary: [defaulted],
+          );
+          final fallback =
+              fallbackParser.parse(['read']).$2(defaulted) as List<Object?>;
+          expect(fallback.length, 1);
+          expect(() => fallback.clear(), throwsUnsupportedError);
+          final explicit =
+              fallbackParser.parse(['read', second]).$2(defaulted)
+                  as List<Object?>;
+          expect(
+            explicit.map((value) => value is UrlValue ? value.original : value),
+            [second],
+          );
+          final suppliedOptional = _typedPositionalParser(
+            discretionary: [optional],
+          ).parse(['read', second]).$2(optional) as List<Object?>;
+          expect(
+            suppliedOptional.map(
+              (value) => value is UrlValue ? value.original : value,
+            ),
+            [second],
+          );
+        }
+      },
+    );
+    test('repeated constructors retain duplicates by default and reject nonpositive maxima', () {
+      for (final (input, text) in <(MandatoryPositional<Object?>, String)>[
+        (RepeatedFilePathPositional('inputs', times: 2), 'a.txt'),
+        (RepeatedFolderPathPositional('inputs', times: 2), 'a/'),
+        (RepeatedUrlPositional('inputs', times: 2), 'https://example.com'),
+      ]) {
+        expect(
+          (_typedPositionalParser(
+            mandatory: [input],
+          ).parse(['read', text, text]).$2(input) as List).length,
+          2,
+        );
+      }
+      for (final create in <Positional<Object?> Function()>[
+        () => RepeatedFilePathPositional('input', times: 0),
+        () => RepeatedFolderPathPositional.optional('input', times: 0),
+        () => RepeatedUrlPositional.withDefault(
+          'input',
+          defaultValue: [],
+          times: 0,
+        ),
+      ]) {
+        expect(() {
+          final input = create();
+          return _typedPositionalParser(
+            mandatory: input is MandatoryPositional<Object?> ? [input] : [],
+            discretionary: input is DiscretionaryPositional<Object?>
+                ? [input]
+                : [],
+          );
+        }, throwsA(isA<MambaRegistryError>()));
+      }
+    });
+    test(
+      'file suffixes are retained and affect hints, not parser acceptance',
+      () {
+        final suffixes = ['.txt', '.tar.gz'];
+        final input = FilePathPositional('input', suffixes: suffixes);
+        expect(identical(input.suffixes, suffixes), isTrue);
+        const constant = FilePathPositional('constant', suffixes: ['.txt']);
+        expect(() => constant.suffixes.clear(), throwsUnsupportedError);
+        expect(
+          _typedPositionalParser(mandatory: [input])
+              .parse(['read', 'report.json'])
+              .$2(input),
+          'report.json',
+        );
+      },
+    );
   });
 
   group('URL values', () {
@@ -1208,12 +1502,9 @@ void main() {
       // Neither representation means the spelling is advertised as a candidate.
       expect(outputs.first, isNot(contains('hidden-path')));
       expect(outputs.first, isNot(contains('hidden-url')));
-      expect(outputs.last, contains('--hidden-path?&='));
-      expect(outputs.last, contains('--hidden-url?&='));
-      expect(
-        CarapaceSpecConverter(record).convert(),
-        isNot(contains(r'$files')),
-      );
+      expect(outputs.last, contains('--hidden-path&='));
+      expect(outputs.last, contains('--hidden-url&='));
+      expect(CarapaceSpecConverter(record).convert(), contains(r'$files'));
     });
 
     test('compatible propagation overrides preserve both retained handles', () {

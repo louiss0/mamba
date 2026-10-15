@@ -15,7 +15,8 @@ see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
   them. Validate at registration; callers must not mutate them afterwards.
   Parsed results and generated snapshots remain immutable. Repeated positional
   cardinality validation moves from constructors to registration, enabling const
-  declarations.
+  declarations. Manual `RegistryOption` records gain `suffixes`, and
+  `RegistryPositional` records gain `valueType`, `suffixes`, and `unique`.
 - Make help (`--help` / `-h`) and version (`--version` / `-v`) intrinsic parser
   controls. Remove `MambaBuiltInFlags.help` and `.version`; low-level consumers
   read `ParsedArguments.help` and `.version` instead. Their spellings are
@@ -53,6 +54,20 @@ see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
   invocation guard and ownership restrictions. Command state and injected
   metadata remain shared; adapters from one configuration share retained
   context. Use fresh commands and contexts when isolation is needed.
+
+### Added
+
+- Add required, optional, defaulted, and bounded repeated file, folder, and URL
+  positionals with the same validation and outputs as their named options.
+  Repeated values are immutable and support exact-text uniqueness.
+- Add `MambaPreparedOptions.file()`, `.folder()`, and `.url()` alongside prepared
+  flags, using short aliases `-f`, `-F`, and `-u`.
+- Add completion-only `suffixes` arrays to every file option/positional form;
+  require a leading dot and a nonempty suffix, such as `.txt` or `.tar.gz`, and
+  emit the upstream `$files([.txt, .md])` syntax. File/folder/URL actions also
+  apply to manually persistent options, with local overrides taking precedence.
+- Correct Carapace required-argument markers and boolean default string types;
+  omit URL defaults from native flag state and regenerate the YAML fixture.
 
 ### Fixed
 

@@ -26,21 +26,21 @@ commands:
           -h, --help: "Show this help message."
           -v, --version: "Show the application version."
           --format!=: "Output format."
-          -t, --tag*?=: "Tag to apply."
-          --replicas?=:
+          -t, --tag*=: "Tag to apply."
+          --replicas=:
             description: "Replica count."
             default: "2"
-          --level?=:
+          --level=:
             description: "Log level."
             default: "info"
           -k, --token!=: "Deploy token."
           --host!=: "Deploy host."
           --port!=: "Deploy port."
-          --log?=: "Write a log."
-          --report?=: "Write a report."
-          --database.dsn?=: "Connection string."
-          --database.pool.size?=: "Pool size."
-          --database.pool.mode?=: ""
+          --log=: "Write a log."
+          --report=: "Write a report."
+          --database.dsn=: "Connection string."
+          --database.pool.size=: "Pool size."
+          --database.pool.mode=: ""
         completion:
           positional:
             - []
@@ -50,12 +50,18 @@ commands:
               - "text"
               - "json"
               - "yaml"
+            tag: []
             replicas:
               - "$carapace.number.Range({start: 1, end: 4})"
             level:
               - "debug"
               - "info"
               - "warn"
+            token: []
+            host: []
+            port: []
+            log: []
+            report: []
             database.pool.mode:
               - "text"
               - "json"
