@@ -60,120 +60,51 @@ mixin RegExpValidated {
   static final RegExp anyToken = RegExp(r'[\s\S]*');
 }
 
-/// Internal metadata and spelling validation for filesystem-path declarations.
+/// Internal regex metadata for filesystem-path declarations.
 ///
-/// This mixin is not exported by `package:mamba/mamba.dart`.
-mixin PathValidated {
-  /// Checks the declaration's path shape as well as its lexical spelling.
-  bool acceptsPath(String text) => isValidPath(text);
+/// Declarations describe accepted spelling; Parser executes the regex. Registry
+/// creation uses the same metadata to check defaults. This mixin has no validation
+/// methods and is not exported by `package:mamba/mamba.dart`.
+mixin PathValidated implements RegExpValidated {
+  @override
+  RegExp get regex => syntax;
 
-  /// Checks path spelling without resolution, filesystem access or dialect retry.
-  ///
-  /// Drive prefixes and leading backslashes select Windows. Explicit POSIX roots
-  /// and dot-relative prefixes win over later backslashes; otherwise a backslash
-  /// selects Windows and the fallback is POSIX.
-  static bool isValidPath(String text) {
-    if (text.isEmpty || text.contains('\u0000')) return false;
-    if (!_windowsPath(text)) return true;
-    if (text.startsWith(r'\\.\')) return false;
-    if (text.startsWith(r'\\?\')) {
-      final body = text.substring(4);
-      if (body.toUpperCase().startsWith(r'UNC\')) {
-        return _unc(body.substring(4), extended: true);
-      }
-      if (!_extendedDrive.hasMatch(body)) return false;
-      return _components(body.substring(3), extended: true);
-    }
-    // Forward slashes are ordinary Win32 separators, but never rewrite argv.
-    final ordinary = text.replaceAll('/', r'\');
-    if (ordinary.startsWith(r'\\')) {
-      return _unc(ordinary.substring(2), extended: false);
-    }
-    var body = _drive.hasMatch(ordinary) ? ordinary.substring(2) : ordinary;
-    if (body.startsWith(r'\')) body = body.substring(1);
-    return _components(body, extended: false);
-  }
+  // Drive prefixes and leading backslashes select Windows. Otherwise explicit
+  // POSIX roots/dot-relative prefixes win; a remaining backslash selects Windows.
+  static const _windowsSelector =
+      r'(?:[A-Za-z]:|\\|(?!(?:/|\./|\.\./))(?=[\s\S]*\\))';
+  static const _end = r'(?![\s\S])';
+  static const _separator = r'[\\/]';
+  static const _character = r'[^\\/\x00-\x1f<>:"|?*]';
+  static const _lastCharacter = r'[^\\/\x00-\x1f<>:"|?* .]';
+  static const _device = r'(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])';
 
-  /// Requires an extension on a filename beyond any drive or UNC share root.
-  static bool isValidFilePath(String text) {
-    if (!isValidPath(text)) return false;
-    final windows = _windowsPath(text);
-    var body = text;
-    if (windows) {
-      body = body.replaceAll('/', r'\');
-      if (body.startsWith(r'\\?\')) {
-        body = body.substring(4);
-        if (body.toUpperCase().startsWith(r'UNC\')) {
-          body = r'\\' + body.substring(4);
-        }
-      }
-      if (body.startsWith(r'\\') && body.substring(2).split(r'\').length < 3) {
-        return false;
-      }
-      if (_drive.hasMatch(body)) body = body.substring(2);
-    }
-    final filename = body.split(windows ? r'\' : '/').last;
-    final dot = filename.lastIndexOf('.');
-    return dot > 0 && dot < filename.length - 1;
-  }
+  // Ordinary names reject devices (even before an extension or ASCII padding)
+  // and trailing spaces/dots. Empty and navigation components remain legal.
+  static const _name =
+      '(?!$_device *(?:\\.|$_separator|$_end))$_character*$_lastCharacter';
+  static const _component = '(?:\\.{1,2}|$_name)?';
+  static const _ordinaryBody = '(?:$_component$_separator)*$_component';
+  static const _ordinaryUnc =
+      '$_separator{2}$_name$_separator$_name(?:$_separator$_ordinaryBody)?';
+  static const _ordinaryLocal =
+      '(?!$_separator{2})(?:[A-Za-z]:)?$_separator?$_ordinaryBody';
 
-  /// Requires a trailing separator belonging to the inferred path dialect.
-  static bool isValidFolderPath(String text) =>
-      isValidPath(text) &&
-      (text.endsWith('/') || (_windowsPath(text) && text.endsWith(r'\')));
+  // Extended paths use backslashes only and forbid empty interior components.
+  // Their server/share names still follow ordinary rules; later names may be
+  // devices or end in spaces/dots.
+  static const _extendedBody = '(?:$_character+\\\\)*$_character*';
+  static const _extended =
+      r'\\\\\?\\'
+      '(?:[A-Za-z]:\\\\$_extendedBody|'
+      'UNC\\\\$_name\\\\$_name(?:\\\\$_extendedBody)?)';
 
-  static bool _windowsPath(String text) =>
-      _drive.hasMatch(text) ||
-      text.startsWith(r'\') ||
-      (!(text.startsWith('/') ||
-              text.startsWith('./') ||
-              text.startsWith('../')) &&
-          text.contains(r'\'));
-
-  static final _drive = RegExp(r'^[A-Za-z]:');
-  static final _extendedDrive = RegExp(r'^[A-Za-z]:\\');
-  static final _forbidden = RegExp(r'[\x00-\x1f<>:"/|?*]');
-  static final _device = RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$');
-  static final _trailingAsciiSpaces = RegExp(r' +$');
-
-  static bool _unc(String body, {required bool extended}) {
-    final parts = body.split(r'\');
-    if (parts.length < 2 ||
-        parts
-            .take(2)
-            .any(
-              (part) =>
-                  part.isEmpty ||
-                  part == '.' ||
-                  part == '..' ||
-                  !_component(part, extended: false),
-            )) {
-      return false;
-    }
-    return _components(parts.skip(2).join(r'\'), extended: extended);
-  }
-
-  static bool _components(String body, {required bool extended}) {
-    final parts = body.split(r'\');
-    // A root or one trailing separator is valid; an interior empty name is not.
-    if (extended && parts.take(parts.length - 1).any((part) => part.isEmpty)) {
-      return false;
-    }
-    return parts.every((part) => _component(part, extended: extended));
-  }
-
-  static bool _component(String part, {required bool extended}) {
-    if (_forbidden.hasMatch(part)) return false;
-    if (extended || part.isEmpty || part == '.' || part == '..') return true;
-    if (part.endsWith(' ') || part.endsWith('.')) return false;
-    // Other Unicode whitespace is significant filename text, not Win32 padding.
-    final base = part
-        .split('.')
-        .first
-        .replaceFirst(_trailingAsciiSpaces, '')
-        .toUpperCase();
-    return !_device.hasMatch(base);
-  }
+  /// Whole-path spelling, without resolution, rewriting, or filesystem access.
+  static final RegExp syntax = RegExp(
+    '^(?:(?!$_windowsSelector)[^\\x00]+|'
+    '(?=$_windowsSelector)(?:$_extended|$_ordinaryUnc|$_ordinaryLocal))$_end',
+    caseSensitive: false,
+  );
 }
 
 /// Internal metadata for extension-bearing file paths.
@@ -186,10 +117,23 @@ mixin FilePathValidated implements PathValidated {
   /// Registry creation rejects suffixes without a leading dot.
   /// The supplied list is retained, not copied. Prefer a const list and do not
   /// mutate it after registration. The registry validates its entries.
-  List<String> get suffixes => const [];
+  List<String> get suffixes;
 
   @override
-  bool acceptsPath(String text) => PathValidated.isValidFilePath(text);
+  RegExp get regex => syntax;
+
+  /// A filename extension beyond any drive or UNC share root.
+  static final RegExp syntax = RegExp(
+    '^(?=${PathValidated.syntax.pattern})'
+    '(?:(?!${PathValidated._windowsSelector})'
+    '(?:[^\\x00]*/)?[^/\\x00]+\\.[^/.\\x00]+|'
+    '(?=${PathValidated._windowsSelector})'
+    '(?!(?:${PathValidated._separator}{2}|\\\\\\\\\\?\\\\UNC\\\\)'
+    '[^\\\\/]+${PathValidated._separator}[^\\\\/]+${PathValidated._end})'
+    '(?:[\\s\\S]*${PathValidated._separator}|[A-Za-z]:)?'
+    '[^\\\\/:]+\\.[^\\\\/.:]+)${PathValidated._end}',
+    caseSensitive: false,
+  );
 }
 
 /// Internal metadata for separator-terminated folder paths.
@@ -197,7 +141,15 @@ mixin FilePathValidated implements PathValidated {
 /// Not exported by `package:mamba/mamba.dart`.
 mixin FolderPathValidated implements PathValidated {
   @override
-  bool acceptsPath(String text) => PathValidated.isValidFolderPath(text);
+  RegExp get regex => syntax;
+
+  /// A trailing separator belonging to the inferred path dialect.
+  static final RegExp syntax = RegExp(
+    '^(?=${PathValidated.syntax.pattern})'
+    '(?:[\\s\\S]*/|(?=${PathValidated._windowsSelector})[\\s\\S]*\\\\)'
+    '${PathValidated._end}',
+    caseSensitive: false,
+  );
 }
 
 /// Internal metadata identifying a host-bearing URL declaration.

@@ -5,6 +5,21 @@ record the behavior introduced in those releases; where superseded, follow the
 1.0.0 guidance instead. Package versions and publication are not changed by
 this guide.
 
+## 1.0.0: regex metadata and parser-owned validation
+
+Input declarations describe constraints rather than executing value-validation
+callbacks. Path/file/folder mixins now expose regex metadata through the same
+internal protocol as string constraints. Parser checks complete supplied tokens
+against these regexes before typed conversion, including positional inputs.
+Existing Windows/POSIX spelling rules, raw-text preservation, const construction,
+and secret-safe errors are unchanged.
+
+Invalid configured defaults still fail at registry creation, using the same
+regex metadata. Path `pattern` fields in registry records now contain their
+regex patterns rather than null or the generic positional pattern. Dedicated
+imports do not turn internal validation mixins into supported extension points;
+the old `acceptsPath` and static path-validation methods have been removed.
+
 ## 1.0.0: typed file/folder/URL positionals and suffix completion
 
 Use `FilePathPositional`, `FolderPathPositional`, or `UrlPositional` for required

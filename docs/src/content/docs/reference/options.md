@@ -53,8 +53,10 @@ type.
 ### `StringOption`
 
 Accepts every supplied `String` by default, including empty strings and
-whitespace. Requiredness checks supply, not content. An explicit `regex` checks
-the entire value and any configured defaults.
+whitespace. Requiredness checks supply, not content. An explicit `regex` is
+metadata: Parser matches it against the entire supplied value, preserving its
+regex flags. The registry checks configured defaults against that same regex at
+registration; declarations do not execute validation callbacks.
 
 ```dart
 StringOption('label', short: 'l');
@@ -106,7 +108,9 @@ Generic factories infer their type from `choices` and `defaultValue`.
 when the registry is created. Files require a nonempty stem and extension;
 `report.txt` passes, while `README`, `.env` and `report.` fail. `FolderPathOption`
 uses the same optional/required/defaulted forms, but requires a trailing `/` or
-Windows `\`. No filesystem access or existence checks occur.
+Windows `\`. No filesystem access or existence checks occur. These built-in
+constraints are regex metadata, executed through Parser's general whole-value
+regex check rather than validation methods on the declaration.
 
 Every file form accepts `suffixes: ['.txt', '.tar.gz']`. The list is retained
 without copying, so constructors can be const. An empty list means all files.

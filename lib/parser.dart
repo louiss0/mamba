@@ -497,41 +497,45 @@ final class Parser {
     }
   }
 
-  Object _parseValue(InputDefinition input, String value) =>
-      switch (valueKindOf(input)) {
-        RegistryValueKind.file ||
-        RegistryValueKind.folder ||
-        RegistryValueKind.path => _path(input, value),
-        RegistryValueKind.url => _url(input, value),
-        RegistryValueKind.string => _regex(input as RegExpValidated, value),
-        RegistryValueKind.integer => _integer(input, value),
-        RegistryValueKind.decimal => _double(input, value),
-        RegistryValueKind.choice => _choice(input as ChoiceValidated, value),
-      };
+  Object _parseValue(InputDefinition input, String value) {
+    _validateRegex(input, value);
+    return switch (valueKindOf(input)) {
+      RegistryValueKind.file ||
+      RegistryValueKind.folder ||
+      RegistryValueKind.path ||
+      RegistryValueKind.string => value,
+      RegistryValueKind.url => _url(input, value),
+      RegistryValueKind.integer => _integer(input, value),
+      RegistryValueKind.decimal => _double(input, value),
+      RegistryValueKind.choice => _choice(input as ChoiceValidated, value),
+    };
+  }
 
   UrlValue _url(InputDefinition input, String value) {
     try {
       return UrlValue.parse(value);
     } on FormatException {
-      throw MambaParseException('Invalid URL for --${input.name}.');
+      final name = input is Positional ? input.name : '--${input.name}';
+      throw MambaParseException('Invalid URL for $name.');
     }
   }
 
-  String _path(InputDefinition input, String value) {
-    if (!(input as PathValidated).acceptsPath(value)) {
-      throw MambaParseException('Invalid path for --${input.name}.');
+  // Regex metadata is independent of value kind: every declaration carrying it
+  // is checked before typed conversion. Declarations never execute validation.
+  void _validateRegex(InputDefinition input, String value) {
+    if (_acceptsRegex(input, value)) return;
+    final name = input is Positional ? input.name : '--${input.name}';
+    if (input is PathValidated) {
+      throw MambaParseException('Invalid path for $name.');
     }
-    return value;
+    if (input is Positional) {
+      throw MambaParseException("'$value' is not an accepted value for $name.");
+    }
+    throw MambaParseException("Option $name does not accept '$value'.");
   }
 
-  String _regex(RegExpValidated input, String value) {
-    if (!_matches(input.regex, value)) {
-      throw MambaParseException(
-        "Option --${(input as InputDefinition).name} does not accept '$value'.",
-      );
-    }
-    return value;
-  }
+  bool _acceptsRegex(Object input, String value) =>
+      input is! RegExpValidated || _matches(input.regex, value);
 
   int _integer(InputDefinition input, String value) {
     final parsed = int.tryParse(value);
@@ -754,7 +758,7 @@ final class Parser {
         final available = source.length - index - reserved;
         while (collected.length < available &&
             collected.length < definition.times) {
-          final value = _positionalValue(positional, source[index]);
+          final value = _parseValue(positional, source[index]);
           if (positional is PositionalUniqueness &&
               (positional as PositionalUniqueness).unique &&
               collected.contains(value)) {
@@ -779,7 +783,7 @@ final class Parser {
           values[positional] = definition.freezeValues(collected);
         }
       } else if (index < source.length) {
-        values[positional] = _positionalValue(positional, source[index++]);
+        values[positional] = _parseValue(positional, source[index++]);
       } else if (positional is DefaultValue) {
         values[positional] = (positional as DefaultValue).defaultValue;
       } else if (required) {
@@ -918,31 +922,6 @@ final class Parser {
     return shorts;
   }
 
-  Object _positionalValue(Positional<Object?> input, String value) {
-    if (input is UrlValidated) {
-      try {
-        return UrlValue.parse(value);
-      } on FormatException {
-        throw MambaParseException('Invalid URL for ${input.name}.');
-      }
-    }
-    if (input is PathValidated) {
-      if (!(input as PathValidated).acceptsPath(value)) {
-        throw MambaParseException('Invalid path for ${input.name}.');
-      }
-      return value;
-    }
-    if (input is ChoiceValidated) {
-      return _choice(input as ChoiceValidated, value);
-    }
-    if (!_matches(input.regex, value)) {
-      throw MambaParseException(
-        "'$value' is not an accepted value for ${input.name}.",
-      );
-    }
-    return value;
-  }
-
   void _validateVariadic(Variadic? variadic, List<String> values) {
     if (values.isEmpty || variadic == null) return;
     if (variadic is ChoiceVariadic && values.length > 1) {
@@ -951,7 +930,7 @@ final class Parser {
       );
     }
     for (final value in values) {
-      if (variadic is NormalVariadic && !_matches(variadic.regex, value)) {
+      if (!_acceptsRegex(variadic, value)) {
         throw MambaParseException(
           "The term isn't accepted by the registered variadic",
         );

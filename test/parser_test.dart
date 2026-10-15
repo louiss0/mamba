@@ -121,6 +121,193 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('Regex-driven validation', () {
+    final regex = RegExp(r'[a-z]+', caseSensitive: false);
+    const invalid = ['', 'valid1', '\nvalid', 'valid\n'];
+
+    test('all scalar and repeated string option forms match whole values', () {
+      for (final input in <Option<Object?>>[
+        StringOption('value', regex: regex),
+        StringOption.required('value', regex: regex),
+        StringOption.withDefault('value', regex: regex, defaultValue: 'valid'),
+        RepeatableStringOption('value', regex: regex),
+        RepeatableStringOption.required('value', regex: regex),
+        RepeatableStringOption.withDefault(
+          'value',
+          regex: regex,
+          defaultValue: ['valid'],
+        ),
+      ]) {
+        final subject = parser(options: [input]);
+        final stored = subject.parse(['--value=VALID']).$2(input);
+        expect(stored is List ? stored.single : stored, 'VALID');
+        for (final value in invalid) {
+          expect(
+            () => subject.parse(['--value=$value']),
+            throwsA(isA<MambaParseException>()),
+            reason: '${input.runtimeType} must match the entire supplied value',
+          );
+        }
+      }
+    });
+
+    test('accessor leaves use the same regex check in all three forms', () {
+      for (final input in <AccessorPrimitiveOption<Object?>>[
+        AccessorStringOption('value', regex: regex),
+        AccessorStringOption.required('value', regex: regex),
+        AccessorStringOption.withDefault(
+          'value',
+          regex: regex,
+          defaultValue: 'valid',
+        ),
+      ]) {
+        final subject = parser(
+          accessors: [
+            AccessorListOption('config', [input]),
+          ],
+        );
+        expect(subject.parse(['--config.value=VALID']).$2(input), 'VALID');
+        for (final value in invalid) {
+          expect(
+            () => subject.parse(['--config.value=$value']),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      }
+    });
+
+    test('paired, repeated-pair, and selected members use regex metadata', () {
+      final pair = PairedOptions([PairStringOption('pair', regex: regex)]);
+      final repeated = PairedOptions([
+        RepeatablePairStringOption('repeat', regex: regex),
+      ]);
+      final selected = SelectedOptions([
+        PairStringOption('selected', regex: regex),
+      ]);
+      final subject = parser(
+        paired: [pair, repeated],
+        selectedOptions: [selected],
+      );
+      final values = subject.parse([
+        '--pair=VALID',
+        '--repeat=VALID',
+        '--selected=VALID',
+      ]).$2;
+      expect(values(pair)['pair'], 'VALID');
+      expect(values(repeated)['repeat'], ['VALID']);
+      expect(values(selected)['selected'], 'VALID');
+      for (final name in ['pair', 'repeat', 'selected']) {
+        for (final value in invalid) {
+          expect(
+            () => subject.parse(['--$name=$value']),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      }
+    });
+
+    test('scalar and repeated positionals check complete regex matches', () {
+      for (final input in <Positional<Object?>>[
+        NormalPositional('value', regex: regex),
+        NormalPositional.optional('value', regex: regex),
+        RepeatedStringPositional('value', regex: regex),
+        RepeatedStringPositional.optional('value', regex: regex),
+      ]) {
+        final subject = parser(
+          mandatory: [if (input is MandatoryPositional<Object?>) input],
+          discretionary: [if (input is DiscretionaryPositional<Object?>) input],
+        );
+        final stored = subject.parse(['VALID']).$2(input);
+        expect(stored is List ? stored.single : stored, 'VALID');
+        for (final value in invalid) {
+          expect(
+            () => subject.parse([value]),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      }
+    });
+
+    test(
+      'multiline regex flags cannot turn substring matches into whole values',
+      () {
+        final pattern = RegExp(
+          r'^valid$',
+          multiLine: true,
+          caseSensitive: false,
+        );
+        final input = StringOption('value', regex: pattern);
+        final subject = parser(
+          options: [input],
+          variadic: NormalVariadic(regex: pattern),
+        );
+        final result = subject.parse(['--value=VALID', '--', 'VALID']);
+        expect(result.$2(input), 'VALID');
+        expect(result.$3, ['VALID']);
+        for (final value in ['valid\nextra', 'extra\nvalid', 'valid\n']) {
+          expect(
+            () => subject.parse(['--value=$value']),
+            throwsA(isA<MambaParseException>()),
+          );
+          expect(
+            () => subject.parse(['--', value]),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      },
+    );
+
+    test(
+      'path regexes retain dialect, device, UNC-root and separator rules',
+      () {
+        const input = FilePathOption('file', suffixes: ['.txt']);
+        final subject = parser(options: [input]);
+        for (final value in [
+          'report.json',
+          '/tmp/report.\n',
+          r'/tmp/literal\NUL.txt',
+          r'./literal\NUL.txt',
+          r'\\?\C:\NUL.txt',
+          r'\\?\C:\name. ',
+          r'\\?\unc\server\share\file.txt',
+          r'\/server/share/file.txt',
+        ]) {
+          expect(subject.parse(['--file=$value']).$2(input), value);
+        }
+        for (final value in [
+          '',
+          'report',
+          '.hidden',
+          'report.',
+          'report.txt/',
+          'a\u0000.txt',
+          r'C:.hidden',
+          r'C:\NUL.txt',
+          r'C:\COM¹ .txt',
+          r'\\server\share.txt',
+          r'\\?\UNC\server\share.txt',
+          r'\\?\C:\folder\\file.txt',
+          r'\\.\PhysicalDrive0.txt',
+        ]) {
+          expect(
+            () => subject.parse(['--file=$value']),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+        const folder = FolderPathOption('folder');
+        final folders = parser(options: [folder]);
+        expect(
+          folders.parse(['--folder', r'C:\folder\']).$2(folder),
+          r'C:\folder\',
+        );
+        expect(
+          () => folders.parse(['--folder', r'/tmp/literal\']),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+  });
+
   group('Typed positional allocation', () {
     test(
       'reserves following required tokens and keeps trailing args separate',

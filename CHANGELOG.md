@@ -69,6 +69,13 @@ see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
 - Correct Carapace required-argument markers and boolean default string types;
   omit URL defaults from native flag state and regenerate the YAML fixture.
 
+### Changed
+
+- Make path validation mixins regex-only metadata. Apply regex constraints
+  generically in Parser for named inputs, positionals, and trailing arguments,
+  preserving path spelling rules and registration-time default checks. Registry
+  snapshots now include path regex patterns instead of omitting them.
+
 ### Fixed
 
 - Attribute persistent hook failures to their owning group's canonical path,

@@ -242,6 +242,118 @@ Matcher matchRegistry(
 }
 
 void main() {
+  group('Regex metadata and defaults', () {
+    test('path snapshots expose the same regex data used by Parser', () {
+      const path = PathOption('path');
+      const file = FilePathOption('file');
+      const folder = FolderPathOption('folder');
+      const positional = FilePathPositional('input');
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [
+          TestCommand(
+            'read',
+            'Read.',
+            options: [path, file, folder],
+            mandatoryPositionals: [positional],
+          ),
+        ],
+      ).toRecord().commands!.single;
+      expect(record.options!.map((input) => input.pattern), [
+        path.regex.pattern,
+        file.regex.pattern,
+        folder.regex.pattern,
+      ]);
+      expect(record.positionals!.single.pattern, positional.regex.pattern);
+      expect(record.options!.map((input) => input.valueType), [
+        'path',
+        'file',
+        'folder',
+      ]);
+    });
+
+    test('invalid regex-backed defaults still fail before parsing', () {
+      for (final input in <InputDefinition>[
+        PathOption.withDefault('input', defaultValue: r'C:\NUL'),
+        FilePathOption.withDefault('input', defaultValue: 'missing-extension'),
+        FolderPathOption.withDefault(
+          'input',
+          defaultValue: 'missing-separator',
+        ),
+        RepeatablePathOption.withDefault(
+          'input',
+          defaultValue: ['valid', r'C:\NUL'],
+        ),
+        RepeatableFilePathOption.withDefault(
+          'input',
+          defaultValue: ['valid.txt', '.hidden'],
+        ),
+        RepeatableFolderPathOption.withDefault(
+          'input',
+          defaultValue: ['valid/', 'missing-separator'],
+        ),
+        FilePathPositional.withDefault('input', defaultValue: '.hidden'),
+        FolderPathPositional.withDefault(
+          'input',
+          defaultValue: 'missing-separator',
+        ),
+        RepeatedFilePathPositional.withDefault(
+          'input',
+          times: 2,
+          defaultValue: ['valid.txt', '.hidden'],
+        ),
+        RepeatedFolderPathPositional.withDefault(
+          'input',
+          times: 2,
+          defaultValue: ['valid/', 'missing-separator'],
+        ),
+        StringOption.withDefault(
+          'input',
+          defaultValue: 'valid1',
+          regex: RegExp(r'[a-z]+'),
+        ),
+        RepeatableStringOption.withDefault(
+          'input',
+          defaultValue: ['valid', 'valid1'],
+          regex: RegExp(r'[a-z]+'),
+        ),
+        AccessorStringOption.withDefault(
+          'input',
+          defaultValue: 'valid1',
+          regex: RegExp(r'[a-z]+'),
+        ),
+      ]) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool.',
+            options: [if (input is Option<Object?>) input],
+            discretionaryPositionals: [
+              if (input is DiscretionaryPositional<Object?>) input,
+            ],
+            accessors: [
+              if (input is AccessorPrimitiveOption<Object?>)
+                AccessorListOption('config', [input]),
+            ],
+          ),
+          throwsA(
+            isA<MambaRegistryError>().having(
+              (error) => error.toString(),
+              'diagnostic',
+              contains(
+                input is PathValidated
+                    ? 'Default path is invalid'
+                    : 'Default value is invalid',
+              ),
+            ),
+          ),
+          reason: '${input.runtimeType} must be validated at registration',
+        );
+      }
+    });
+  });
+
   group('Typed positional and suffix metadata', () {
     test('all six file option forms retain immutable suffixes', () {
       final suffixes = ['.txt', '.tar.gz'];

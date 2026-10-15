@@ -1527,13 +1527,6 @@ final class CommandRegistry {
           );
         }
         for (final value in defaults) {
-          if (input is PathValidated &&
-              (value is! String ||
-                  !(input as PathValidated).acceptsPath(value))) {
-            throw MambaRegistryError(
-              'Default path is invalid for ${input.name}.',
-            );
-          }
           if (value is num && !value.isFinite) {
             throw MambaRegistryError(
               'Default must be finite for ${input.name}.',
@@ -1548,7 +1541,9 @@ final class CommandRegistry {
                     value,
                   ))) {
             throw MambaRegistryError(
-              'Default value is invalid for ${input.name}.',
+              input is PathValidated
+                  ? 'Default path is invalid for ${input.name}.'
+                  : 'Default value is invalid for ${input.name}.',
             );
           }
           if (input is NumericStepValidated &&

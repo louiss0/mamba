@@ -321,6 +321,12 @@ reconstruct input the shell already split or expanded.
 
 ### Configuration ownership
 
+Input declarations carry types and constraint metadata, not value-validation
+callbacks. Parser applies regex constraints to the entire supplied token before
+typed conversion, including built-in path/file/folder patterns. The registry
+checks configured defaults against the same regex metadata at registration, so
+invalid defaults still fail before parsing.
+
 Declarations and application configuration retain supplied lists rather than
 copying them: suffixes, choices, defaults, group/accessor members, aliases,
 commands, input lists, and default command paths. Registry construction validates

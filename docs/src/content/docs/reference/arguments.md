@@ -91,6 +91,11 @@ final format = ChoicePositional.withDefault(
 
 Generic factories infer their type from `choices` and `defaultValue`.
 
+Regex constraints on positional declarations use the same whole-value Parser
+check as named, accessor, and grouped options. Declarations hold regex metadata,
+not validation callbacks. Built-in file/folder patterns follow this same path;
+configured defaults are still checked at registry creation.
+
 ## File, folder, and URL positionals
 
 `FilePathPositional` returns an unchanged extension-bearing `String`;

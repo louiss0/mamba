@@ -286,6 +286,78 @@ Parser _typedPositionalParser({
 void main() {
   registerFallbackValue(valueOfWithoutValues);
 
+  group('Path regex metadata', () {
+    test('all path declaration forms expose shared regex data', () {
+      for (final (syntax, declarations) in <(RegExp, List<InputDefinition>)>[
+        (
+          PathValidated.syntax,
+          [
+            const PathOption('path'),
+            PathOption.required('path'),
+            PathOption.withDefault('path', defaultValue: 'input'),
+            const RepeatablePathOption('path'),
+            RepeatablePathOption.required('path'),
+            RepeatablePathOption.withDefault('path', defaultValue: ['input']),
+          ],
+        ),
+        (
+          FilePathValidated.syntax,
+          [
+            const FilePathOption('file'),
+            FilePathOption.required('file'),
+            FilePathOption.withDefault('file', defaultValue: 'input.txt'),
+            const RepeatableFilePathOption('file'),
+            RepeatableFilePathOption.required('file'),
+            RepeatableFilePathOption.withDefault(
+              'file',
+              defaultValue: ['input.txt'],
+            ),
+            const FilePathPositional('file'),
+            FilePathPositional.optional('file'),
+            FilePathPositional.withDefault('file', defaultValue: 'input.txt'),
+            const RepeatedFilePathPositional('file'),
+            RepeatedFilePathPositional.optional('file'),
+            RepeatedFilePathPositional.withDefault(
+              'file',
+              defaultValue: ['input.txt'],
+            ),
+          ],
+        ),
+        (
+          FolderPathValidated.syntax,
+          [
+            const FolderPathOption('folder'),
+            FolderPathOption.required('folder'),
+            FolderPathOption.withDefault('folder', defaultValue: 'input/'),
+            const RepeatableFolderPathOption('folder'),
+            RepeatableFolderPathOption.required('folder'),
+            RepeatableFolderPathOption.withDefault(
+              'folder',
+              defaultValue: ['input/'],
+            ),
+            const FolderPathPositional('folder'),
+            FolderPathPositional.optional('folder'),
+            FolderPathPositional.withDefault('folder', defaultValue: 'input/'),
+            const RepeatedFolderPathPositional('folder'),
+            RepeatedFolderPathPositional.optional('folder'),
+            RepeatedFolderPathPositional.withDefault(
+              'folder',
+              defaultValue: ['input/'],
+            ),
+          ],
+        ),
+      ]) {
+        for (final declaration in declarations) {
+          expect(declaration, isA<RegExpValidated>());
+          expect(
+            identical((declaration as RegExpValidated).regex, syntax),
+            isTrue,
+          );
+        }
+      }
+    });
+  });
+
   group('Retained declaration configuration', () {
     test(
       'choice families retain caller lists and permit const declarations',
@@ -1484,7 +1556,7 @@ void main() {
       expect(record.options![2].unique, isTrue);
       expect(record.options![2].repeatable, isTrue);
       expect(record.options![3].defaultValue, '[URL]');
-      expect(record.options![0].pattern, isNull);
+      expect(record.options![0].pattern, FilePathValidated.syntax.pattern);
       final outputs = [
         stripAnsi(MambaHelpFormatter().format(registry)),
         ToBashCompletionConverter(record).convert(),
