@@ -1,7 +1,15 @@
 /// Shared rules for checking declared defaults and explicitly parsed values.
 bool matchesEntireValue(RegExp regex, String value) {
-  final match = regex.firstMatch(value);
-  return match != null && match.start == 0 && match.end == value.length;
+  // Let alternatives and lazy quantifiers backtrack against an absolute end
+  // assertion. `$` would also accept a line ending when multiline is enabled.
+  final whole = RegExp(
+    '(?:${regex.pattern})(?![\\s\\S])',
+    caseSensitive: regex.isCaseSensitive,
+    multiLine: regex.isMultiLine,
+    dotAll: regex.isDotAll,
+    unicode: regex.isUnicode,
+  );
+  return whole.matchAsPrefix(value) != null;
 }
 
 final _fileSuffix = RegExp(r'\.[A-Za-z0-9._+-]+');

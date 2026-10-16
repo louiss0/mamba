@@ -121,6 +121,94 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('whole-value regex validation', () {
+    test(
+      'whole-value alternatives apply to every regex-bearing input seam',
+      () {
+        final regex = RegExp('a|ab');
+        final repeated = RepeatableStringOption('repeated', regex: regex);
+        final leaf = AccessorStringOption('leaf', regex: regex);
+        final pair = PairedOptions([PairStringOption('pair', regex: regex)]);
+        final selected = SelectedOptions([
+          PairStringOption('selected', regex: regex),
+        ]);
+        final positional = RepeatedStringPositional('values', regex: regex);
+        final result =
+            parser(
+              options: [repeated],
+              accessors: [
+                AccessorListOption('config', [leaf]),
+              ],
+              paired: [pair],
+              selectedOptions: [selected],
+              mandatory: [positional],
+              variadic: NormalVariadic(regex: regex),
+            ).parse([
+              '--repeated=ab',
+              '--config.leaf=ab',
+              '--pair=ab',
+              '--selected=ab',
+              'ab',
+              '--',
+              'ab',
+            ]);
+        expect(result.$2(repeated), ['ab']);
+        expect(result.$2(leaf), 'ab');
+        expect(result.$2(pair)['pair'], 'ab');
+        expect(result.$2(selected)['selected'], 'ab');
+        expect(result.$2(positional), ['ab']);
+        expect(result.$3, ['ab']);
+      },
+    );
+
+    test('preserves all flags without accepting partial newline matches', () {
+      final input = StringOption(
+        'value',
+        regex: RegExp(
+          r'^a.*?😀$',
+          caseSensitive: false,
+          multiLine: true,
+          dotAll: true,
+          unicode: true,
+        ),
+      );
+      final subject = parser(options: [input]);
+      expect(subject.parse(['--value=A\n😀']).$2(input), 'A\n😀');
+      for (final value in ['xA\n😀', 'A\n😀\n', 'A\n😀\nextra']) {
+        expect(
+          () => subject.parse(['--value=$value']),
+          throwsA(isA<MambaParseException>()),
+        );
+      }
+    });
+
+    test(
+      'rejects unmatched prefixes and suffixes without reallocating tokens',
+      () {
+        final first = RepeatedStringPositional(
+          'first',
+          times: 2,
+          regex: RegExp('a|ab'),
+        );
+        final last = NormalPositional('last');
+        for (final value in ['xab', 'abx', 'ab\n']) {
+          expect(
+            () => parser(mandatory: [first, last]).parse([value, 'ab']),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      },
+    );
+    test('lazy expressions can expand to match the complete value', () {
+      final label = StringOption('label', regex: RegExp('a+?'));
+      expect(parser(options: [label]).parse(['--label=aaa']).$2(label), 'aaa');
+    });
+
+    test('alternatives can match the complete explicitly supplied value', () {
+      final label = StringOption('label', regex: RegExp('a|ab'));
+      expect(parser(options: [label]).parse(['--label=ab']).$2(label), 'ab');
+    });
+  });
   group('Regex-driven validation', () {
     final regex = RegExp(r'[a-z]+', caseSensitive: false);
     const invalid = ['', 'valid1', '\nvalid', 'valid\n'];
