@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mamba/errors.dart' show MambaException;
 import 'package:mamba/integrations.dart' show CarapaceSpecWriter;
 import 'package:mamba/mamba.dart';
 

@@ -37,6 +37,7 @@ void main() {
               '--test',
             ]);
         expect(result, isA<MambaSuccessResult>());
+        expect(result.exitCode, 0);
         final output = suite.readAsStringSync();
         expect(output, contains('group(models.Timeout,'));
         expect(output, contains('group(otherModels.Existing,'));
@@ -121,6 +122,7 @@ void main() {
               '--test',
             ]);
         expect(result, isA<MambaSuccessResult>());
+        expect(result.exitCode, 0);
         final output = suite.readAsStringSync();
         expect(output, contains("import 'package:demo/src/models.dart';"));
         expect(
@@ -164,7 +166,15 @@ void main() {
               '--append',
               '--test',
             ]);
-        expect(result, isA<MambaSuccessResult>(), reason: sourceImport);
+        expect(
+          result,
+          isA<MambaSuccessResult>().having(
+            (result) => result.exitCode,
+            'exit code',
+            0,
+          ),
+          reason: sourceImport,
+        );
         final output = suite.readAsStringSync();
         expect(output, contains('group(scaffold.Timeout,'));
         expect(
@@ -249,6 +259,7 @@ void main() {
           ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
         ]).fake().execute(['test', 'user', source.path, '--append']);
         expect(result, isA<MambaSuccessResult>());
+        expect(result.exitCode, 0);
         final output = suite.readAsStringSync();
         expect(output, contains("group('UserCommand',"));
         expect(output, contains("group('existing',"));
@@ -375,7 +386,15 @@ void main() {
                 '--append',
                 '--test',
               ]);
-          expect(result, isA<MambaSuccessResult>(), reason: restriction);
+          expect(
+            result,
+            isA<MambaSuccessResult>().having(
+              (result) => result.exitCode,
+              'exit code',
+              0,
+            ),
+            reason: restriction,
+          );
           final output = suite.readAsStringSync();
           expect(output, contains('group(models.Timeout,'));
           expect(output, contains("group('existing',"));
@@ -414,6 +433,7 @@ void main() {
               '--test',
             ]);
         expect(result, isA<MambaSuccessResult>());
+        expect(result.exitCode, 0);
         final output = suite.readAsStringSync();
         expect(
           output,
@@ -451,6 +471,7 @@ void main() {
               '--test',
             ]);
         expect(result, isA<MambaSuccessResult>());
+        expect(result.exitCode, 0);
         final output = suite.readAsStringSync();
         expect(output, contains('group(scaffold.Timeout,'));
         expect(RegExp('package:test/test.dart').allMatches(output).length, 1);
@@ -475,7 +496,14 @@ void main() {
             '--append',
             '--test',
           ]);
-          expect(result, isA<MambaSuccessResult>());
+          expect(
+            result,
+            isA<MambaSuccessResult>().having(
+              (value) => value.exitCode,
+              'exit code',
+              0,
+            ),
+          );
         }
         final suite = File('${directory.path}/test/src/models_test.dart')
             .readAsStringSync();
@@ -495,6 +523,7 @@ void main() {
         ScaffoldClassCommand(directory),
       ]).fake().execute(['class', 'timeout', '--test']);
       expect(result, isA<MambaSuccessResult>());
+      expect(result.exitCode, 0);
       final suite = File('${directory.path}/test/src/timeout_test.dart')
           .readAsStringSync();
       expect(
@@ -639,6 +668,7 @@ void main() {
             '--test',
           ]);
       expect(result, isA<MambaSuccessResult>());
+      expect(result.exitCode, 0);
       final suite = File(
         '${directory.path}/test/src/'
         r"bob's$cache/token_test.dart",
@@ -784,7 +814,11 @@ void main() {
             '--append',
             '--test',
           ]),
-          isA<MambaSuccessResult>(),
+          isA<MambaSuccessResult>().having(
+            (result) => result.exitCode,
+            'exit code',
+            0,
+          ),
         );
       }
       final result = suite.readAsStringSync();
@@ -1340,11 +1374,19 @@ void main() {
             'sealed',
             '--test',
           ]),
-          isA<MambaSuccessResult>(),
+          isA<MambaSuccessResult>().having(
+            (result) => result.exitCode,
+            'exit code',
+            0,
+          ),
         );
         expect(
           await executor.execute(['service', 'auth', '--test']),
-          isA<MambaSuccessResult>(),
+          isA<MambaSuccessResult>().having(
+            (result) => result.exitCode,
+            'exit code',
+            0,
+          ),
         );
         expect(
           File('${directory.path}/test/src/token_test.dart').readAsStringSync(),
@@ -1387,7 +1429,11 @@ void main() {
             'lib/src/auth.dart',
             '--append',
           ]),
-          isA<MambaSuccessResult>(),
+          isA<MambaSuccessResult>().having(
+            (result) => result.exitCode,
+            'exit code',
+            0,
+          ),
         );
         expect(
           await executor.execute([
@@ -1396,7 +1442,11 @@ void main() {
             'lib/src/services/security.dart',
             '--append',
           ]),
-          isA<MambaSuccessResult>(),
+          isA<MambaSuccessResult>().having(
+            (result) => result.exitCode,
+            'exit code',
+            0,
+          ),
         );
         expect(
           classFile.readAsStringSync(),
@@ -1450,6 +1500,7 @@ void main() {
           ]);
 
       expect(result, isA<MambaSuccessResult>());
+      expect(result.exitCode, 0);
       expect(
         File('${directory.path}/lib/models/security/token.dart')
             .readAsStringSync(),
@@ -1493,6 +1544,7 @@ void main() {
         ]).fake().execute(['service', name]);
 
         expect(result, isA<MambaSuccessResult>());
+        expect(result.exitCode, 0);
         expect(
           File('${directory.path}/lib/src/services/auth_service.dart')
               .readAsStringSync(),
@@ -1517,7 +1569,15 @@ void main() {
           ScaffoldClassCommand(directory),
         ]).fake().execute(['class', 'token', '--kind', entry.key]);
 
-        expect(result, isA<MambaSuccessResult>(), reason: entry.key);
+        expect(
+          result,
+          isA<MambaSuccessResult>().having(
+            (result) => result.exitCode,
+            'exit code',
+            0,
+          ),
+          reason: entry.key,
+        );
         expect(
           File('${directory.path}/lib/src/token.dart').readAsStringSync(),
           '${entry.value} const Token();\n',
@@ -1532,6 +1592,7 @@ void main() {
       ]).fake().execute(['class', 'auth_token']);
 
       expect(result, isA<MambaSuccessResult>());
+      expect(result.exitCode, 0);
       expect(
         File('${directory.path}/lib/src/auth_token.dart').readAsStringSync(),
         'final class const AuthToken();\n',
@@ -1708,6 +1769,7 @@ void main() {
         ]).fake().execute(['test', 'user', file.path, '--append']);
 
         expect(result, isA<MambaSuccessResult>());
+        expect(result.exitCode, 0);
         final output = suite.readAsStringSync();
         expect(output, contains("group('existing', () {});"));
         expect(

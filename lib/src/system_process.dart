@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:chalkdart/chalk.dart';
 import 'package:mamba/command.dart';
 
 final class SystemMambaProcess {
@@ -22,7 +23,7 @@ final class SystemMambaProcess {
 
   void writeOutput(String message) => stdout.write(message);
 
-  void writeError(String message) => stderr.write(message);
+  void writeError(String message) => stderr.write(chalk.red(message));
 
   set processExitCode(int value) => exitCode = value;
   // coverage:ignore-end

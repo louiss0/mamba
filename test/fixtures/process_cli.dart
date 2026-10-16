@@ -1,7 +1,6 @@
-import 'package:mamba/command.dart';
-import 'package:mamba/context.dart';
-import 'package:mamba/errors.dart';
-import 'package:mamba/executor.dart';
+import 'dart:io';
+
+import 'package:mamba/mamba.dart';
 
 final class InputCommand extends Command with HookRunner {
   String? _input;
@@ -155,14 +154,17 @@ final class PostFailureGroup extends GroupCommand with PersistentHookRunner {
   }
 }
 
-Future<void> main(List<String> args) =>
-    Executor('process-cli', 'Exercise process execution.', '1.0.0', [
-      InputCommand(),
-      FailureCommand(),
-      SilentCommand(),
-      EchoCommand(),
-      ErrorTextCommand(),
-      UnicodeCommand(),
-      RunFailureCommand(),
-      PostFailureGroup(),
-    ]).create().execute(args);
+Future<void> main(List<String> args) {
+  final colorLevel = Platform.environment['MAMBA_TEST_COLOR_LEVEL'];
+  if (colorLevel != null) chalk.level = int.parse(colorLevel);
+  return Executor('process-cli', 'Exercise process execution.', '1.0.0', [
+    InputCommand(),
+    FailureCommand(),
+    SilentCommand(),
+    EchoCommand(),
+    ErrorTextCommand(),
+    UnicodeCommand(),
+    RunFailureCommand(),
+    PostFailureGroup(),
+  ]).create().execute(args);
+}

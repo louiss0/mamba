@@ -30,12 +30,13 @@
 /// ).create().execute(['hello', '--name', 'Dart']); // Hello Dart!
 /// ```
 ///
-/// This entry point exports command/input authoring, production execution,
-/// prepared flags, built-in commands, help customization, and UI conveniences. [ValueOf] remains available because
-/// it is the callback type used when implementing a command's `run` method.
+/// This entry point exports command/input authoring, lifecycle hooks and their
+/// context/stdin types, [MambaException], production execution, prepared flags,
+/// built-in commands, help customization, and UI conveniences. [ValueOf] is the
+/// callback type used when implementing a command's `run` method.
 ///
-/// Optional hooks, context/stdin types, testing results, exceptions, parser and
-/// registry APIs, and direct completion converters require dedicated imports.
+/// Testing results, specialized exceptions, parser and registry APIs, and direct
+/// completion converters require dedicated imports.
 /// See the README for the import map. Clix, Chalk, and YAML are
 /// intentionally re-exported; [ClixInput] names Clix's text prompt without
 /// colliding with Mamba's [Input].
@@ -46,6 +47,7 @@ library;
 
 import 'command.dart' show Command, Input, StringOption, ValueOf;
 import 'components.dart' show ClixInput;
+import 'errors.dart' show MambaException;
 import 'executor.dart' show Executor;
 
 export 'package:chalkdart/chalk.dart';
@@ -82,6 +84,8 @@ export 'command.dart'
         DoubleOption,
         Flag,
         GroupCommand,
+        HookRunner,
+        PersistentHookRunner,
         Input,
         InputDefinition,
         IntOption,
@@ -139,6 +143,18 @@ export 'completion_command.dart'
     show CompletionCommand, CompletionFileWriter, ShellCompletion;
 export 'components.dart'
     show ClixDirectoryPicker, ClixInput, ClixSelector, ClixSpinnerWork;
+export 'context.dart'
+    show
+        MambaContext,
+        MambaReadContext,
+        MambaContextKey,
+        MambaContextValue,
+        MambaContextString,
+        MambaContextBool,
+        MambaContextInt,
+        MambaContextDouble;
+export 'processed_standard_input.dart' show ProcessedStandardInput;
+export 'errors.dart' show MambaException;
 export 'executor.dart' show Executor, MambaExecutor;
 export 'help_formatter.dart'
     show

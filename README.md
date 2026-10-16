@@ -525,9 +525,8 @@ final class RemoteCommand extends GroupCommand {
 
 ### Hooks and context
 
-Import `package:mamba/command.dart` for the hook mixins and
-`package:mamba/context.dart` for their context types. Import
-`package:mamba/processed_standard_input.dart` when naming the stdin parameter.
+Import `package:mamba/mamba.dart` for the hook mixins, context types, and
+`ProcessedStandardInput`.
 Mix `HookRunner` into a command for pre- and post-execution work. Mix
 `PersistentHookRunner` into a group to run hooks around descendant commands.
 Every group on the resolved command path participates, nested child groups
@@ -708,6 +707,9 @@ It uses explicit export lists for ordinary application authoring:
 
 - `Command`, `GroupCommand`, typed input declarations and their handle types;
 - `ValueOf`, the typed callback used when implementing `Command.run`;
+- `HookRunner`, `PersistentHookRunner`, `ProcessedStandardInput`, and the context
+  types, typed keys, and scalar wrappers used by hooks;
+- `MambaException` for user-facing command and hook failures;
 - `Executor` and `MambaExecutor` for production invocation delivery;
 - `MambaPreparedFlags`, `MambaPreparedOptions`, `MambaEnumValue`, and the built-in completion command;
 - `HelpFormatter`, `MambaHelpFormatter`, their styled fragments, and `MambaColors`;
@@ -720,11 +722,9 @@ main entry point when command authoring types are needed:
 
 | Feature | Dedicated import |
 | --- | --- |
-| `HookRunner`, `PersistentHookRunner`, `GroupHelp` | `package:mamba/command.dart` |
-| Context, typed keys, and scalar wrappers | `package:mamba/context.dart` |
-| `ProcessedStandardInput` | `package:mamba/processed_standard_input.dart` |
+| `GroupHelp` | `package:mamba/command.dart` |
 | Fake-execution results, phases, and exception metadata | `package:mamba/executor.dart` |
-| User-facing and integration failures | `package:mamba/errors.dart` |
+| Registry errors and integration failures | `package:mamba/errors.dart` |
 | `Parser`, `ParsedArguments`, `MambaParseException` | `package:mamba/parser.dart` |
 | Registry lookup, metadata, and path exceptions | `package:mamba/registry.dart` |
 | Direct completion converters and Carapace writer | `package:mamba/integrations.dart` |
@@ -732,9 +732,11 @@ main entry point when command authoring types are needed:
 For explicitly typed custom help callbacks, import `package:mamba/registry.dart`
 to name `CommandRegistry`, or let an overridden callback parameter infer its type.
 
-Context and piped stdin are optional production hook features, not test-only
-facilities. Their absence from the main barrel keeps ordinary command imports
-small; it does not change execution behavior.
+Context and piped stdin are production hook features, not test-only facilities.
+They are exported with the hook mixins so hook authoring needs only the main
+import. Production execution renders failure diagnostics in Chalk red (plain
+text when Chalk's color level is zero); exception messages and fake-execution
+results remain unstyled.
 
 Validation mixins and accumulation interfaces remain implementation plumbing,
 not supported application extension points. The explicit `show` lists in

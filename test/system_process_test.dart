@@ -6,12 +6,14 @@ import 'package:test/test.dart';
 Future<({int exitCode, String output, String errors})> _execute(
   List<String> arguments, {
   String? standardInput,
+  int colorLevel = 3,
 }) async {
-  final process = await Process.start(Platform.resolvedExecutable, [
-    'run',
-    'test/fixtures/process_cli.dart',
-    ...arguments,
-  ], workingDirectory: Directory.current.path);
+  final process = await Process.start(
+    Platform.resolvedExecutable,
+    ['run', 'test/fixtures/process_cli.dart', ...arguments],
+    workingDirectory: Directory.current.path,
+    environment: {'MAMBA_TEST_COLOR_LEVEL': '$colorLevel'},
+  );
   if (standardInput != null) process.stdin.write(standardInput);
   await process.stdin.close();
 
@@ -36,7 +38,28 @@ void main() {
 
     expect(result.exitCode, 7);
     expect(result.output, isEmpty);
-    expect(result.errors, 'process failed');
+    expect(result.errors, '\u001b[31mprocess failed\u001b[39m');
+  });
+
+  test(
+    'production diagnostics stay plain when Chalk color is disabled',
+    () async {
+      final result = await _execute(['fail'], colorLevel: 0);
+
+      expect(result.exitCode, 7);
+      expect(result.output, isEmpty);
+      expect(result.errors, 'process failed');
+    },
+  );
+
+  test('production execution colors parse failures too', () async {
+    final result = await _execute(['missing']);
+
+    expect(result.exitCode, 1);
+    expect(result.output, isEmpty);
+    expect(result.errors, startsWith('\u001b[31m'));
+    expect(result.errors, contains('missing'));
+    expect(result.errors, endsWith('\u001b[39m'));
   });
 
   test('production execution leaves successful null output silent', () async {
@@ -63,7 +86,7 @@ void main() {
 
     expect(result.exitCode, 9);
     expect(result.output, isEmpty);
-    expect(result.errors, 'error text');
+    expect(result.errors, '\u001b[31merror text\u001b[39m');
   });
 
   test('production execution writes every byte of UTF-8 output', () async {
@@ -78,7 +101,7 @@ void main() {
 
     expect(result.exitCode, 7);
     expect(result.output, isEmpty);
-    expect(result.errors, 'run failed');
+    expect(result.errors, '\u001b[31mrun failed\u001b[39m');
   });
 
   test('production execution reports postRun failure and skips persistent post-hooks', () async {
@@ -86,6 +109,6 @@ void main() {
 
     expect(result.exitCode, 5);
     expect(result.output, 'output');
-    expect(result.errors, 'command post failed');
+    expect(result.errors, '\u001b[31mcommand post failed\u001b[39m');
   });
 }

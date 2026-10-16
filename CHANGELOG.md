@@ -29,10 +29,11 @@ see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
   `registryForArguments`, and `registeredInputTokenLength`. Structural lookup
   and declaration validation remain registry responsibilities.
 - Restrict `package:mamba/mamba.dart` to application authoring, `ValueOf`,
-  production execution, built-in declarations/commands, help customization,
-  and intentional Clix, Chalk, and YAML convenience exports. Hooks, context,
-  stdin, fake-execution results, exceptions, parser/registry APIs, and direct
-  completion converters require dedicated imports. Implementation validation
+  hooks and their context/stdin types, `MambaException`, production execution,
+  built-in declarations/commands, help customization, and intentional Clix,
+  Chalk, and YAML convenience exports. Fake-execution results, specialized
+  exceptions, parser/registry APIs, and direct completion converters require
+  dedicated imports. Implementation validation
   and accumulation helpers are no longer exported from the main barrel.
 - Make post-hooks success-only: a pre-hook or `run` failure skips every
   post-hook; an ordinary `postRun` failure skips persistent post-hooks. Handle
@@ -57,6 +58,8 @@ see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
 
 ### Added
 
+- Render production failure diagnostics to stderr in Chalk red, respecting
+  Chalk's color level. Keep exception messages and fake results plain text.
 - Add required, optional, defaulted, and bounded repeated file, folder, and URL
   positionals with the same validation and outputs as their named options.
   Repeated values are immutable and support exact-text uniqueness.

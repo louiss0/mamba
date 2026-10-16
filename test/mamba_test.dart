@@ -1,9 +1,150 @@
+import 'package:mamba/executor.dart'
+    show MambaFailureResult, MambaSuccessResult, MambaExecutionPhase;
 import 'package:mamba/mamba.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:test/test.dart';
 
+final _labelKey = MambaContextKey<String>();
+
+final class _HookCommand(final List<String> events)
+    extends Command
+    with HookRunner {
+  @override
+  String get name => 'run';
+
+  @override
+  String get shortDescription => 'Exercise the public hook API.';
+
+  @override
+  void preRun(
+    ValueOf valueOf,
+    MambaReadContext context,
+    ProcessedStandardInput? input,
+  ) {
+    events.add('${context.get(_labelKey)}:${input?.text}');
+    if (input == null) throw MambaException('stdin required', exitCode: 7);
+  }
+
+  @override
+  String run(ValueOf valueOf, List<String> args) => 'done';
+
+  @override
+  void postRun(ValueOf valueOf, MambaReadContext context) {
+    events.add('post:${context.get(_labelKey)}');
+  }
+}
+
+final class _HookGroup(final List<String> events)
+    extends GroupCommand
+    with PersistentHookRunner {
+  this : super([_HookCommand(events)]);
+
+  @override
+  String get name => 'group';
+
+  @override
+  String get shortDescription => 'Exercise persistent hooks.';
+
+  @override
+  void prePersistentRun(ValueOf valueOf, MambaContext context) {
+    context.set(_labelKey, const MambaContextString('ready'));
+  }
+
+  @override
+  void postPersistentRun(ValueOf valueOf, MambaReadContext context) {
+    events.add('persistent-post:${context.get(_labelKey)}');
+  }
+}
+
 void main() {
+  group('Hook-authoring exports', () {
+    test(
+      'hooks read stdin and share context through the public barrel',
+      () async {
+        final events = <String>[];
+        final context = MambaContext();
+        final result =
+            await Executor(
+              'tool',
+              'Tool.',
+              '1.0.0',
+              [_HookGroup(events)],
+              context: context,
+            ).fake(standardInput: ProcessedStandardInput([104, 105])).execute([
+              'group',
+              'run',
+            ]);
+
+        expect(
+          result,
+          isA<MambaSuccessResult>()
+              .having((value) => value.exitCode, 'exit code', 0)
+              .having((value) => value.output, 'output', 'done'),
+        );
+        expect(events, ['ready:hi', 'post:ready', 'persistent-post:ready']);
+        expect(context.get(_labelKey), 'ready');
+      },
+    );
+
+    test('all scalar context wrappers are available through the barrel', () {
+      final context = MambaContext();
+      final enabled = MambaContextKey<bool>();
+      final count = MambaContextKey<int>();
+      final ratio = MambaContextKey<double>();
+      const MambaContextValue<String> label = MambaContextString('label');
+      context.set(_labelKey, label);
+      context.set(enabled, const MambaContextBool(true));
+      context.set(count, const MambaContextInt(2));
+      context.set(ratio, const MambaContextDouble(0.5));
+      final read = MambaReadContext(context);
+
+      expect(read.get(_labelKey), 'label');
+      expect(read.get(enabled), isTrue);
+      expect(read.get(count), 2);
+      expect(read.get(ratio), 0.5);
+    });
+
+    test(
+      'exported MambaException remains plain text in fake results',
+      () async {
+        final events = <String>[];
+        final result = await Executor('tool', 'Tool.', '1.0.0', [
+          _HookGroup(events),
+        ]).fake().execute(['group', 'run']);
+
+        expect(
+          result,
+          isA<MambaFailureResult>()
+              .having((value) => value.exitCode, 'exit code', 7)
+              .having((value) => value.message, 'message', 'stdin required')
+              .having((value) => value.output, 'output', isNull)
+              .having(
+                (value) => value.error.phase,
+                'phase',
+                MambaExecutionPhase.preRun,
+              )
+              .having((value) => value.error.commandPath, 'path', [
+                'tool',
+                'group',
+                'run',
+              ])
+              .having(
+                (value) => value.error.exception,
+                'exception',
+                isA<MambaException>(),
+              )
+              .having(
+                (value) => value.error.exception.toString(),
+                'exception text',
+                'stdin required',
+              ),
+        );
+        expect(events, ['ready:null']);
+      },
+    );
+  });
+
   group('Typed positional and prepared option exports', () {
     test('all positional families are available through the public barrel', () {
       final file = FilePathPositional('file');

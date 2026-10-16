@@ -8,10 +8,9 @@ command, so they read retained input handles with `valueOf(handle)`. Context
 is passed to hook methods as a separate argument; it is not part of the reader and
 is not available to `Command.run`.
 
-Import `package:mamba/command.dart` for `HookRunner` and
-`PersistentHookRunner`, `package:mamba/context.dart` for context types, and
-`package:mamba/processed_standard_input.dart` for `ProcessedStandardInput`.
-Import `dart:async` when naming `FutureOr`.
+Import `package:mamba/mamba.dart` for `HookRunner`, `PersistentHookRunner`,
+context types, `ProcessedStandardInput`, and `MambaException`. Import
+`dart:async` when naming `FutureOr`.
 
 ## Command hooks
 

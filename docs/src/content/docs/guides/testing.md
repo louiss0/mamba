@@ -66,7 +66,9 @@ To trigger a failure, either:
 
 ### Option 1: Throw an `MambaException`
 
-Import `package:mamba/errors.dart` to name this exception.
+`MambaException` is exported by `package:mamba/mamba.dart`. Its message and
+fake-execution results remain plain text; production execution renders failure
+diagnostics to stderr in Chalk red when color is enabled.
 
 ```dart
 @override
@@ -145,7 +147,6 @@ piped input through `HookRunner.preRun`:
 import 'dart:convert';
 import 'package:mamba/executor.dart';
 import 'package:mamba/mamba.dart';
-import 'package:mamba/processed_standard_input.dart';
 import 'package:test/test.dart';
 
 void main() {
