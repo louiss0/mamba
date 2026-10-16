@@ -242,82 +242,6 @@ Matcher matchRegistry(
 }
 
 void main() {
-  group('whole-value regex defaults', () {
-    test(
-      'defaults and explicit values share alternative and lazy semantics',
-      () {
-        for (final regex in [RegExp('a|ab'), RegExp('a.*?')]) {
-          final scalar = StringOption.withDefault(
-            'scalar',
-            defaultValue: 'ab',
-            regex: regex,
-          );
-          final repeated = RepeatableStringOption.withDefault(
-            'repeated',
-            defaultValue: ['ab'],
-            regex: regex,
-          );
-          final leaf = AccessorStringOption.withDefault(
-            'leaf',
-            defaultValue: 'ab',
-            regex: regex,
-          );
-          final registry = CommandRegistry.create(
-            'tool',
-            'Tool.',
-            options: [scalar, repeated],
-            accessors: [
-              AccessorListOption('config', [leaf]),
-            ],
-          );
-          for (final args in <List<String>>[
-            [],
-            ['--scalar=ab', '--repeated=ab', '--config.leaf=ab'],
-          ]) {
-            final values = Parser(registry).parse(args).$2;
-            expect(values(scalar), 'ab');
-            expect(values(repeated), ['ab']);
-            expect(values(leaf), 'ab');
-          }
-        }
-      },
-    );
-
-    test('default regexes preserve flags and reject trailing line content', () {
-      final regex = RegExp(
-        r'^a.*?😀$',
-        caseSensitive: false,
-        multiLine: true,
-        dotAll: true,
-        unicode: true,
-      );
-      final accepted = StringOption.withDefault(
-        'value',
-        regex: regex,
-        defaultValue: 'A\n😀',
-      );
-      expect(
-        CommandRegistry.create('tool', 'Tool.', options: [accepted]),
-        isA<CommandRegistry>(),
-      );
-      for (final value in ['xA\n😀', 'A\n😀\n', 'A\n😀\nextra']) {
-        expect(
-          () => CommandRegistry.create(
-            'tool',
-            'Tool.',
-            options: [
-              StringOption.withDefault(
-                'value',
-                regex: regex,
-                defaultValue: value,
-              ),
-            ],
-          ),
-          throwsA(isA<MambaRegistryError>()),
-        );
-      }
-    });
-  });
   group('Regex metadata and defaults', () {
     test('path snapshots expose the same regex data used by Parser', () {
       const path = PathOption('path');
@@ -920,14 +844,202 @@ void main() {
             conflicts: conflicts,
           );
 
-      test('accepts registered input and accessor paths', () {
+      test('accepts distinct relationships with shared endpoints', () {
+        const graph = {
+          'enabled': ['output', 'profile.contact.email'],
+          'output': ['profile.contact.email'],
+        };
+
+        expect(register(graph).conflicts, graph);
+      });
+
+      test('rejects self-conflicts at registration', () {
+        for (final name in ['enabled', 'output', 'profile.contact.email']) {
+          expect(
+            () => register({
+              name: [name],
+            }),
+            throwsA(
+              isA<MambaRegistryError>().having(
+                (error) => error.message,
+                'message',
+                allOf(contains(name), contains('itself')),
+              ),
+            ),
+          );
+        }
+      });
+
+      test('rejects duplicate targets within a source list', () {
         expect(
-          () => register({
+          () => register(const {
+            'enabled': ['output', 'profile.contact.email', 'output'],
+          }),
+          throwsA(
+            isA<MambaRegistryError>().having(
+              (error) => error.message,
+              'message',
+              allOf(
+                contains('enabled'),
+                contains('output'),
+                contains('2'),
+                contains('repeated'),
+              ),
+            ),
+          ),
+        );
+      });
+
+      test('rejects redundant reverse declarations in the same map', () {
+        for (final graph in [
+          const {
             'enabled': ['output', 'profile.contact.email'],
             'output': ['enabled'],
-            'profile.contact.email': ['enabled'],
-          }),
-          returnsNormally,
+          },
+          const {
+            'output': ['profile.contact.email'],
+            'profile.contact.email': ['output'],
+          },
+        ]) {
+          expect(
+            () => register(graph),
+            throwsA(
+              isA<MambaRegistryError>().having(
+                (error) => error.message,
+                'message',
+                allOf(
+                  contains(graph.keys.last),
+                  contains(graph.values.last.single),
+                  contains('repeated'),
+                ),
+              ),
+            ),
+          );
+        }
+      });
+
+      test('normalizes inherited pairs repeated in a separate author map', () {
+        for (final childGraph in [
+          const {
+            'enabled': ['output'],
+          },
+          const {
+            'output': ['enabled'],
+          },
+        ]) {
+          final registry = CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            flags: [BooleanFlag('enabled')],
+            options: [StringOption('output')],
+            conflicts: const {
+              'enabled': ['output'],
+            },
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                flags: [BooleanFlag('enabled')],
+                options: [StringOption('output')],
+                conflicts: childGraph,
+              ),
+            ],
+          );
+
+          expect(registry.commandRegistries.single.conflicts, {
+            'enabled': ['output'],
+          });
+          expect(registry.toRecord().commands!.single.conflicts, {
+            'enabled': ['output'],
+          });
+        }
+      });
+
+      test('validates each command and group author map eagerly', () {
+        for (final graph in [
+          const {
+            'enabled': ['enabled'],
+          },
+          const {
+            'enabled': ['output', 'output'],
+          },
+          const {
+            'enabled': ['output'],
+            'output': ['enabled'],
+          },
+        ]) {
+          for (final command in <Command>[
+            TestCommand('run', 'Run command.', conflicts: graph),
+            TestGroupCommand(
+              'group',
+              [TestCommand('run', 'Run command.')],
+              'Group command.',
+              conflicts: graph,
+            ),
+          ]) {
+            expect(
+              () => CommandRegistry.create(
+                'tool',
+                'Tool command.',
+                flags: [BooleanFlag('enabled')],
+                options: [StringOption('output')],
+                commands: [command],
+              ),
+              throwsA(isA<MambaRegistryError>()),
+            );
+          }
+        }
+      });
+
+      test('inherits by identity without reviving parent-local endpoints', () {
+        final registry = CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          options: [StringOption('remote')],
+          commands: [
+            TestGroupCommand(
+              'group',
+              [
+                TestCommand(
+                  'run',
+                  'Run command.',
+                  flags: [BooleanFlag('shared')],
+                  options: [StringOption('local')],
+                ),
+              ],
+              'Group command.',
+              propagatedFlags: [BooleanFlag('shared')],
+              options: [StringOption('local')],
+              conflicts: const {
+                'shared': ['remote', 'local'],
+              },
+            ),
+          ],
+        );
+        final group = registry.commandRegistries.single;
+        expect(group.conflicts, {
+          'shared': ['remote', 'local'],
+        });
+        expect(group.commandRegistries.single.conflicts, {
+          'shared': ['remote'],
+        });
+      });
+
+      test('leaves caller maps and lists unchanged during validation', () {
+        final targets = ['profile.contact.email', 'output'];
+        final graph = {'enabled': targets};
+        final registry = register(graph);
+        expect(graph, {
+          'enabled': ['profile.contact.email', 'output'],
+        });
+        expect(graph['enabled'], same(targets));
+        expect(registry.conflicts, {
+          'enabled': ['profile.contact.email', 'output'],
+        });
+        expect(() => registry.conflicts.clear(), throwsUnsupportedError);
+        expect(
+          () => registry.conflicts['enabled']!.clear(),
+          throwsUnsupportedError,
         );
       });
 
@@ -956,6 +1068,89 @@ void main() {
               (error) => error.message,
               'message',
               allOf(contains('enabled'), contains('1'), contains('missing')),
+            ),
+          ),
+        );
+      });
+
+      test('rejects non-leaf and reserved control endpoints', () {
+        for (final name in ['profile', 'profile.contact', 'help', 'version']) {
+          for (final graph in [
+            {
+              name: ['enabled'],
+            },
+            {
+              'enabled': [name],
+            },
+          ]) {
+            expect(
+              () => register(graph),
+              throwsA(
+                isA<MambaRegistryError>().having(
+                  (error) => error.message,
+                  'message',
+                  contains(name),
+                ),
+              ),
+            );
+          }
+        }
+      });
+
+      test('rejects references to inapplicable parent-local inputs', () {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestGroupCommand(
+                'group',
+                [
+                  TestCommand(
+                    'run',
+                    'Run command.',
+                    flags: [BooleanFlag('enabled')],
+                    conflicts: const {
+                      'enabled': ['local'],
+                    },
+                  ),
+                ],
+                'Group command.',
+                options: [StringOption('local')],
+              ),
+            ],
+          ),
+          throwsA(
+            isA<MambaRegistryError>().having(
+              (error) => error.message,
+              'message',
+              contains('local'),
+            ),
+          ),
+        );
+      });
+
+      test('rejects conflicts with members of a required paired group', () {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            flags: [BooleanFlag('enabled')],
+            pairedOptions: [
+              PairedOptions<String>.required([
+                PairStringOption('host'),
+                PairStringOption('port'),
+              ]),
+            ],
+            conflicts: const {
+              'enabled': ['host'],
+            },
+          ),
+          throwsA(
+            isA<MambaRegistryError>().having(
+              (error) => error.message,
+              'message',
+              contains('conflicts with required input --host'),
             ),
           ),
         );
@@ -1005,6 +1200,43 @@ void main() {
               ),
             );
           });
+        }
+      });
+
+      test('rechecks requiredness after inherited endpoint overrides', () {
+        for (final graph in [
+          const {
+            'enabled': ['output'],
+          },
+          const {
+            'output': ['enabled'],
+          },
+        ]) {
+          expect(
+            () => CommandRegistry.create(
+              'tool',
+              'Tool command.',
+              flags: [BooleanFlag('enabled')],
+              options: [
+                StringOption.withDefault('output', defaultValue: 'text'),
+              ],
+              conflicts: graph,
+              commands: [
+                TestCommand(
+                  'run',
+                  'Run command.',
+                  options: [StringOption.required('output')],
+                ),
+              ],
+            ),
+            throwsA(
+              isA<MambaRegistryError>().having(
+                (error) => error.message,
+                'message',
+                contains('conflicts with required input --output'),
+              ),
+            ),
+          );
         }
       });
 

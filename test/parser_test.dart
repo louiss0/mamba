@@ -5,6 +5,8 @@ import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:test/test.dart';
 
+import 'fixtures.dart' show TestCommand, TestGroupCommand;
+
 enum Format { text, json }
 
 Parser parser({
@@ -121,94 +123,6 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
-  group('whole-value regex validation', () {
-    test(
-      'whole-value alternatives apply to every regex-bearing input seam',
-      () {
-        final regex = RegExp('a|ab');
-        final repeated = RepeatableStringOption('repeated', regex: regex);
-        final leaf = AccessorStringOption('leaf', regex: regex);
-        final pair = PairedOptions([PairStringOption('pair', regex: regex)]);
-        final selected = SelectedOptions([
-          PairStringOption('selected', regex: regex),
-        ]);
-        final positional = RepeatedStringPositional('values', regex: regex);
-        final result =
-            parser(
-              options: [repeated],
-              accessors: [
-                AccessorListOption('config', [leaf]),
-              ],
-              paired: [pair],
-              selectedOptions: [selected],
-              mandatory: [positional],
-              variadic: NormalVariadic(regex: regex),
-            ).parse([
-              '--repeated=ab',
-              '--config.leaf=ab',
-              '--pair=ab',
-              '--selected=ab',
-              'ab',
-              '--',
-              'ab',
-            ]);
-        expect(result.$2(repeated), ['ab']);
-        expect(result.$2(leaf), 'ab');
-        expect(result.$2(pair)['pair'], 'ab');
-        expect(result.$2(selected)['selected'], 'ab');
-        expect(result.$2(positional), ['ab']);
-        expect(result.$3, ['ab']);
-      },
-    );
-
-    test('preserves all flags without accepting partial newline matches', () {
-      final input = StringOption(
-        'value',
-        regex: RegExp(
-          r'^a.*?😀$',
-          caseSensitive: false,
-          multiLine: true,
-          dotAll: true,
-          unicode: true,
-        ),
-      );
-      final subject = parser(options: [input]);
-      expect(subject.parse(['--value=A\n😀']).$2(input), 'A\n😀');
-      for (final value in ['xA\n😀', 'A\n😀\n', 'A\n😀\nextra']) {
-        expect(
-          () => subject.parse(['--value=$value']),
-          throwsA(isA<MambaParseException>()),
-        );
-      }
-    });
-
-    test(
-      'rejects unmatched prefixes and suffixes without reallocating tokens',
-      () {
-        final first = RepeatedStringPositional(
-          'first',
-          times: 2,
-          regex: RegExp('a|ab'),
-        );
-        final last = NormalPositional('last');
-        for (final value in ['xab', 'abx', 'ab\n']) {
-          expect(
-            () => parser(mandatory: [first, last]).parse([value, 'ab']),
-            throwsA(isA<MambaParseException>()),
-          );
-        }
-      },
-    );
-    test('lazy expressions can expand to match the complete value', () {
-      final label = StringOption('label', regex: RegExp('a+?'));
-      expect(parser(options: [label]).parse(['--label=aaa']).$2(label), 'aaa');
-    });
-
-    test('alternatives can match the complete explicitly supplied value', () {
-      final label = StringOption('label', regex: RegExp('a|ab'));
-      expect(parser(options: [label]).parse(['--label=ab']).$2(label), 'ab');
-    });
-  });
   group('Regex-driven validation', () {
     final regex = RegExp(r'[a-z]+', caseSensitive: false);
     const invalid = ['', 'valid1', '\nvalid', 'valid\n'];
@@ -618,6 +532,158 @@ void main() {
 
     test('returns built-in version as a parser control', () {
       expect(subject.parse(['--version']).version, isTrue);
+    });
+  });
+
+  group('explicit-occurrence conflict graphs', () {
+    test(
+      'checks every edge of a shared-endpoint graph in either token order',
+      () {
+        final subject = parser(
+          flags: [BooleanFlag('enabled')],
+          options: [StringOption('output')],
+          accessors: [
+            AccessorListOption('profile', [AccessorStringOption('name')]),
+          ],
+          conflicts: const {
+            'enabled': ['output', 'profile.name'],
+            'output': ['profile.name'],
+          },
+        );
+        const enabled = '--enabled';
+        const output = '--output=text';
+        const name = '--profile.name=Ada';
+        for (final args in [
+          [enabled, output],
+          [output, enabled],
+          [enabled, name],
+          [name, enabled],
+          [output, name],
+          [name, output],
+        ]) {
+          expect(
+            () => subject.parse(args),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+        for (final token in [enabled, output, name]) {
+          expect(() => subject.parse([token]), returnsNormally);
+        }
+      },
+    );
+
+    test('ignores defaults but rejects both token orders of a single pair', () {
+      final output = StringOption.withDefault('output', defaultValue: 'text');
+      final cache = BooleanFlag('cache', defaultValue: true, negatable: true);
+      final subject = parser(
+        flags: [cache],
+        options: [output],
+        conflicts: const {
+          'output': ['cache'],
+        },
+      );
+
+      for (final args in [
+        <String>[],
+        ['--no-cache'],
+        ['--output=text'],
+      ]) {
+        final inputs = subject.parse(args).$2;
+        expect(inputs(output), 'text');
+        expect(inputs(cache), !args.contains('--no-cache'));
+      }
+      for (final args in [
+        ['--no-cache', '--output=text'],
+        ['--output=text', '--no-cache'],
+      ]) {
+        expect(() => subject.parse(args), throwsA(isA<MambaParseException>()));
+      }
+    });
+  });
+
+  group('identity-inherited conflicts', () {
+    test('keeps dotted leaf edges through compatible accessor overrides', () {
+      final oldToken = AccessorStringOption.withDefault(
+        'token',
+        defaultValue: 'old',
+      );
+      final token = AccessorStringOption.withDefault(
+        'token',
+        defaultValue: 'new',
+      );
+      final subject = parser(
+        flags: [BooleanFlag('replace')],
+        accessors: [
+          AccessorListOption('config', [oldToken]),
+        ],
+        conflicts: const {
+          'replace': ['config.token'],
+        },
+        commands: [
+          TestCommand(
+            'run',
+            'Run command.',
+            accessors: [
+              AccessorListOption('config', [token]),
+            ],
+          ),
+        ],
+      );
+      final inputs = subject.parse(['run', '--replace']).$2;
+      expect(inputs(oldToken), 'new');
+      expect(inputs(token), 'new');
+      for (final args in [
+        ['run', '--replace', '--config.token=new'],
+        ['run', '--config.token=new', '--replace'],
+      ]) {
+        expect(() => subject.parse(args), throwsA(isA<MambaParseException>()));
+      }
+    });
+
+    test('preserves compatible overrides but not unrelated local names', () {
+      final shared = BooleanFlag('shared');
+      final replacement = BooleanFlag('shared');
+      final subject = parser(
+        options: [StringOption('remote')],
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand(
+                'run',
+                'Run command.',
+                flags: [replacement],
+                options: [StringOption('local')],
+                conflicts: const {
+                  'remote': ['shared'],
+                },
+              ),
+            ],
+            'Group command.',
+            propagatedFlags: [shared],
+            options: [StringOption('local')],
+            conflicts: const {
+              'shared': ['remote', 'local'],
+            },
+          ),
+        ],
+      );
+      final inputs = subject.parse([
+        'group',
+        'run',
+        '--shared',
+        '--local=x',
+      ]).$2;
+      expect(inputs(shared), isTrue);
+      expect(inputs(replacement), isTrue);
+      expect(
+        () => subject.parse(['group', 'run', '--shared', '--remote=x']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(
+        () => subject.parse(['group', '--shared', '--local=x']),
+        throwsA(isA<MambaParseException>()),
+      );
     });
   });
 

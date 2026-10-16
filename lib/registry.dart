@@ -474,7 +474,10 @@ final class CommandRegistry {
 
   /// Immutable conflict names resolved through applicable declaration identities.
   ///
-  /// These relationships reject explicit supply, not defaulted values.
+  /// These relationships reject explicit supply, not defaulted values. Each pair
+  /// is undirected and appears once, even when separate ancestors declare it in
+  /// different directions. Author maps must not contain self-pairs, repeated
+  /// targets, or both directions of one pair; distinct pairs may share endpoints.
   Map<String, List<String>> get conflicts {
     final result = <String, List<String>>{};
     for (final edge in _effectiveConflictEdges) {
@@ -509,10 +512,21 @@ final class CommandRegistry {
             target: applicable(edge.targetName, edge.target) as InputDefinition,
           ),
     ];
+    // Separate authors may repeat a relationship. Normalize only after resolving
+    // endpoint identities through overrides, without reconnecting same-name locals.
+    final seen = Map<InputDefinition, Set<InputDefinition>>.identity();
+    final normalized = <_ConflictEdge>[];
     for (final edge in edges) {
       _validateConflictEdge(edge);
+      if (seen[edge.target]?.contains(edge.source) ?? false) continue;
+      if (!(seen[edge.source] ??= Set<InputDefinition>.identity()).add(
+        edge.target,
+      )) {
+        continue;
+      }
+      normalized.add(edge);
     }
-    return edges;
+    return normalized;
   }
 
   void _validateConflictEdge(_ConflictEdge edge) {
@@ -541,6 +555,8 @@ final class CommandRegistry {
 
   List<_ConflictEdge> _resolveConflicts() {
     final edges = <_ConflictEdge>[];
+    // Only this author's map is validated here, never combined inherited edges.
+    final pairs = <(String, String)>{};
     InputDefinition endpoint(String name, String role) {
       final input = conflictInput(name);
       if (input == null) {
@@ -558,6 +574,19 @@ final class CommandRegistry {
           name,
           'member at index $index for ${entry.key}:',
         );
+        if (identical(key, member)) {
+          throw MambaRegistryError(
+            'Input --${entry.key} cannot conflict with itself (member at index $index: $name).',
+          );
+        }
+        final pair = entry.key.compareTo(name) < 0
+            ? (entry.key, name)
+            : (name, entry.key);
+        if (!pairs.add(pair)) {
+          throw MambaRegistryError(
+            'Conflict between --${entry.key} and --$name is repeated (member at index $index); declare each undirected pair once.',
+          );
+        }
         edges.add((
           sourceName: entry.key,
           source: key,
