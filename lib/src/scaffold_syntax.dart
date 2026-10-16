@@ -20,8 +20,8 @@ String scaffoldStringLiteral(String value) {
 }
 
 /// Renders a required import without interpreting path text as Dart source.
-String scaffoldImportDirective(String uri) =>
-    'import ${scaffoldStringLiteral(uri)};';
+String scaffoldImportDirective(String uri, {String? prefix}) =>
+    'import ${scaffoldStringLiteral(uri)}${prefix == null ? '' : ' as $prefix'};';
 
 /// Checks syntax only; imports and types are deliberately not resolved.
 void validateScaffoldSource(
@@ -115,15 +115,108 @@ Iterable<String> _declarationNames(CompilationUnit unit) sync* {
   }
 }
 
+/// The names a generated group needs from one import, optionally qualified.
+final class ScaffoldTestImport(
+  final String uri,
+  final Set<String> names, {
+  final String? prefix,
+});
+
+/// Chooses a source qualifier without resolving the imported library.
+///
+/// Reuse a unique, unconditional prefix exposing the requested names when safe.
+/// Otherwise add a fresh namespace, retaining existing imports and references.
+/// Inspect tokens conservatively for shadowing; this does not resolve types.
+String scaffoldTestSourcePrefix(
+  String source,
+  String path, {
+  required String uri,
+  required Set<String> names,
+}) {
+  final unit = _parseAppendTarget(source, path);
+  final existing = unit.directives.whereType<ImportDirective>().toList();
+  final matches = existing
+      .where((directive) => _importsUri(directive, uri))
+      .toList();
+  for (final directive in matches) {
+    final prefix = directive.prefix?.name;
+    if (prefix != null &&
+        !const {'group', 'test'}.contains(prefix) &&
+        _compatibleImport(
+          directive,
+          ScaffoldTestImport(uri, names, prefix: prefix),
+        ) &&
+        existing.where((other) => other.prefix?.name == prefix).length == 1 &&
+        _safeExistingPrefix(unit, directive, prefix)) {
+      return prefix;
+    }
+  }
+  final occupied = <String>{};
+  for (var token = unit.beginToken; !token.isEof; token = token.next!) {
+    occupied.add(token.lexeme);
+  }
+  var prefix = 'scaffold';
+  var suffix = 2;
+  while (occupied.contains(prefix)) {
+    prefix = 'scaffold${suffix++}';
+  }
+  return prefix;
+}
+
+bool _safeExistingPrefix(
+  CompilationUnit unit,
+  ImportDirective directive,
+  String prefix,
+) {
+  final prefixOffset = directive.prefix?.offset;
+  for (var token = unit.beginToken; !token.isEof; token = token.next!) {
+    if (token.lexeme == prefix &&
+        token.offset != prefixOffset &&
+        token.next?.lexeme != '.') {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _importsUri(ImportDirective directive, String uri) =>
+    directive.uri.stringValue == uri ||
+    directive.configurations.any(
+      (configuration) => configuration.uri.stringValue == uri,
+    );
+
+bool _compatibleImport(ImportDirective directive, ScaffoldTestImport request) {
+  if (directive.uri.stringValue != request.uri ||
+      directive.prefix?.name != request.prefix ||
+      directive.configurations.isNotEmpty ||
+      directive.deferredKeyword != null) {
+    return false;
+  }
+  for (final combinator in directive.combinators) {
+    switch (combinator) {
+      case ShowCombinator():
+        final shown = combinator.shownNames.map((name) => name.name).toSet();
+        if (!shown.containsAll(request.names)) return false;
+      case HideCombinator():
+        if (combinator.hiddenNames.any(
+          (name) => request.names.contains(name.name),
+        )) {
+          return false;
+        }
+    }
+  }
+  return true;
+}
+
 /// Inserts a test group into a conventional block-bodied top-level main.
 ///
-/// [imports] contains library URIs, not import directives. Existing source is
-/// retained verbatim outside the targeted insertions.
+/// [imports] describes exactly the names used by the generated group. Existing
+/// source is retained verbatim outside the targeted insertions.
 String appendScaffoldTestGroup(
   String source,
   String group,
   String path, {
-  required List<String> imports,
+  required List<ScaffoldTestImport> imports,
 }) {
   final unit = _parseAppendTarget(source, path);
   final mains = unit.declarations
@@ -132,7 +225,7 @@ String appendScaffoldTestGroup(
       .toList();
   if (mains.length != 1) {
     throw MambaException(
-      'Cannot append to $path: expected one block-bodied test main().',
+      'Cannot append to $path: not a test suite; expected one block-bodied test main().',
     );
   }
   final main = mains.single;
@@ -149,29 +242,51 @@ String appendScaffoldTestGroup(
   var combined =
       '${source.substring(0, insertion)}\n$group${source.substring(insertion)}';
   final existingImports = unit.directives.whereType<ImportDirective>().toList();
-  final requiredImports = imports.toSet();
-  for (final directive in existingImports) {
-    final candidates = {
-      directive.uri.stringValue,
-      for (final configuration in directive.configurations)
-        configuration.uri.stringValue,
-    };
-    if (candidates.any(requiredImports.contains) &&
-        (directive.prefix != null ||
-            directive.combinators.isNotEmpty ||
-            directive.configurations.isNotEmpty ||
-            directive.deferredKeyword != null)) {
+  final missing = <ScaffoldTestImport>[];
+  for (final request in imports) {
+    if (request.prefix == null &&
+        existingImports.any(
+          (directive) => request.names.contains(directive.prefix?.name),
+        )) {
       throw MambaException(
-        'Cannot append to $path: required import ${directive.uri.stringValue} '
-        'must be unconditional and unprefixed without show or hide.',
+        'Cannot append to $path: required import ${request.uri} conflicts with '
+        'an existing import prefix for ${request.names.join(', ')}.',
+      );
+    }
+    final matches = existingImports.where(
+      (directive) =>
+          _importsUri(directive, request.uri) &&
+          directive.prefix?.name == request.prefix,
+    );
+    final sameUri = existingImports.any(
+      (directive) => _importsUri(directive, request.uri),
+    );
+    if (request.prefix == null && matches.isEmpty && sameUri) {
+      throw MambaException(
+        'Cannot append to $path: required import ${request.uri} must be '
+        'unconditional, unprefixed, and expose ${request.names.join(', ')}.',
+      );
+    }
+    if (matches.isEmpty) {
+      missing.add(request);
+    } else if (matches.any(
+      (directive) => !_compatibleImport(directive, request),
+    )) {
+      throw MambaException(
+        'Cannot append to $path: required import ${request.uri} must be '
+        'unconditional, ${request.prefix == null ? 'unprefixed' : 'prefixed as ${request.prefix}'}, '
+        'and expose ${request.names.join(', ')}.',
       );
     }
   }
-  final missing = requiredImports.difference({
-    for (final directive in existingImports) directive.uri.stringValue,
-  }).toList()..sort();
+  missing.sort((a, b) => a.uri.compareTo(b.uri));
   if (missing.isNotEmpty) {
-    final directives = missing.map(scaffoldImportDirective).join('\n');
+    final directives = missing
+        .map(
+          (request) =>
+              scaffoldImportDirective(request.uri, prefix: request.prefix),
+        )
+        .join('\n');
     // Insert before existing imports so their trailing comments stay attached.
     // With no imports, follow a library directive (and its language marker).
     final library = unit.directives.whereType<LibraryDirective>().firstOrNull;

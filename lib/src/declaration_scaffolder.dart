@@ -9,6 +9,69 @@ import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
+// Pub excludes these package names, including contextual keywords, while
+// retaining historical exceptions such as async, base, and dynamic.
+// Source: https://github.com/dart-lang/pub/blob/master/lib/src/utils.dart
+const _reservedPackageNames = {
+  'abstract',
+  'as',
+  'assert',
+  'await',
+  'break',
+  'case',
+  'catch',
+  'class',
+  'const',
+  'continue',
+  'covariant',
+  'default',
+  'deferred',
+  'do',
+  'else',
+  'enum',
+  'export',
+  'extends',
+  'external',
+  'false',
+  'final',
+  'finally',
+  'for',
+  'hide',
+  'if',
+  'implements',
+  'import',
+  'in',
+  'inline',
+  'interface',
+  'is',
+  'late',
+  'library',
+  'mixin',
+  'new',
+  'null',
+  'of',
+  'on',
+  'operator',
+  'part',
+  'required',
+  'rethrow',
+  'return',
+  'sealed',
+  'set',
+  'super',
+  'switch',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'type',
+  'var',
+  'void',
+  'while',
+  'with',
+  'yield',
+};
+
 void _writeBytes(File file, List<int> bytes) {
   file.writeAsBytesSync(bytes);
 }
@@ -137,24 +200,41 @@ final class DeclarationScaffolder(
           'The test destination must stay inside the package test/ directory.',
         );
       }
+      final existingTest = append && testFile.existsSync()
+          ? testFile.readAsStringSync()
+          : null;
+      final sourceUri = 'package:$packageName/$libraryPath';
+      final sourcePrefix = existingTest == null
+          ? 'scaffold'
+          : scaffoldTestSourcePrefix(
+              existingTest,
+              testFile.path,
+              uri: sourceUri,
+              names: {typeName},
+            );
       final imports = [
-        'package:$packageName/$libraryPath',
-        'package:test/test.dart',
-      ]..sort();
+        ScaffoldTestImport(sourceUri, {typeName}, prefix: sourcePrefix),
+        ScaffoldTestImport('package:test/test.dart', {'group', 'test'}),
+      ]..sort((a, b) => a.uri.compareTo(b.uri));
       final group =
-          '  group($typeName, () {\n'
+          '  group($sourcePrefix.$typeName, () {\n'
           "    test('add behavior tests', () {},\n"
           "      skip: 'Replace this placeholder with behavior tests.');\n"
           '  });\n';
-      final proposedTest = append && testFile.existsSync()
+      final directives = imports
+          .map(
+            (request) =>
+                scaffoldImportDirective(request.uri, prefix: request.prefix),
+          )
+          .join('\n');
+      final proposedTest = existingTest != null
           ? appendScaffoldTestGroup(
-              testFile.readAsStringSync(),
+              existingTest,
               group,
               testFile.path,
               imports: imports,
             )
-          : '${imports.map(scaffoldImportDirective).join('\n')}\n\n'
-                'void main() {\n$group}\n';
+          : '$directives\n\nvoid main() {\n$group}\n';
       validateScaffoldSource(
         proposedTest,
         testFile.path,
@@ -209,12 +289,17 @@ final class DeclarationScaffolder(
 
   void _validateDirectory(String directory, {required bool service}) {
     final packageRoot = p.normalize(p.absolute(root.path));
-    void check(String target, String base) {
+    void check(String target, String base, {bool resolveReserved = false}) {
       final lib = p.join(base, 'lib');
-      final components = p.join(lib, 'components');
-      final services = p.join(lib, 'src', 'services');
+      final fixedServices = p.join(lib, 'src', 'services');
+      final components = resolveReserved
+          ? _resolvedPath(p.join(lib, 'components'))
+          : p.join(lib, 'components');
+      final services = resolveReserved
+          ? _resolvedPath(fixedServices)
+          : fixedServices;
       final valid = service
-          ? p.equals(target, services)
+          ? p.equals(target, fixedServices)
           : p.isWithin(lib, target) &&
                 !p.equals(target, components) &&
                 !p.isWithin(components, target) &&
@@ -228,7 +313,11 @@ final class DeclarationScaffolder(
     }
 
     check(directory, packageRoot);
-    check(_resolvedPath(directory), _resolvedPath(packageRoot));
+    check(
+      _resolvedPath(directory),
+      _resolvedPath(packageRoot),
+      resolveReserved: true,
+    );
   }
 
   String _resolvedPath(String path) {
@@ -253,7 +342,8 @@ final class DeclarationScaffolder(
             'name': final String name,
             'environment': {'sdk': final String sdk},
           }
-          when RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(name)) {
+          when RegExp(r'^[a-zA-Z_][a-zA-Z0-9_]*$').hasMatch(name) &&
+              !_reservedPackageNames.contains(name.toLowerCase())) {
         final constraint = VersionConstraint.parse(sdk);
         if (!constraint.isEmpty &&
             !constraint.allowsAny(VersionRange(max: Version(3, 13, 0)))) {

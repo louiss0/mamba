@@ -749,7 +749,22 @@ final class ScaffoldTestCommand extends Command {
             testFile.readAsStringSync(),
             suite,
             testFile.path,
-            imports: directives,
+            imports: [
+              ScaffoldTestImport('package:$packageName/$libraryPath', {
+                className,
+              }),
+              ScaffoldTestImport('package:mamba/executor.dart', {
+                'Executor',
+                'MambaSuccessResult',
+                'MambaFailureResult',
+              }),
+              ScaffoldTestImport('package:test/test.dart', {
+                'group',
+                'test',
+                'expect',
+                'isA',
+              }),
+            ],
           )
         : '${directives.map(scaffoldImportDirective).join('\n')}'
               '\n\n'
