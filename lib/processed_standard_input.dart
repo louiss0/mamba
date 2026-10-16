@@ -26,5 +26,5 @@ final class ProcessedStandardInput {
   ///
   /// May return a map, list, scalar, or `null`. Validate the shape before using
   /// it as application data. Throws [FormatException] for invalid UTF-8 or JSON.
-  dynamic get json => jsonDecode(utf8Text);
+  Object? get json => jsonDecode(utf8Text);
 }
