@@ -62,6 +62,7 @@ class CompletionCommand extends Command {
       super(
         mandatoryPositionals: [shellInput],
         discretionaryPositionals: [pathInput],
+        flags: [forceInput],
       );
 
   /// Adds `cmp` and `cpt` aliases and a default long help description.
@@ -95,7 +96,11 @@ class CompletionCommand extends Command {
         'A destination path is required to write ${shell.name} completions.',
       );
     }
-    createFile(path, contents);
+    if (identical(createFile, _writeToFile)) {
+      _writeToFile(path, contents, force: valueOf(forceInput));
+    } else {
+      createFile(path, contents);
+    }
     return 'Created completion ${shell.name} in $path';
   }
 
@@ -126,6 +131,11 @@ class CompletionCommand extends Command {
   /// The retained optional destination, required by the default filesystem writer.
   static final DiscretionaryPositional<String?> pathInput =
       NormalPositional.optional('path');
+  /// Opts into staged replacement for the built-in filesystem writer only.
+  static const BooleanFlag forceInput = BooleanFlag(
+    'force',
+    description: 'Replace an existing completion artifact.',
+  );
   String _extensionFor(ShellCompletion shell) => switch (shell) {
     ShellCompletion.bash => '.bash',
     ShellCompletion.zsh => '.zsh',
@@ -141,7 +151,37 @@ class CompletionCommand extends Command {
         .contains(registryRecord.name);
   }
 
-  static void _writeToFile(String path, String contents) {
-    File(path).writeAsStringSync(contents);
+  static void _writeToFile(String path, String contents, {bool force = false}) {
+    final destination = File(path);
+    destination.parent.createSync(recursive: true);
+    if (!force) {
+      try {
+        destination.createSync(exclusive: true);
+      } on FileSystemException catch (error) {
+        throw MambaException(
+          'Cannot create completion at $path; an existing destination requires '
+          '--force. $error',
+        );
+      }
+      destination.writeAsStringSync(contents);
+      return;
+    }
+
+    final random = Random.secure();
+    final nonce = List.generate(
+      4,
+      (_) => random.nextInt(0x100000000).toRadixString(16),
+    ).join('-');
+    final staged = File(p.join(
+      destination.parent.path,
+      '.${p.basename(path)}.$nonce.tmp',
+    ));
+    staged.createSync(exclusive: true);
+    try {
+      staged.writeAsStringSync(contents, flush: true);
+      staged.renameSync(destination.path);
+    } finally {
+      if (staged.existsSync()) staged.deleteSync();
+    }
   }
 }
