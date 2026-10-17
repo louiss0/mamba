@@ -34,6 +34,14 @@ mamba --help
 ## Create a project
 
 Run `mamba create` from the directory that should contain your new project.
+
+Names passed to `create`, `binary`, `command` (including `--group`), and `test`
+become runtime application/command names as well as Dart file names. Use lowercase
+letters and digits with single underscores between **letter-led** segments:
+`my_app2` is valid; `my__app`, `my_app_`, and `my_2app` are not. Names retain their
+exact spelling; the scaffold does not normalize incompatible names. Invalid names
+are rejected before setup prompts or filesystem changes. Ordinary class/service
+names follow their separate Dart naming rules below.
 The command takes a package name and an optional `--description` option,
 then creates a directory with that package name:
 
