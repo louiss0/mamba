@@ -30,9 +30,12 @@ All scalar forms accept `name`, `short`, `description`, and `hidden`.
 checks whole content. Separate option-looking string values require inline
 supply. Shorts support `-o=value` and flag-prefix `-Vo=value` when `V` and `o`
 are explicitly registered, not `-ofile` or `-Vo value`.
-Integer options accept inclusive `min` and `max`. Double options accept inclusive
-`min`, `max`, and `step`. Bounds/defaults must be finite and meaningful; a step
-must be positive and requires both ordered bounds, anchored at `min`.
+Integer options accept `range: (min: 1, max: 10)` with nullable integer bounds.
+Double options use nullable double bounds in the same record and accept `step`.
+Omit `range` for no bounds; use `range: (min: 0, max: null)` for a lower bound
+only. Both bounds are inclusive. Bounds/defaults must be finite and meaningful;
+a step must be positive and requires both ordered bounds, anchored at `range.min`.
+Numeric bounds constrain values; positional `max` separately limits token count.
 Choice options accept enum `choices`; defaulted choices require an offered
 member. Ordinary enums use `.name`; `MambaEnumValue` implementations use their
 exact String `value` without implicit name aliases. Offered entries and spellings
@@ -49,13 +52,11 @@ final output = StringOption.required(
 final retries = IntOption.withDefault(
   'retries',
   defaultValue: 3,
-  min: 0,
-  max: 10,
+  range: (min: 0, max: 10),
 );
 final threshold = DoubleOption(
   'threshold',
-  min: 0,
-  max: 1,
+  range: (min: 0, max: 1),
   step: 0.1,
 );
 final format = ChoiceOption.withDefault(
@@ -101,8 +102,7 @@ members.
 final labels = RepeatableStringOption('label');
 final ports = RepeatableIntOption.required(
   'port',
-  min: 1,
-  max: 65535,
+  range: (min: 1, max: 65535),
 );
 final formats = RepeatableChoiceOption.withDefault(
   'format',
@@ -162,12 +162,12 @@ final class LoginCommand extends Command {
 Pair member APIs are:
 
 - `PairStringOption`, with optional `regex`;
-- `PairIntOption`, with optional `min` and `max`;
-- `PairDoubleOption`, with optional `min`, `max`, and `step`;
+- `PairIntOption`, with optional `range`;
+- `PairDoubleOption`, with optional `range` and `step`;
 - `PairChoiceOption<T>`, with required enum `choices`;
 - `RepeatablePairStringOption`, with optional `regex`;
-- `RepeatablePairIntOption`, with optional `min` and `max`; and
-- `RepeatablePairDoubleOption`, with optional `min`, `max`, and `step`.
+- `RepeatablePairIntOption`, with optional `range`; and
+- `RepeatablePairDoubleOption`, with optional `range` and `step`.
 
 Every pair member accepts `name`, `short`, and `description`. Repeatable pair
 members produce lists inside the group's map. Pair members are declarations
@@ -247,8 +247,9 @@ final class ConnectCommand extends Command {
 Accessor leaf families are `AccessorStringOption`, `AccessorIntOption`,
 `AccessorDoubleOption`, and `AccessorChoiceOption<T>`. Each has a direct
 optional constructor plus `.required` and `.withDefault` factories. String
-leaves accept `regex`; choice leaves accept enum `choices`. The current
-integer and double accessor APIs do not expose range or step parameters.
+leaves accept `regex`; choice leaves accept enum `choices`. Integer leaves
+accept `range`; decimal leaves accept `range` and `step`, using scalar rules.
+Read retained leaves for typed values; the container exposes a nested map.
 
 Every accessor accepts `name` and `description`. `AccessorListOption` also
 accepts `hidden`; hiding a group hides its descendant leaves from help while

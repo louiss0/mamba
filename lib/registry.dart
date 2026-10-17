@@ -260,6 +260,9 @@ sealed class RegistryAccessor {
     List<String>? choices,
     String? defaultValue,
     String? pattern,
+    num? min,
+    num? max,
+    double? step,
   }) => RegistryAccessorValue(
     name: name,
     required: required,
@@ -274,6 +277,9 @@ sealed class RegistryAccessor {
     choices: choices,
     defaultValue: defaultValue,
     pattern: pattern,
+    min: min,
+    max: max,
+    step: step,
   );
 
   /// This path segment, without its parent path or leading dashes.
@@ -302,6 +308,15 @@ sealed class RegistryAccessor {
 
   /// The leaf's whole-content regex pattern, or null when absent.
   String? get pattern => null;
+
+  /// The leaf's inclusive lower bound, or null for an unbounded minimum.
+  num? get min => null;
+
+  /// The leaf's inclusive upper bound, or null for an unbounded maximum.
+  num? get max => null;
+
+  /// The leaf's decimal increment anchored at [min], or null for no step.
+  double? get step => null;
 
   /// Nested nodes, or null for leaves.
   List<RegistryAccessor>? get options => null;
@@ -338,6 +353,9 @@ final class RegistryAccessorValue extends RegistryAccessor {
     List<String>? choices,
     this.defaultValue,
     this.pattern,
+    this.min,
+    this.max,
+    this.step,
   }) : choices = choices == null ? null : List.unmodifiable(choices),
        super(name, description);
   @override
@@ -355,6 +373,12 @@ final class RegistryAccessorValue extends RegistryAccessor {
   final String? defaultValue;
   @override
   final String? pattern;
+  @override
+  final num? min;
+  @override
+  final num? max;
+  @override
+  final double? step;
 }
 
 /// An explicitly resolved command scope and the argv indices naming its path.
@@ -1291,6 +1315,15 @@ final class CommandRegistry {
               : null,
           pattern: input is RegExpValidated
               ? (input as RegExpValidated).regex.pattern
+              : null,
+          min: input is NumericRangeValidated
+              ? (input as NumericRangeValidated).min
+              : null,
+          max: input is NumericRangeValidated
+              ? (input as NumericRangeValidated).max
+              : null,
+          step: input is NumericStepValidated
+              ? (input as NumericStepValidated).step
               : null,
         ),
       };

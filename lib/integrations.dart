@@ -36,9 +36,9 @@ RegistryOption _accessorOption(RegistryAccessorValue accessor, String name) => (
   choices: accessor.choices,
   defaultValue: accessor.defaultValue,
   pattern: accessor.pattern,
-  min: null,
-  max: null,
-  step: null,
+  min: accessor.min,
+  max: accessor.max,
+  step: accessor.step,
   pairedOptions: null,
   suffixes: null,
 );
@@ -1867,6 +1867,18 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
       switch (value.valueType) {
         case 'choice':
           flagChoices[accessor.path] = _stringList(value.choices);
+        case 'int':
+          final min = value.min;
+          final max = value.max;
+          if (min is num && max is num) {
+            flagChoices[accessor.path] = [
+              r'$carapace.number.Range({start: '
+                  '$min, end: $max})',
+            ];
+          }
+        case 'double':
+          final values = _steppedDoubleValuesFor(value);
+          if (values.isNotEmpty) flagChoices[accessor.path] = values;
       }
     }
 
@@ -2678,9 +2690,7 @@ function Write-MambaCompletionResult {
             numeric:
                 value.valueKind == RegistryValueKind.integer ||
                 value.valueKind == RegistryValueKind.decimal,
-            choices: value.valueKind == RegistryValueKind.choice
-                ? _stringList(value.choices)
-                : const <String>[],
+            choices: _staticValuesFor(_accessorOption(value, path)),
           );
       }
     }

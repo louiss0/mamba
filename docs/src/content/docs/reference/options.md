@@ -65,22 +65,26 @@ StringOption.required('output', short: 'o');
 
 ### `IntOption`
 
-Parses a signed decimal `int`. `min` and `max` define inclusive bounds.
+Parses a signed decimal `int`. `range: (min: 0, max: 5)` defines inclusive
+integer bounds. Omit `range` for no bounds; set either field to `null` to leave
+that side unbounded. Numeric bounds constrain values, unlike positional `max`,
+which limits token count.
 
 ```dart
-IntOption('retries', min: 0, max: 5);
-IntOption.required('port', min: 1, max: 65535);
+IntOption('retries', range: (min: 0, max: 5));
+IntOption.required('port', range: (min: 1, max: 65535));
 ```
 
 ### `DoubleOption`
 
-Parses a signed decimal `double`. `min` and `max` define inclusive bounds. A
-`step` requires finite bounds and restricts accepted values to increments from
-`min`.
+Parses a signed decimal `double`. The `range` record has nullable double
+`min` and `max` fields defining inclusive bounds. A `step` requires both finite,
+ordered bounds and restricts accepted values to increments from `range.min`.
+A maximum not reached by the step is not an accepted stepped value.
 
 ```dart
-DoubleOption('ratio', min: 0, max: 1, step: 0.25);
-DoubleOption.required('amount', min: 0);
+DoubleOption('ratio', range: (min: 0, max: 1), step: 0.25);
+DoubleOption.required('amount', range: (min: 0, max: null));
 ```
 
 ### `ChoiceOption<T>`

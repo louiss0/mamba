@@ -426,6 +426,40 @@ MambaExecutor<MambaExecutionResult> _probeExecutor(_ValueProbe command) =>
     Executor('app', 'Application.', '1.0.0', [command]).fake();
 
 void main() {
+  group('numeric range records', () {
+    test('fake invocation preserves defaults and replaces repeated fallbacks', () async {
+      final count = IntOption.withDefault('count', defaultValue: 2, range: (min: 1, max: 3));
+      final ports = RepeatableIntOption.withDefault('port', defaultValue: [2], range: (min: 1, max: 3));
+      final weights = RepeatableDoubleOption.withDefault('weight', defaultValue: [0.3], range: (min: 0.1, max: 0.8), step: 0.2);
+      final scale = AccessorDoubleOption.withDefault('scale', defaultValue: 0.5, range: (min: 0, max: 1), step: 0.25);
+      final executor = Executor('tool', 'Tool.', '1.0.0', [
+        _ValueProbe(
+          options: [count, ports, weights],
+          accessors: [AccessorListOption('config', [scale])],
+          action: (valueOf, _) {
+            final int integer = valueOf(count);
+            final List<int> integers = valueOf(ports);
+            final List<double> decimals = valueOf(weights);
+            final double decimal = valueOf(scale);
+            expect(() => integers.add(1), throwsUnsupportedError);
+            expect(() => decimals.add(0.1), throwsUnsupportedError);
+            return '$integer|$integers|$decimals|$decimal';
+          },
+        ),
+      ]).fake();
+      expect((await executor.execute(['run']) as MambaSuccessResult).output, '2|[2]|[0.3]|0.5');
+      expect((await executor.execute([
+        'run', '--count=3', '--port=3', '--port=1', '--weight=0.7', '--weight=0.1', '--config.scale=1',
+      ]) as MambaSuccessResult).output, '3|[3, 1]|[0.7, 0.1]|1.0');
+      for (final args in [
+        ['run', '--count=4'], ['run', '--port=0'],
+        ['run', '--weight=0.8'], ['run', '--config.scale=0.3'],
+      ]) {
+        expect(await executor.execute(args), isA<MambaFailureResult>());
+      }
+    });
+  });
+
   test(
     'retains caller-supplied executor configuration after validating it',
     () {

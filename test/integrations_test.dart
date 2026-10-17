@@ -450,17 +450,41 @@ void main() {
     expect(record.variadic!.choices, ['one\ttwo']);
     expect(record.commands!.single.positionals!.single.choices, ['one\ttwo']);
   });
+  group('numeric accessor completion', () {
+    test('offers exactly the stepped values enforced on the dotted leaf', () {
+      const ratio = AccessorDoubleOption('ratio', range: (min: 0.1, max: 0.8), step: 0.2);
+      final registry = CommandRegistry.create('probe', 'Accessors.', accessors: [AccessorListOption('config', [ratio])]);
+      final record = registry.toRecord();
+      for (final converter in <RegistryRecordConverter>[
+        ToBashCompletionConverter(record),
+        ToZshCompletionConverter(record),
+        ToFishCompletionConverter(record),
+        ToPowerShellCompletionConverter(record),
+        CarapaceSpecConverter(record),
+      ]) {
+        final candidates = RegExp(r'''(["'])([+-]?[0-9]+\.[0-9]+)(?:\\)?\1''')
+            .allMatches(converter.convert())
+            .map((match) => match.group(2)!)
+            .toSet();
+        expect(candidates, unorderedEquals(['0.1', '0.3', '0.5', '0.7']), reason: '${converter.runtimeType}');
+        for (final candidate in candidates) {
+          expect(Parser(registry).parse(['--config.ratio=$candidate']).$2(ratio), double.parse(candidate));
+        }
+      }
+    });
+  });
+
   test('finite decimal artifacts contain only parser-accepted candidates in every converter', () {
     for (final (option, expected) in [
       (
-        DoubleOption('ratio', min: 0, max: 1, step: 0.3),
+        DoubleOption('ratio', range: (min: 0, max: 1), step: 0.3),
         ['0.0', '0.3', '0.6', '0.9'],
       ),
       (
-        DoubleOption('tiny', min: 1e-7, max: 3e-7, step: 1e-7),
+        DoubleOption('tiny', range: (min: 1e-7, max: 3e-7), step: 1e-7),
         ['0.0000001', '0.0000002', '0.0000003'],
       ),
-      (DoubleOption('shifted', min: 1, max: 1.0000002, step: 1e-7), ['1.0']),
+      (DoubleOption('shifted', range: (min: 1, max: 1.0000002), step: 1e-7), ['1.0']),
     ]) {
       final registry = CommandRegistry.create(
         'probe',
