@@ -172,7 +172,7 @@ These are value options, not valueless flags. Matching positional families are
 and `.required` factories are mandatory, while `.optional` and `.withDefault`
 create discretionary declarations. `RepeatedFilePathPositional`,
 `RepeatedFolderPathPositional`, and `RepeatedUrlPositional` support a positive
-finite `times` maximum, immutable lists, exact-text `unique`, and default
+finite `max` maximum, immutable lists, exact-text `unique`, and default
 replacement. Allocation follows declaration order, never validator matching.
 File positionals accept the same `suffixes` filters as file options.
 

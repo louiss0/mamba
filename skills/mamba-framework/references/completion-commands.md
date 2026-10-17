@@ -143,7 +143,7 @@ List order determines the parse position. `name` and `description` provide
 display text, while `required` distinguishes mandatory from discretionary
 values. Offer `choices` directly when present. `defaultValue` is textual,
 `pattern` contains the whole-token validation expression, including path
-patterns. `repeatable == true` pairs with `times` for the positive finite
+patterns. `repeatable == true` pairs with `max` for the positive finite
 maximum, not an exact count. `valueType` identifies the string/choice/file/
 folder/URL kind, `suffixes` carries file-completion filters, and `unique` marks
 exact-text duplicate rejection for repeated typed paths/URLs. URL defaults

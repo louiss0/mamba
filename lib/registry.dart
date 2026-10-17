@@ -88,8 +88,8 @@ typedef RegistryOption = ({
 
 /// Metadata for one positional declaration, including finite repetition.
 ///
-/// `times` is the positive maximum when `repeatable` is true, otherwise null.
-/// Required repeated declarations need at least one value, not exactly `times`.
+/// `max` is the positive maximum when `repeatable` is true, otherwise null.
+/// Required repeated declarations need at least one value, not exactly `max`.
 /// `pattern` applies to the entire assigned token. Choices and defaults use
 /// CLI spelling text; default lists are comma-joined for display, with URL values
 /// redacted as `[URL]`. `valueType` uses the same kinds as [RegistryOption].
@@ -102,7 +102,7 @@ typedef RegistryPositional = ({
   List<String>? choices,
   String? defaultValue,
   bool? repeatable,
-  int? times,
+  int? max,
   String? pattern,
   String valueType,
   List<String>? suffixes,
@@ -114,7 +114,7 @@ typedef RegistryPositional = ({
 /// This extension is not exported by `package:mamba/mamba.dart`.
 extension RegistryPositionalCardinality on RegistryPositional {
   /// The maximum token slots represented by a valid positional record.
-  int get slots => repeatable == true ? times! : 1;
+  int get slots => repeatable == true ? max! : 1;
 }
 
 /// Validation metadata for the separate raw trailing-argument channel.
@@ -1247,8 +1247,8 @@ final class CommandRegistry {
           ? true
           : null,
       repeatable: input is RepeatedPositionalDefinition ? true : null,
-      times: input is RepeatedPositionalDefinition
-          ? (input as RepeatedPositionalDefinition).times
+      max: input is RepeatedPositionalDefinition
+          ? (input as RepeatedPositionalDefinition).max
           : null,
       pattern: input.regex.pattern,
     );
@@ -1491,18 +1491,14 @@ final class CommandRegistry {
     for (final positional in [...?mandatory, ...?discretionary]) {
       if (positional is! RepeatedPositionalDefinition) continue;
       final repeated = positional as RepeatedPositionalDefinition;
-      if (repeated.times <= 0) {
-        throw MambaRegistryError.value(
-          repeated.times,
-          'times',
-          'must be positive',
-        );
+      if (repeated.max <= 0) {
+        throw MambaRegistryError.value(repeated.max, 'max', 'must be positive');
       }
       if (positional is! DefaultValue) continue;
       final defaults = (positional as DefaultValue).defaultValue;
-      if (defaults is List && defaults.length > repeated.times) {
+      if (defaults is List && defaults.length > repeated.max) {
         throw MambaRegistryError(
-          'Default for ${repeated.name} declares ${defaults.length} values but holds at most ${repeated.times}.',
+          'Default for ${repeated.name} declares ${defaults.length} values but holds at most ${repeated.max}.',
         );
       }
     }

@@ -349,7 +349,7 @@ The same semantics are available as `FilePathPositional`, `FolderPathPositional`
 and `UrlPositional`. Their constructors (and `.required` factories) are mandatory;
 `.optional` and `.withDefault` create discretionary declarations. The
 `RepeatedFilePathPositional`, `RepeatedFolderPathPositional`, and
-`RepeatedUrlPositional` families add a positive finite `times` maximum, immutable
+`RepeatedUrlPositional` families add a positive finite `max` maximum, immutable
 lists, default replacement, and optional exact-text `unique` checks.
 
 All file option and positional forms retain the supplied `suffixes` list,
@@ -439,7 +439,7 @@ registered. No-equals attachments and separate-value mixed bundles remain unsupp
 empty and whitespace-containing argv values; explicit validators constrain
 content, and literal option-looking text requires inline supply.
 
-Repeated positionals have a positive finite `times` maximum and reserve one
+Repeated positionals have a positive finite `max` maximum and reserve one
 token for each following required positional. Validators check the assigned
 layout rather than discovering boundaries. `--` starts a separate immutable raw
 trailing list, optionally validated by `Variadic`; it never supplies ordinary

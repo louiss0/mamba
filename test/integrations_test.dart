@@ -195,7 +195,7 @@ RegistryRecord _complexRecord() {
         choices: ['stage', 'production'],
         defaultValue: null,
         repeatable: true,
-        times: 1,
+        max: 1,
         pattern: null,
         valueType: 'choice',
         suffixes: null,
@@ -208,7 +208,7 @@ RegistryRecord _complexRecord() {
         choices: null,
         defaultValue: null,
         repeatable: null,
-        times: null,
+        max: null,
         pattern: null,
         valueType: 'string',
         suffixes: null,
@@ -275,7 +275,7 @@ RegistryRecord _complexRecord() {
         choices: ['core', 'docs'],
         defaultValue: null,
         repeatable: false,
-        times: null,
+        max: null,
         pattern: null,
         valueType: 'choice',
         suffixes: null,
@@ -951,7 +951,7 @@ void main() {
               mandatoryPositionals: [
                 RepeatedFilePathPositional(
                   'inputs',
-                  times: 2,
+                  max: 2,
                   suffixes: ['.txt', '.md'],
                 ),
                 FolderPathPositional('directory'),
@@ -989,12 +989,12 @@ void main() {
               ),
               RepeatedFilePathPositional.optional(
                 'files',
-                times: 2,
+                max: 2,
                 suffixes: suffixes,
               ),
               RepeatedFilePathPositional.withDefault(
                 'default-files',
-                times: 2,
+                max: 2,
                 defaultValue: ['a.txt'],
                 suffixes: suffixes,
               ),
@@ -1069,7 +1069,7 @@ void main() {
                 discretionaryPositionals: [
                   RepeatedUrlPositional.withDefault(
                     'urls',
-                    times: 2,
+                    max: 2,
                     defaultValue: [UrlValue.parse('https://example.com')],
                   ),
                 ],
@@ -1134,7 +1134,7 @@ void main() {
                         choices: null,
                         defaultValue: null,
                         repeatable: null,
-                        times: null,
+                        max: null,
                         pattern: null,
                         valueType: 'file',
                         suffixes: [suffix],
@@ -1197,7 +1197,7 @@ void main() {
         expect(completion, isNot(contains('--$name!=')));
       }
     });
-    test('uses times as the maximum number of positional slots', () {
+    test('uses max as the maximum number of positional slots', () {
       final completion = CarapaceSpecConverter(_complexRecord()).convert();
       expect(RegExp(r'- - "stage"').allMatches(completion), hasLength(1));
       expect(completion, contains('        - []'));
@@ -1345,7 +1345,7 @@ void main() {
             .singleWhere((c) => c.name == 'status')
             .positionals!
             .single
-            .times,
+            .max,
         3,
       );
 

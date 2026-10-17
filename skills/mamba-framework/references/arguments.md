@@ -77,12 +77,12 @@ final format = ChoicePositional.withDefault(
 ```
 
 Repeated string positionals accept `regex`. Repeated choice positionals accept
-`choices`; their default is a `List<T>`. Both accept `times`, which defaults to
-`1` and is the maximum number of values that declaration consumes. `times`
+`choices`; their default is a `List<T>`. Both accept `max`, which defaults to
+`1` and is the maximum number of values that declaration consumes. `max`
 must be positive. A mandatory repeated positional must still consume at
 least one value.
 
-Repeated positionals allocate up to `times` in registration order while
+Repeated positionals allocate up to `max` in registration order while
 reserving one token for each following mandatory positional. Validators check
 the assigned values without backtracking. Parsed lists are immutable, including
 accepted empty defaults. Supplied choice/default lists are retained, not copied;
@@ -94,13 +94,13 @@ at declaration construction.
 final sources = RepeatedStringPositional(
   'source',
   regex: RegExp(r'.+\.dart'),
-  times: 3,
+  max: 3,
 );
 
 final formats = RepeatedChoicePositional.optional(
   'format',
   choices: OutputFormat.values,
-  times: 2,
+  max: 2,
 );
 
 final class BuildCommand extends Command {
@@ -188,7 +188,7 @@ a custom `regex` parameter; choose a string positional with `regex` when its
 content is not a Mamba file/folder/URL.
 
 Repeated forms follow the same finite allocation/reservation rules as other
-repeated positionals. `times` defaults to 1 and must be positive. Required
+repeated positionals. `max` defaults to 1 and must be positive. Required
 forms consume at least one value; default lists may be empty but must fit the
 maximum. Explicit values replace defaults. `unique: true` rejects identical
 original strings, not normalized paths or equivalent URI spellings. Parsed
@@ -208,7 +208,7 @@ final class UploadCommand extends Command {
 
   static const _sources = RepeatedFilePathPositional(
     'source',
-    times: 3,
+    max: 3,
     unique: true,
     suffixes: ['.json'],
   );

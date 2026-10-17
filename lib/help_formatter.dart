@@ -289,8 +289,8 @@ final class MambaHelpFormatter extends HelpFormatter {
     final repeatedExpression = positional is ChoiceValidated
         ? '($expression)'
         : expression;
-    final times = (positional as RepeatedPositionalDefinition).times;
-    return '$repeatedExpression{1,$times}';
+    final max = (positional as RepeatedPositionalDefinition).max;
+    return '$repeatedExpression{1,$max}';
   }
 
   String _choiceExpression(Iterable<Enum> choices) =>

@@ -499,21 +499,21 @@ final class _DefaultedChoicePositional<T extends Enum>
 /// Internal cardinality and immutable-storage metadata for repeated positionals.
 abstract interface class RepeatedPositionalDefinition
     implements InputDefinition {
-  int get times;
+  int get max;
   Object freezeValues(List<Object> values);
 }
 
-/// A required positional collecting one to [times] values into an immutable list.
+/// A required positional collecting one to [max] values into an immutable list.
 ///
-/// [times] is a positive finite maximum, not an exact count. Allocation reserves
+/// [max] is a positive finite maximum, not an exact count. Allocation reserves
 /// one token for each following required positional before assigning this list.
 /// A validator rejects assigned values; it never discovers a boundary.
 sealed class RepeatedPositional<T> extends MandatoryPositional<List<T>>
     implements RepeatedPositionalDefinition {
-  const new(super.name, {super.description, super.regex, this.times = 1});
+  const new(super.name, {super.description, super.regex, this.max = 1});
 
   @override
-  final int times;
+  final int max;
   @override
   List<T> freezeValues(List<Object> values) =>
       List.unmodifiable(values.cast<T>());
@@ -524,14 +524,14 @@ sealed class RepeatedPositional<T> extends MandatoryPositional<List<T>>
 /// Each assigned token must match the supplied whole-token regex. See
 /// [RepeatedPositional] for allocation and maximum-cardinality rules.
 ///
-/// Set `times` to the maximum number of positional tokens to collect. This
+/// Set `max` to the maximum number of positional tokens to collect. This
 /// invocation supplies two files even though the maximum is three.
 ///
 /// ```dart
 /// import 'package:mamba/mamba.dart';
 ///
 /// final class FilesCommand() extends Command {
-///   static final files = RepeatedStringPositional('files', times: 3);
+///   static final files = RepeatedStringPositional('files', max: 3);
 ///   this : super(mandatoryPositionals: [files]);
 ///   @override
 ///   String get name => 'files';
@@ -546,31 +546,31 @@ sealed class RepeatedPositional<T> extends MandatoryPositional<List<T>>
 /// ]).create().execute(['files', 'one.txt', 'two.txt']); // one.txt, two.txt
 /// ```
 final class RepeatedStringPositional extends RepeatedPositional<String> {
-  const new(super.name, {super.description, super.regex, super.times = 1});
+  const new(super.name, {super.description, super.regex, super.max = 1});
 
   /// Declares a finite string list that reads as `null` when omitted.
   ///
-  /// [times] must be positive; supplied lists are immutable.
+  /// [max] must be positive; supplied lists are immutable.
   static OptionalPositional<List<String>> optional(
     String name, {
     String? description,
     RegExp? regex,
-    int times = 1,
+    int max = 1,
   }) => _OptionalRepeatedStringPositional(
     name,
     description: description,
     regex: regex,
-    times: times,
+    max: max,
   );
 }
 
 final class _OptionalRepeatedStringPositional
     extends OptionalPositional<List<String>>
     implements RepeatedPositionalDefinition {
-  const new(super.name, {super.description, super.regex, this.times = 1});
+  const new(super.name, {super.description, super.regex, this.max = 1});
 
   @override
-  final int times;
+  final int max;
   @override
   List<String> freezeValues(List<Object> values) =>
       List.unmodifiable(values.cast<String>());
@@ -589,7 +589,7 @@ final class _OptionalRepeatedStringPositional
 /// enum Platform { linux, windows }
 /// final class PlatformsCommand() extends Command {
 ///   static final platforms = RepeatedChoicePositional<Platform>(
-///     'platforms', choices: Platform.values, times: 2,
+///     'platforms', choices: Platform.values, max: 2,
 ///   );
 ///   this : super(mandatoryPositionals: [platforms]);
 ///   @override
@@ -612,7 +612,7 @@ final class RepeatedChoicePositional<T extends Enum>
     super.name, {
     super.description,
     required this.choices,
-    super.times = 1,
+    super.max = 1,
   });
 
   /// Declares a finite enum list that reads as `null` when omitted.
@@ -620,30 +620,30 @@ final class RepeatedChoicePositional<T extends Enum>
     String name, {
     String? description,
     required List<T> choices,
-    int times = 1,
+    int max = 1,
   }) => _OptionalRepeatedChoicePositional(
     name,
     description: description,
     choices: choices,
-    times: times,
+    max: max,
   );
 
   /// Declares a finite enum list with an immutable fallback for omission.
   ///
   /// Every [defaultValue] member must be in [choices], and the default list
-  /// must fit within [times]. Explicit values replace the default list.
+  /// must fit within [max]. Explicit values replace the default list.
   static DefaultedPositional<List<T>> withDefault<T extends Enum>(
     String name, {
     String? description,
     required List<T> choices,
     required List<T> defaultValue,
-    int times = 1,
+    int max = 1,
   }) => _DefaultedRepeatedChoicePositional(
     name,
     description: description,
     choices: choices,
     defaultValue: defaultValue,
-    times: times,
+    max: max,
   );
 
   @override
@@ -658,13 +658,13 @@ final class _OptionalRepeatedChoicePositional<T extends Enum>
     super.name, {
     super.description,
     required this.choices,
-    this.times = 1,
+    this.max = 1,
   });
 
   @override
   final List<T> choices;
   @override
-  final int times;
+  final int max;
   @override
   List<T> freezeValues(List<Object> values) =>
       List.unmodifiable(values.cast<T>());
@@ -679,7 +679,7 @@ final class _DefaultedRepeatedChoicePositional<T extends Enum>
     super.description,
     required this.choices,
     required this.defaultValue,
-    this.times = 1,
+    this.max = 1,
   });
 
   @override
@@ -687,7 +687,7 @@ final class _DefaultedRepeatedChoicePositional<T extends Enum>
   @override
   final List<T> defaultValue;
   @override
-  final int times;
+  final int max;
   @override
   List<T> freezeValues(List<Object> values) =>
       List.unmodifiable(values.cast<T>());
@@ -848,7 +848,7 @@ mixin PositionalUniqueness {
   bool get unique;
 }
 
-/// A required immutable list of file paths, collecting one to [times] tokens.
+/// A required immutable list of file paths, collecting one to [max] tokens.
 ///
 /// Allocation follows [RepeatedPositional], not suffix or validator matching.
 /// [unique] rejects exact-text duplicates. Suffixes affect completion only.
@@ -857,7 +857,7 @@ final class RepeatedFilePathPositional extends RepeatedPositional<String>
   const new(
     super.name, {
     super.description,
-    super.times = 1,
+    super.max = 1,
     this.unique = false,
     this.suffixes = const [],
   });
@@ -870,13 +870,13 @@ final class RepeatedFilePathPositional extends RepeatedPositional<String>
   static MandatoryPositional<List<String>> required(
     String name, {
     String? description,
-    int times = 1,
+    int max = 1,
     bool unique = false,
     List<String> suffixes = const [],
   }) => RepeatedFilePathPositional(
     name,
     description: description,
-    times: times,
+    max: max,
     unique: unique,
     suffixes: suffixes,
   );
@@ -885,13 +885,13 @@ final class RepeatedFilePathPositional extends RepeatedPositional<String>
   static OptionalPositional<List<String>> optional(
     String name, {
     String? description,
-    int times = 1,
+    int max = 1,
     bool unique = false,
     List<String> suffixes = const [],
   }) => _OptionalRepeatedFilePathPositional(
     name,
     description: description,
-    times: times,
+    max: max,
     unique: unique,
     suffixes: suffixes,
   );
@@ -901,14 +901,14 @@ final class RepeatedFilePathPositional extends RepeatedPositional<String>
     String name, {
     required List<String> defaultValue,
     String? description,
-    int times = 1,
+    int max = 1,
     bool unique = false,
     List<String> suffixes = const [],
   }) => _DefaultedRepeatedFilePathPositional(
     name,
     defaultValue: defaultValue,
     description: description,
-    times: times,
+    max: max,
     unique: unique,
     suffixes: suffixes,
   );
@@ -921,12 +921,12 @@ final class _OptionalRepeatedFilePathPositional
   const new(
     super.name, {
     super.description,
-    this.times = 1,
+    this.max = 1,
     this.unique = false,
     this.suffixes = const [],
   });
   @override
-  final int times;
+  final int max;
   @override
   final bool unique;
   @override
@@ -944,14 +944,14 @@ final class _DefaultedRepeatedFilePathPositional
     super.name, {
     required this.defaultValue,
     super.description,
-    this.times = 1,
+    this.max = 1,
     this.unique = false,
     this.suffixes = const [],
   });
   @override
   final List<String> defaultValue;
   @override
-  final int times;
+  final int max;
   @override
   final bool unique;
   @override
@@ -961,7 +961,7 @@ final class _DefaultedRepeatedFilePathPositional
       List.unmodifiable(values.cast<String>());
 }
 
-/// A required immutable folder list with a finite [times] maximum.
+/// A required immutable folder list with a finite [max] maximum.
 ///
 /// Each token follows [FolderPathOption]; [unique] compares exact original text.
 final class RepeatedFolderPathPositional extends RepeatedPositional<String>
@@ -969,7 +969,7 @@ final class RepeatedFolderPathPositional extends RepeatedPositional<String>
   const new(
     super.name, {
     super.description,
-    super.times = 1,
+    super.max = 1,
     this.unique = false,
   });
   @override
@@ -979,12 +979,12 @@ final class RepeatedFolderPathPositional extends RepeatedPositional<String>
   static MandatoryPositional<List<String>> required(
     String name, {
     String? description,
-    int times = 1,
+    int max = 1,
     bool unique = false,
   }) => RepeatedFolderPathPositional(
     name,
     description: description,
-    times: times,
+    max: max,
     unique: unique,
   );
 
@@ -992,12 +992,12 @@ final class RepeatedFolderPathPositional extends RepeatedPositional<String>
   static OptionalPositional<List<String>> optional(
     String name, {
     String? description,
-    int times = 1,
+    int max = 1,
     bool unique = false,
   }) => _OptionalRepeatedFolderPathPositional(
     name,
     description: description,
-    times: times,
+    max: max,
     unique: unique,
   );
 
@@ -1006,13 +1006,13 @@ final class RepeatedFolderPathPositional extends RepeatedPositional<String>
     String name, {
     required List<String> defaultValue,
     String? description,
-    int times = 1,
+    int max = 1,
     bool unique = false,
   }) => _DefaultedRepeatedFolderPathPositional(
     name,
     defaultValue: defaultValue,
     description: description,
-    times: times,
+    max: max,
     unique: unique,
   );
 }
@@ -1021,14 +1021,9 @@ final class _OptionalRepeatedFolderPathPositional
     extends OptionalPositional<List<String>>
     with FolderPathValidated, PositionalUniqueness
     implements RepeatedPositionalDefinition {
-  const new(
-    super.name, {
-    super.description,
-    this.times = 1,
-    this.unique = false,
-  });
+  const new(super.name, {super.description, this.max = 1, this.unique = false});
   @override
-  final int times;
+  final int max;
   @override
   final bool unique;
   @override
@@ -1044,13 +1039,13 @@ final class _DefaultedRepeatedFolderPathPositional
     super.name, {
     required this.defaultValue,
     super.description,
-    this.times = 1,
+    this.max = 1,
     this.unique = false,
   });
   @override
   final List<String> defaultValue;
   @override
-  final int times;
+  final int max;
   @override
   final bool unique;
   @override
@@ -1058,7 +1053,7 @@ final class _DefaultedRepeatedFolderPathPositional
       List.unmodifiable(values.cast<String>());
 }
 
-/// A required immutable URL list with a finite [times] maximum.
+/// A required immutable URL list with a finite [max] maximum.
 ///
 /// Each token returns [UrlValue]; [unique] compares exact original spellings.
 final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
@@ -1066,7 +1061,7 @@ final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
   const new(
     super.name, {
     super.description,
-    super.times = 1,
+    super.max = 1,
     this.unique = false,
   });
   @override
@@ -1076,12 +1071,12 @@ final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
   static MandatoryPositional<List<UrlValue>> required(
     String name, {
     String? description,
-    int times = 1,
+    int max = 1,
     bool unique = false,
   }) => RepeatedUrlPositional(
     name,
     description: description,
-    times: times,
+    max: max,
     unique: unique,
   );
 
@@ -1089,12 +1084,12 @@ final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
   static OptionalPositional<List<UrlValue>> optional(
     String name, {
     String? description,
-    int times = 1,
+    int max = 1,
     bool unique = false,
   }) => _OptionalRepeatedUrlPositional(
     name,
     description: description,
-    times: times,
+    max: max,
     unique: unique,
   );
 
@@ -1103,13 +1098,13 @@ final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
     String name, {
     required List<UrlValue> defaultValue,
     String? description,
-    int times = 1,
+    int max = 1,
     bool unique = false,
   }) => _DefaultedRepeatedUrlPositional(
     name,
     defaultValue: defaultValue,
     description: description,
-    times: times,
+    max: max,
     unique: unique,
   );
 }
@@ -1118,14 +1113,9 @@ final class _OptionalRepeatedUrlPositional
     extends OptionalPositional<List<UrlValue>>
     with UrlValidated, PositionalUniqueness
     implements RepeatedPositionalDefinition {
-  const new(
-    super.name, {
-    super.description,
-    this.times = 1,
-    this.unique = false,
-  });
+  const new(super.name, {super.description, this.max = 1, this.unique = false});
   @override
-  final int times;
+  final int max;
   @override
   final bool unique;
   @override
@@ -1141,13 +1131,13 @@ final class _DefaultedRepeatedUrlPositional
     super.name, {
     required this.defaultValue,
     super.description,
-    this.times = 1,
+    this.max = 1,
     this.unique = false,
   });
   @override
   final List<UrlValue> defaultValue;
   @override
-  final int times;
+  final int max;
   @override
   final bool unique;
   @override

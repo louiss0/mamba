@@ -131,14 +131,10 @@ void main() {
       'Tool command.',
       mandatoryPositionals: [
         ChoicePositional<_Mode>('mode', choices: _Mode.values),
-        RepeatedChoicePositional<_Mode>(
-          'modes',
-          choices: _Mode.values,
-          times: 2,
-        ),
+        RepeatedChoicePositional<_Mode>('modes', choices: _Mode.values, max: 2),
       ],
       discretionaryPositionals: [
-        RepeatedStringPositional.optional('files', times: 2),
+        RepeatedStringPositional.optional('files', max: 2),
       ],
       variadic: NormalVariadic(
         description: 'Forward arguments to the child process.',

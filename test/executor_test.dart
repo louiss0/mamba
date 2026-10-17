@@ -714,7 +714,7 @@ void main() {
   });
 
   test('unconstrained sources reserve their required suffix', () async {
-    final sources = RepeatedStringPositional('sources', times: 3);
+    final sources = RepeatedStringPositional('sources', max: 3);
     final destination = NormalPositional('destination');
     final executor = _probeExecutor(
       _ValueProbe(
@@ -732,7 +732,7 @@ void main() {
     () async {
       final sources = RepeatedStringPositional(
         'sources',
-        times: 3,
+        max: 3,
         regex: RegExp(r'.*\.txt'),
       );
       final destination = NormalPositional('destination');
@@ -776,7 +776,7 @@ void main() {
       'picks',
       choices: _Pick.values,
       defaultValue: <_Pick>[],
-      times: 2,
+      max: 2,
     );
     final leaf = AccessorStringOption('token');
     final nested = AccessorListOption('auth', [leaf]);

@@ -193,7 +193,7 @@ void main() {
       () {
         final first = RepeatedStringPositional(
           'first',
-          times: 2,
+          max: 2,
           regex: RegExp('a|ab'),
         );
         final last = NormalPositional('last');
@@ -406,7 +406,7 @@ void main() {
     test(
       'reserves following required tokens and keeps trailing args separate',
       () {
-        final files = RepeatedFilePathPositional('files', times: 3);
+        final files = RepeatedFilePathPositional('files', max: 3);
         final url = UrlPositional('url');
         final input = parser(mandatory: [files, url]);
         final result = input.parse([
@@ -431,7 +431,7 @@ void main() {
       () {
         final files = RepeatedFilePathPositional(
           'files',
-          times: 2,
+          max: 2,
           suffixes: ['.txt'],
         );
         final folder = FolderPathPositional('folder');
@@ -447,7 +447,7 @@ void main() {
       },
     );
     test('URLs retain exact equality and secret-safe duplicate errors', () {
-      final urls = RepeatedUrlPositional('urls', times: 3, unique: true);
+      final urls = RepeatedUrlPositional('urls', max: 3, unique: true);
       final input = parser(mandatory: [urls]);
       const first = 'https://example.com/?q=fixture-private';
       const distinct = 'https://EXAMPLE.com/?q=fixture-private';
@@ -1345,7 +1345,7 @@ void main() {
         final formats = RepeatedChoicePositional<Format>(
           'formats',
           choices: Format.values,
-          times: 2,
+          max: 2,
         );
         final target = NormalPositional.optional('target');
 
@@ -1943,7 +1943,7 @@ void main() {
     test('parses repeated positionals before the next matching input', () {
       final files = RepeatedStringPositional(
         'files',
-        times: 2,
+        max: 2,
         regex: RegExp(r'[a-z]+'),
       );
       final count = NormalPositional('count', regex: RegExp(r'\d+'));
@@ -1957,7 +1957,7 @@ void main() {
     });
 
     test('limits repeated positionals when the next input also matches', () {
-      final files = RepeatedStringPositional('files', times: 2);
+      final files = RepeatedStringPositional('files', max: 2);
       final destination = NormalPositional('destination');
 
       final valueOf = parser(mandatory: [files, destination])
@@ -1972,7 +1972,7 @@ void main() {
       final files = RepeatedStringPositional(
         'files',
         regex: RegExp(r'\d+'),
-        times: 3,
+        max: 3,
       );
 
       expect(

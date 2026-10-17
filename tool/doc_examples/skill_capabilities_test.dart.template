@@ -136,7 +136,7 @@ void main() {
       final source = (commands[1].positionals ?? []).first;
       expect(source.valueType, 'file');
       expect(source.suffixes, ['.json']);
-      expect(source.times, 3);
+      expect(source.max, 3);
       expect(source.unique, isTrue);
     });
   });

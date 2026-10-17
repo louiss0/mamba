@@ -118,7 +118,7 @@ ones. File defaults are strings validated at registry creation; URL defaults
 must already be `UrlValue` instances. URL default displays remain `[URL]`.
 
 `RepeatedFilePathPositional`, `RepeatedFolderPathPositional`, and
-`RepeatedUrlPositional` support all three forms, positive finite `times` maxima,
+`RepeatedUrlPositional` support all three forms, positive finite `max` maxima,
 immutable lists, and `unique: true` for exact-original-text duplicate rejection.
 Explicit tokens replace default lists rather than extending them.
 
@@ -128,7 +128,7 @@ Each suffix requires a leading dot and at least one following character, such as
 the registry is created.
 Choices, defaults, and other declaration lists are also retained without copying.
 Prefer const lists and do not mutate them after registration. Parsed result lists
-remain immutable, including defaults. Repeated `times` validity is checked at
+remain immutable, including defaults. Repeated `max` validity is checked at
 registration rather than construction.
 Suffixes filter Carapace suggestions only, never parsing or token allocation.
 Carapace emits `$files([.txt, .md])`; folders use `$directories`, URLs use
@@ -138,14 +138,14 @@ for parser validation.
 ## Repeated positionals
 
 `RepeatedStringPositional` and `RepeatedChoicePositional<T>` allocate at most
-`times` values in registration order, reserving one token for each following
-mandatory positional. `times` defaults to `1` and must be finite and positive;
+`max` values in registration order, reserving one token for each following
+mandatory positional. `max` defaults to `1` and must be finite and positive;
 it is a maximum, not an exact required length. Validators check assigned values
 without moving rejected tokens to a later declaration. Mandatory declarations
 need at least one token and produce non-null lists:
 
 ```dart
-final files = RepeatedStringPositional('files', times: 2);
+final files = RepeatedStringPositional('files', max: 2);
 final List<String> fileValues = valueOf(files);
 ```
 

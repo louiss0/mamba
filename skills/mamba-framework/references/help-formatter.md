@@ -104,7 +104,7 @@ Check every family used by the application:
 - **Identity and navigation:** the selected canonical path, descriptions,
   command names/aliases, child commands, and relevant default-command guidance.
 - **Positionals and trailing arguments:** registration order, requiredness,
-  bounded repetition, choices, and the separate `--` channel. A maximum `times`
+  bounded repetition, choices, and the separate `--` channel. A maximum `max`
   is not an exact count; trailing arguments do not satisfy positionals.
 - **Flags:** valueless boolean/count behavior, short spellings, and generated
   negations where supported. Prepared flags appear only when registered.

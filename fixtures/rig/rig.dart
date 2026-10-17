@@ -126,7 +126,7 @@ final class StatusCommand extends Command {
 
   static final files = RepeatedStringPositional(
     'files',
-    times: 3,
+    max: 3,
     description: 'Files to inspect.',
   );
   static final watch = BooleanFlag(

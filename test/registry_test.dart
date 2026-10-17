@@ -376,12 +376,12 @@ void main() {
         ),
         RepeatedFilePathPositional.withDefault(
           'input',
-          times: 2,
+          max: 2,
           defaultValue: ['valid.txt', '.hidden'],
         ),
         RepeatedFolderPathPositional.withDefault(
           'input',
-          times: 2,
+          max: 2,
           defaultValue: ['valid/', 'missing-separator'],
         ),
         StringOption.withDefault(
@@ -474,7 +474,7 @@ void main() {
             mandatoryPositionals: [
               RepeatedFilePathPositional(
                 'files',
-                times: 2,
+                max: 2,
                 unique: true,
                 suffixes: ['.txt'],
               ),
@@ -489,7 +489,7 @@ void main() {
               ),
               RepeatedUrlPositional.withDefault(
                 'urls',
-                times: 2,
+                max: 2,
                 defaultValue: [UrlValue.parse('https://example.com')],
               ),
             ],
@@ -505,7 +505,7 @@ void main() {
       ]);
       expect(inputs.first.suffixes, ['.txt']);
       expect(inputs.first.unique, isTrue);
-      expect(inputs.first.times, 2);
+      expect(inputs.first.max, 2);
       expect(inputs[2].defaultValue, '[URL]');
       expect(inputs[3].defaultValue, '[URL]');
       expect(record.toString(), isNot(contains('fixture-private')));
@@ -534,25 +534,25 @@ void main() {
         FolderPathPositional.withDefault('input', defaultValue: 'file.txt'),
         RepeatedFilePathPositional.withDefault(
           'input',
-          times: 2,
+          max: 2,
           unique: true,
           defaultValue: ['a.txt', 'a.txt'],
         ),
         RepeatedFolderPathPositional.withDefault(
           'input',
-          times: 2,
+          max: 2,
           unique: true,
           defaultValue: ['a/', 'a/'],
         ),
         RepeatedUrlPositional.withDefault(
           'input',
-          times: 2,
+          max: 2,
           unique: true,
           defaultValue: [url, url],
         ),
         RepeatedUrlPositional.withDefault(
           'input',
-          times: 1,
+          max: 1,
           defaultValue: [url, url],
         ),
         FilePathPositional.optional('input', suffixes: ['.txt], .md']),
@@ -3392,9 +3392,9 @@ void main() {
                 'targets',
                 choices: DeploymentFormat.values,
                 defaultValue: [DeploymentFormat.json],
-                times: 2,
+                max: 2,
               ),
-              RepeatedStringPositional.optional('files', times: 3),
+              RepeatedStringPositional.optional('files', max: 3),
             ],
             accessors: [
               AccessorListOption('settings', [
@@ -3426,7 +3426,7 @@ void main() {
         'json',
         null,
       ]);
-      expect(run.positionals!.map((input) => input.times), [null, 2, 3]);
+      expect(run.positionals!.map((input) => input.max), [null, 2, 3]);
       expect(
         run.accessors!.single.options!.map((input) => input.defaultValue),
         ['https', '3', '1.5', 'json'],
@@ -3959,7 +3959,7 @@ void main() {
           'tool',
           'Tool.',
           mandatoryPositionals: [
-            const RepeatedStringPositional('tags', times: 0),
+            const RepeatedStringPositional('tags', max: 0),
           ],
         ),
         throwsA(isA<MambaRegistryError>()),
@@ -3969,7 +3969,7 @@ void main() {
           'tool',
           'Tool.',
           discretionaryPositionals: [
-            RepeatedStringPositional.optional('tags', times: 0),
+            RepeatedStringPositional.optional('tags', max: 0),
           ],
         ),
         throwsA(isA<MambaRegistryError>()),
@@ -3983,7 +3983,7 @@ void main() {
               'formats',
               choices: DeploymentFormat.values,
               defaultValue: const <DeploymentFormat>[],
-              times: 0,
+              max: 0,
             ),
           ],
         ),
@@ -4001,7 +4001,7 @@ void main() {
               'formats',
               choices: DeploymentFormat.values,
               defaultValue: DeploymentFormat.values,
-              times: 1,
+              max: 1,
             ),
           ],
         ),

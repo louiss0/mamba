@@ -69,7 +69,7 @@ The tokens after the first `--`, kept separate from positional inputs and never 
 _Avoid_: Escaped positionals, positional continuation
 
 **Repeated positional**:
-A positional input accepting at most its finite maximum (`times`), with tokens reserved for following required positionals. Content validation checks the assigned values rather than transferring rejected values to another positional.
+A positional input accepting at most its finite maximum (`max`), with tokens reserved for following required positionals. Content validation checks the assigned values rather than transferring rejected values to another positional.
 
 **Command name**:
 The shared spelling of a command, an alias, or a named input. Letter-led words of letters and digits, separated by a single hyphen or underscore, so `max-workers2` is legal and `dry__run`, `2fast`, and `verbose!` are not. `foo-bar` and `foo_bar` are two different names, never one name.

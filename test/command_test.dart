@@ -285,6 +285,22 @@ Parser _typedPositionalParser({
 );
 
 void main() {
+  group('Repeated positional maxima', () {
+    test('retains a const-friendly maximum rather than an exact arity', () {
+      const input = RepeatedStringPositional('files', max: 3);
+      final registry = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [
+          fixtures.TestCommand('read', 'Read.', mandatoryPositionals: [input]),
+        ],
+      );
+      expect(input.max, 3);
+      expect(registry.toRecord().commands!.single.positionals!.single.max, 3);
+      expect(Parser(registry).parse(['read', 'one']).$2(input), ['one']);
+    });
+  });
+
   group('Alias', () {
     test('retains the spelling and optional deprecation metadata', () {
       const current = Alias('check-out');
@@ -424,7 +440,7 @@ void main() {
         const positional = RepeatedChoicePositional(
           'format',
           choices: [OutputFormat.yaml],
-          times: 2,
+          max: 2,
         );
         const file = RepeatableFilePathOption(
           'file',
@@ -433,7 +449,7 @@ void main() {
         const files = RepeatedFilePathPositional(
           'files',
           suffixes: ['.txt'],
-          times: 2,
+          max: 2,
         );
         const variadic = ChoiceVariadic(choices: [OutputFormat.yaml]);
         expect([
@@ -681,19 +697,11 @@ void main() {
         final otherUrl = UrlValue.parse('https://example.com/b');
         for (final (required, optional, defaulted, first, second) in [
           (
-            RepeatedFilePathPositional.required(
-              'inputs',
-              times: 3,
-              unique: true,
-            ),
-            RepeatedFilePathPositional.optional(
-              'inputs',
-              times: 3,
-              unique: true,
-            ),
+            RepeatedFilePathPositional.required('inputs', max: 3, unique: true),
+            RepeatedFilePathPositional.optional('inputs', max: 3, unique: true),
             RepeatedFilePathPositional.withDefault(
               'inputs',
-              times: 3,
+              max: 3,
               unique: true,
               defaultValue: ['fallback.txt'],
             ),
@@ -703,17 +711,17 @@ void main() {
           (
             RepeatedFolderPathPositional.required(
               'inputs',
-              times: 3,
+              max: 3,
               unique: true,
             ),
             RepeatedFolderPathPositional.optional(
               'inputs',
-              times: 3,
+              max: 3,
               unique: true,
             ),
             RepeatedFolderPathPositional.withDefault(
               'inputs',
-              times: 3,
+              max: 3,
               unique: true,
               defaultValue: ['fallback/'],
             ),
@@ -721,11 +729,11 @@ void main() {
             'b/',
           ),
           (
-            RepeatedUrlPositional.required('inputs', times: 3, unique: true),
-            RepeatedUrlPositional.optional('inputs', times: 3, unique: true),
+            RepeatedUrlPositional.required('inputs', max: 3, unique: true),
+            RepeatedUrlPositional.optional('inputs', max: 3, unique: true),
             RepeatedUrlPositional.withDefault(
               'inputs',
-              times: 3,
+              max: 3,
               unique: true,
               defaultValue: [url],
             ),
@@ -788,9 +796,9 @@ void main() {
     );
     test('repeated constructors retain duplicates by default and reject nonpositive maxima', () {
       for (final (input, text) in <(MandatoryPositional<Object?>, String)>[
-        (RepeatedFilePathPositional('inputs', times: 2), 'a.txt'),
-        (RepeatedFolderPathPositional('inputs', times: 2), 'a/'),
-        (RepeatedUrlPositional('inputs', times: 2), 'https://example.com'),
+        (RepeatedFilePathPositional('inputs', max: 2), 'a.txt'),
+        (RepeatedFolderPathPositional('inputs', max: 2), 'a/'),
+        (RepeatedUrlPositional('inputs', max: 2), 'https://example.com'),
       ]) {
         expect(
           (_typedPositionalParser(
@@ -800,12 +808,12 @@ void main() {
         );
       }
       for (final create in <Positional<Object?> Function()>[
-        () => RepeatedFilePathPositional('input', times: 0),
-        () => RepeatedFolderPathPositional.optional('input', times: 0),
+        () => RepeatedFilePathPositional('input', max: 0),
+        () => RepeatedFolderPathPositional.optional('input', max: 0),
         () => RepeatedUrlPositional.withDefault(
           'input',
           defaultValue: [],
-          times: 0,
+          max: 0,
         ),
       ]) {
         expect(() {
@@ -2363,21 +2371,18 @@ void main() {
         choices: OutputFormat.values,
         defaultValue: OutputFormat.yaml,
       );
-      final optionalFiles = RepeatedStringPositional.optional(
-        'files',
-        times: 2,
-      );
+      final optionalFiles = RepeatedStringPositional.optional('files', max: 2);
       final optionalFormats = RepeatedChoicePositional.optional<OutputFormat>(
         'formats',
         choices: OutputFormat.values,
-        times: 2,
+        max: 2,
       );
       final defaultedFormats =
           RepeatedChoicePositional.withDefault<OutputFormat>(
             'formats',
             choices: OutputFormat.values,
             defaultValue: [OutputFormat.yaml],
-            times: 2,
+            max: 2,
           );
 
       expect(
@@ -2388,9 +2393,9 @@ void main() {
         (defaultedChoice as DefaultValue<OutputFormat>).defaultValue,
         OutputFormat.yaml,
       );
-      expect((optionalFiles as RepeatedPositionalDefinition).times, 2);
-      expect((optionalFormats as RepeatedPositionalDefinition).times, 2);
-      expect((defaultedFormats as RepeatedPositionalDefinition).times, 2);
+      expect((optionalFiles as RepeatedPositionalDefinition).max, 2);
+      expect((optionalFormats as RepeatedPositionalDefinition).max, 2);
+      expect((defaultedFormats as RepeatedPositionalDefinition).max, 2);
 
       final values = (optionalFormats as RepeatedPositionalDefinition)
           .freezeValues([OutputFormat.yaml, OutputFormat.json]);
@@ -2574,10 +2579,10 @@ void main() {
 
     group('Repeated positionals', () {
       test('freeze mandatory and optional string values', () {
-        final mandatory = RepeatedStringPositional('sources', times: 2);
+        final mandatory = RepeatedStringPositional('sources', max: 2);
         final optional = RepeatedStringPositional.optional(
           'targets',
-          times: 2,
+          max: 2,
         ) as RepeatedPositionalDefinition;
 
         final mandatoryValues = mandatory.freezeValues(['one', 'two']);
@@ -2684,7 +2689,7 @@ void main() {
           'tool',
           'Tool.',
           mandatoryPositionals: [
-            const RepeatedStringPositional('files', times: -1),
+            const RepeatedStringPositional('files', max: -1),
           ],
         ),
         throwsA(isA<MambaRegistryError>()),
@@ -2697,7 +2702,7 @@ void main() {
             RepeatedChoicePositional<OutputFormat>(
               'formats',
               choices: OutputFormat.values,
-              times: -1,
+              max: -1,
             ),
           ],
         ),
@@ -2707,6 +2712,20 @@ void main() {
   });
 
   group('Input definition analyzer', () {
+    test('rejects the retired positional times spelling', () async {
+      await expectAnalysis(
+        r'''
+import 'package:mamba/mamba.dart';
+
+void invalid() {
+  print(RepeatedStringPositional('files', times: 2));
+}
+''',
+        expectedDiagnostics: const ['undefined_named_parameter'],
+        fileName: 'retired_positional_times_temp.dart',
+      );
+    });
+
     test(
       'rejects nullable output and positional presence mismatches',
       () async {
@@ -2779,5 +2798,4 @@ void invalid(ValueOf valueOf) {
       expect(group.variadic, same(formats));
     });
   });
-
 }

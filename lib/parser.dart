@@ -758,7 +758,7 @@ final class Parser {
             .length;
         final available = source.length - index - reserved;
         while (collected.length < available &&
-            collected.length < definition.times) {
+            collected.length < definition.max) {
           final value = _parseValue(positional, source[index]);
           if (positional is PositionalUniqueness &&
               (positional as PositionalUniqueness).unique &&
