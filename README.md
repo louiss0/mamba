@@ -72,10 +72,11 @@ mamba command status --test
 `mamba create` asks about dependency installation (Enter means yes), Git
 initialization (Enter means no), and the optional CLI-design skill (Enter means
 no), in that order, before creating the project. `--install` and `--git` answer
-their respective questions with yes. Use `--cli-maker` to install the optional
-skill or `--no-cli-maker` to skip its question; the two flags conflict.
-For setup without prompts, use
-`mamba create my_app --install --git --no-cli-maker`.
+their respective questions with yes. `--cli-maker` likewise installs the optional
+skill without prompting. All three flags are positive-only: omit a flag to answer
+its question interactively (or through piped input); negative flags are not
+supported. For setup without prompts, select all three actions with
+`mamba create my_app --install --git --cli-maker`.
 
 After collecting the answers, it writes the project, runs `dart pub get` only
 if installation was accepted, installs `mamba-framework` for generic agents

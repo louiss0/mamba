@@ -63,12 +63,13 @@ mamba create my_app
 
 The three setup questions default to installing dependencies, declining Git,
 and declining the optional CLI-design skill. `--install` and `--git` answer
-their respective questions with yes. `--cli-maker` accepts the optional skill;
-`--no-cli-maker` declines it. Those two flags conflict. Answer every step to
-avoid prompts, for example:
+their respective questions with yes. `--cli-maker` likewise accepts the optional
+skill without prompting. These flags are positive-only; omit a flag to answer
+its question interactively or through piped input. Negative counterparts such
+as `--no-cli-maker` are not supported. To select every action without prompts:
 
 ```sh
-mamba create my_app --install --git --no-cli-maker
+mamba create my_app --install --git --cli-maker
 ```
 
 Closed input fails instead of accepting an Enter default.

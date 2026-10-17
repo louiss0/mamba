@@ -54,10 +54,7 @@ void main() {
       });
     }
 
-    for (final (flag, expected) in [
-      ('--cli-maker', true),
-      ('--no-cli-maker', false),
-    ]) {
+    for (final (flag, expected) in [('--cli-maker', true)]) {
       test('$flag answers the skill step without prompting', () async {
         final prompt = _SkillPrompt(!expected);
         final scaffolder = _Scaffolder();
@@ -78,7 +75,7 @@ void main() {
     }
 
     test(
-      'rejects contradictory flags before prompting or scaffolding',
+      'rejects the removed negative flag even alongside the positive flag',
       () async {
         final prompt = _SkillPrompt(true);
         final scaffolder = _Scaffolder();
@@ -104,14 +101,14 @@ void main() {
       expect(io.output.toString(), contains('cli-maker'));
     });
 
-    test('offers both scripted choices in help without asking', () async {
+    test('offers only the affirmative choice in help without asking', () async {
       final result = await Executor('tool', 'Tool.', '1.0.0', [
         CreateProjectCommand(Directory.current),
       ]).fake().execute(['create', '--help']);
 
       expect(result, isA<MambaSuccessResult>());
       expect((result as MambaSuccessResult).output, contains('--cli-maker'));
-      expect(result.output, contains('--no-cli-maker'));
+      expect(result.output, isNot(contains('--no-cli-maker')));
     });
   });
 

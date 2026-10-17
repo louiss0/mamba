@@ -97,10 +97,13 @@ void main() {
     expect(
       result.output,
       contains(
-        'CLIX_RESULT={"description":"This is a CLI app","install":true,"git":true,"cliMaker":false}',
+        'CLIX_RESULT={"description":"This is a CLI app","install":true,"git":true,"cliMaker":true}',
       ),
     );
     expect(result.output, isNot(contains('Short description')));
+    expect(result.output, isNot(contains('Install dependencies?')));
+    expect(result.output, isNot(contains('Initialize a Git repository?')));
+    expect(result.output, isNot(contains('Install the cli-maker design skill?')));
     expect(result.errors, isEmpty);
   });
 

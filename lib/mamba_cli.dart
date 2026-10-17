@@ -467,10 +467,7 @@ final class CreateProjectCommand extends Command {
        super(
          mandatoryPositionals: [packageName],
          options: [projectDescription],
-         flags: [install, initializeGit, cliMaker, noCliMaker],
-         conflicts: {
-           'cli-maker': ['no-cli-maker'],
-         },
+         flags: [install, initializeGit, cliMaker],
        );
 
   static final packageName = NormalPositional(
@@ -495,10 +492,6 @@ final class CreateProjectCommand extends Command {
   static const cliMaker = BooleanFlag(
     'cli-maker',
     description: 'Install the optional CLI-design skill without prompting.',
-  );
-  static const noCliMaker = BooleanFlag(
-    'no-cli-maker',
-    description: 'Skip the optional CLI-design skill without prompting.',
   );
 
   final Directory _parentDirectory;
@@ -527,8 +520,7 @@ final class CreateProjectCommand extends Command {
     final initializesGitRepository =
         valueOf(initializeGit) || await _gitPrompt.confirmsInitialization();
     final installsCliMaker =
-        valueOf(cliMaker) ||
-        (!valueOf(noCliMaker) && await _cliMakerPrompt.confirmsInstallation());
+        valueOf(cliMaker) || await _cliMakerPrompt.confirmsInstallation();
 
     _projectScaffolder.scaffold(
       name,

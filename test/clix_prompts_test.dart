@@ -46,6 +46,10 @@ void main() {
       await ClixGitPrompt(io: ScriptedCliIO([''])).confirmsInitialization(),
       isFalse,
     );
+    expect(
+      await ClixCliMakerPrompt(io: ScriptedCliIO([''])).confirmsInstallation(),
+      isFalse,
+    );
   });
 
   for (final (descriptionArgs, expectedDescription) in [
@@ -72,7 +76,7 @@ void main() {
               ...descriptionArgs,
               '--install',
               '--git',
-              '--no-cli-maker',
+              '--cli-maker',
             ]);
         expect(result.exitCode, 0);
         expect(io.reads, 0);

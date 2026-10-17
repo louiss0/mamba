@@ -8,6 +8,29 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
+  group('positive-only setup flags', () {
+    test('rejects the removed negative skill spelling before setup', () async {
+      final scaffolder = FakeProjectScaffolder();
+      final install = FakeInstallPrompt(shouldInstall: true);
+      final git = FakeGitPrompt(shouldInitialize: true);
+      final maker = FakeCliMakerPrompt();
+      final result = await Executor('tool', 'Tool.', '1.0.0', [
+        CreateProjectCommand(
+          Directory.current,
+          projectScaffolder: scaffolder,
+          installPrompt: install,
+          gitPrompt: git,
+          cliMakerPrompt: maker,
+        ),
+      ]).fake().execute(['create', 'demo', '--no-cli-maker']);
+
+      expect(result, isA<MambaFailureResult>());
+      expect(install.questions, 0);
+      expect(git.questions, 0);
+      expect(maker.questions, 0);
+      expect(scaffolder.projects, isEmpty);
+    });
+  });
   group('syntax review regressions', () {
     test(
       'same source URI in multiple namespaces reuses a safe compatible prefix',

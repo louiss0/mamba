@@ -43,7 +43,7 @@ Future<void> main(List<String> arguments) async {
             if (arguments.first == 'create-flags') ...[
               '--install',
               '--git',
-              '--no-cli-maker',
+              '--cli-maker',
             ],
           ]);
       if (result case MambaFailureResult(:final message)) {
