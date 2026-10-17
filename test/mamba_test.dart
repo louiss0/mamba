@@ -58,6 +58,14 @@ final class _HookGroup(final List<String> events)
 }
 
 void main() {
+  group('Alias exports', () {
+    test('the public barrel exposes typed deprecation metadata', () {
+      const alias = Alias('old-run', deprecated: true);
+      expect(alias.name, 'old-run');
+      expect(alias.deprecated, isTrue);
+    });
+  });
+
   group('Hook-authoring exports', () {
     test(
       'hooks read stdin and share context through the public barrel',
