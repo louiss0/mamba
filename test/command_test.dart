@@ -522,7 +522,7 @@ void main() {
         final leaves = <AccessorOption>[AccessorStringOption('host')];
         final accessor = AccessorListOption('config', leaves);
         expect(identical(accessor.options, leaves), isTrue);
-        final aliases = ['r'];
+        final aliases = [Alias('r')];
         final flags = <Flag<Object?>>[const BooleanFlag('trace')];
         final options = <Option<Object?>>[const FilePathOption('file')];
         final inputs = <MandatoryPositional<Object?>>[
@@ -1934,6 +1934,7 @@ void main() {
         completionCommand.registryRecord = CommandRegistry.create(
           TestCompletionCommand.commandName,
           'A test command.',
+          flags: [CompletionCommand.forceInput],
         ).toRecord();
         final cases = [
           (
@@ -2151,7 +2152,7 @@ void main() {
     });
 
     test('resolves aliases in direct child command paths', () async {
-      when(() => stashCommand.aliases).thenReturn(['st']);
+      when(() => stashCommand.aliases).thenReturn([Alias('st')]);
 
       await groupCommand.runChildAtPath(['st']);
 
@@ -2205,7 +2206,7 @@ void main() {
     });
 
     test('requires child paths to be relative to the group', () {
-      when(() => stashCommand.aliases).thenReturn(const <String>[]);
+      when(() => stashCommand.aliases).thenReturn(const <Alias>[]);
 
       expect(
         () => groupCommand.runChildAtPath(['git']),

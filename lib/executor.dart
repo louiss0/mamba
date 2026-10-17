@@ -480,7 +480,7 @@ final class _Execution {
                 .where(
                   (child) =>
                       child.name == token ||
-                      child.commandAliases?.contains(token) == true,
+                      child.commandAliases?.any((alias) => alias.name == token) == true,
                 )
                 .firstOrNull ??
             scope;
@@ -538,7 +538,7 @@ final class _Execution {
           .where(
             (candidate) =>
                 candidate.name == name ||
-                candidate.aliases?.contains(name) == true,
+                candidate.aliases?.any((alias) => alias.name == name) == true,
           )
           .firstOrNull;
       if (command == null) return const [];

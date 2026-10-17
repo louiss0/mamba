@@ -122,7 +122,7 @@ final class Parser {
           .where(
             (candidate) =>
                 candidate.name == token ||
-                candidate.commandAliases?.contains(token) == true,
+                candidate.commandAliases?.any((alias) => alias.name == token) == true,
           )
           .firstOrNull;
       if (child != null) {
@@ -825,8 +825,8 @@ final class Parser {
         suggestion.SuggestionKind.command,
         child.name,
       );
-      for (final alias in child.commandAliases ?? const <String>[]) {
-        yield suggestion.Suggestion(suggestion.SuggestionKind.alias, alias);
+      for (final alias in child.commandAliases ?? const <Alias>[]) {
+        yield suggestion.Suggestion(suggestion.SuggestionKind.alias, alias.name);
       }
     }
   }
