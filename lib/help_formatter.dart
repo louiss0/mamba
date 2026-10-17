@@ -272,10 +272,25 @@ final class MambaHelpFormatter extends HelpFormatter {
 
     final variadic = registry.variadic;
     final variadicDescription = variadic?.description;
-    if (variadic != null && variadicDescription != null) {
-      _writeSection(buffer, 'Arguments', [
-        _variadicEntry(variadic, variadicDescription),
-      ]);
+    final argumentEntries = <String>[
+      for (final positional in registry.mandatoryPositionals)
+        _describe(
+          _requiredPositional(positional).string.string,
+          _contractDescription(positional),
+        ),
+      for (final positional in registry.discretionaryPositionals)
+        _describe(
+          _optionalPositional(positional).string.string,
+          _contractDescription(positional),
+        ),
+      if (variadic != null && variadicDescription != null)
+        _variadicEntry(
+          variadic,
+          '$variadicDescription (raw trailing arguments; separate from positionals)',
+        ),
+    ];
+    if (argumentEntries.isNotEmpty) {
+      _writeSection(buffer, 'Arguments', argumentEntries);
       buffer.writeln();
     }
 
@@ -300,6 +315,22 @@ final class MambaHelpFormatter extends HelpFormatter {
       ...registry.selectedOptions.map(_selectedOptions),
     ]);
     buffer.writeln();
+    _writeSection(buffer, 'Relationships', _conflictEntries(registry));
+    buffer.writeln();
+    final defaultPath = registry.defaultCommandPath;
+    if (defaultPath != null) {
+      final canonical = registry.canonicalCommandPath(
+        defaultPath,
+        allowGroup: true,
+      );
+      buffer.writeln(
+        _describe(
+          'Default command:',
+          [...registry.fullPath, ...canonical].join(' '),
+        ),
+      );
+      buffer.writeln();
+    }
     _writeSection(
       buffer,
       'Commands',
@@ -350,7 +381,7 @@ final class MambaHelpFormatter extends HelpFormatter {
   String _flag(Flag<Object?> flag) => _entry(
     name: flag.name,
     short: flag.short,
-    description: flag.description,
+    description: _contractDescription(flag),
     required: false,
     negatable: flag is BooleanFlag && flag.negatable,
   );
@@ -358,7 +389,7 @@ final class MambaHelpFormatter extends HelpFormatter {
   String _option(Option<Object?> option) => _entry(
     name: option.name,
     short: option.short,
-    description: option.description,
+    description: _contractDescription(option),
     required: option.isRequired,
     repeatable: option is RepeatableOptionDefinition,
     takesValue: true,
@@ -367,13 +398,155 @@ final class MambaHelpFormatter extends HelpFormatter {
         : null,
   );
 
+  List<String> _conflictEntries(CommandRegistry registry) {
+    final visible = <String>{
+      for (final flag in registry.applicableFlags)
+        if (!flag.hidden) flag.name,
+      for (final option in registry.applicableOptions)
+        if (!option.hidden) option.name,
+      for (final group in registry.pairedOptionGroups)
+        ...group.options.map((member) => member.name),
+      for (final group in registry.selectedOptions)
+        ...group.options.map((member) => member.name),
+    };
+    void addLeaves(String path, AccessorOption accessor) {
+      switch (accessor) {
+        case AccessorPrimitiveOption():
+          visible.add(path);
+        case AccessorListOption(hidden: true):
+          return;
+        case AccessorListOption(:final options):
+          for (final child in options) {
+            addLeaves('$path.${child.name}', child);
+          }
+      }
+    }
+
+    for (final accessor in registry.applicableAccessors) {
+      addLeaves(accessor.name, accessor);
+    }
+    final entries = <String>[];
+    final seen = <String>{};
+    for (final entry in registry.conflicts.entries) {
+      for (final target in entry.value) {
+        if (!visible.contains(entry.key) || !visible.contains(target)) continue;
+        final endpoints = [entry.key, target]..sort();
+        if (!seen.add(endpoints.join('|'))) continue;
+        entries.add(
+          _describe(
+            '--${entry.key} conflicts with --$target',
+            '(explicit occurrences only)',
+          ),
+        );
+      }
+    }
+    return entries;
+  }
+
+  String _contractDescription(
+    InputDefinition input, {
+    bool requiredness = true,
+  }) {
+    final details = <String>[
+      if (input is Flag) ...[
+        input is CountFlag ? 'count' : 'boolean',
+        'optional',
+      ] else ...[
+        switch (valueKindOf(input)) {
+          RegistryValueKind.integer => 'integer',
+          RegistryValueKind.decimal => 'decimal',
+          RegistryValueKind.file => 'file',
+          RegistryValueKind.folder => 'folder (trailing separator)',
+          RegistryValueKind.path => 'path',
+          RegistryValueKind.url => 'hosted URL',
+          RegistryValueKind.choice => 'choice',
+          RegistryValueKind.string => 'string',
+        },
+        if (requiredness) input is RequiredInput ? 'required' : 'optional',
+      ],
+    ];
+    if (input is RepeatedPositionalDefinition) {
+      final repeated = input;
+      details.add(
+        'repeated; ${input is RequiredInput ? 1 : 0}..${repeated.max} values',
+      );
+    } else if (input is RepeatableOptionDefinition ||
+        input is RepeatablePairOption) {
+      details.add('repeated');
+    } else {
+      details.add('scalar');
+    }
+    if ((input is RepeatableOptionDefinition && input.unique) ||
+        (input is PositionalUniqueness &&
+            (input as PositionalUniqueness).unique)) {
+      details.add('unique');
+    }
+    if (input is ChoiceValidated) {
+      details.add(
+        'choices: ${(input as ChoiceValidated).choices.cast<Enum>().map(choiceSpelling).join(', ')}',
+      );
+    }
+    if (input is NumericRangeValidated) {
+      final range = input as NumericRangeValidated;
+      if (range.min != null || range.max != null) {
+        details.add(
+          'range: ${range.min ?? "unbounded"}..${range.max ?? "unbounded"}',
+        );
+      }
+    }
+    if (input is NumericStepValidated &&
+        (input as NumericStepValidated).step != null) {
+      details.add('step: ${(input as NumericStepValidated).step}');
+    }
+    if (input is FilePathValidated &&
+        (input as FilePathValidated).suffixes.isNotEmpty) {
+      details.add(
+        'suffixes: ${(input as FilePathValidated).suffixes.join(', ')}',
+      );
+    }
+    if (input is UrlValidated &&
+        (input as UrlValidated).allowedSchemes != null) {
+      details.add(
+        'schemes: ${(input as UrlValidated).allowedSchemes!.join(', ')}',
+      );
+    }
+    if (input is DefaultValue) {
+      details.add(
+        'default: ${_displayDefault((input as DefaultValue).defaultValue)}',
+      );
+    } else if (input is BooleanFlag) {
+      details.add('default: ${input.defaultValue}');
+    } else if (input is CountFlag) {
+      details.add('default: 0');
+    }
+    return [
+      if (input.description case final description? when description.isNotEmpty)
+        description,
+      '(${details.join('; ')})',
+    ].join(' ');
+  }
+
+  String _displayDefault(Object? value) => switch (value) {
+    UrlValue() => '[URL]',
+    Enum() => choiceSpelling(value),
+    List() => '[${value.map(_displayDefault).join(', ')}]',
+    String() when value.isEmpty => '""',
+    _ => '$value',
+  };
+
   String _pairedOptions(PairedOptionsDefinition group) {
     final members = group.options;
     final expression = formatIntoPairString(
       _groupMember(members.first),
       members.skip(1).map(_groupMember),
     );
-    return _groupEntry(expression, group.required, group.description, members);
+    return _groupEntry(
+      expression,
+      group.required,
+      group.description,
+      members,
+      'all members must be supplied together',
+    );
   }
 
   String _selectedOptions(SelectedOptions group) {
@@ -387,7 +560,13 @@ final class MambaHelpFormatter extends HelpFormatter {
             _groupMember(members.first),
             members.skip(1).map(_groupMember),
           );
-    return _groupEntry(expression, group.required, group.description, members);
+    return _groupEntry(
+      expression,
+      group.required,
+      group.description,
+      members,
+      group.single ? 'select at most one member' : 'select one or more members',
+    );
   }
 
   String _groupEntry(
@@ -395,6 +574,7 @@ final class MambaHelpFormatter extends HelpFormatter {
     bool required,
     String? description,
     List<PairOption<Object?>> members,
+    String relationship,
   ) {
     final grammar = required
         ? formatIntoRequiredString(expression.string)
@@ -405,7 +585,17 @@ final class MambaHelpFormatter extends HelpFormatter {
             .map((member) => member.description)
             .whereType<String>()
             .join('; ');
-    return _describe(grammar.string, resolvedDescription);
+    return [
+      _describe(
+        grammar.string,
+        '$resolvedDescription (${required ? "required" : "optional"}; $relationship)',
+      ),
+      for (final member in members)
+        _describe(
+          _groupMember(member),
+          _contractDescription(member, requiredness: false),
+        ),
+    ].join('\n');
   }
 
   String _groupMember(PairOption<Object?> option) {
@@ -448,7 +638,7 @@ final class MambaHelpFormatter extends HelpFormatter {
   String _accessorEntry(String name, AccessorPrimitiveOption<Object?> option) =>
       _entry(
         name: name,
-        description: option.description,
+        description: _contractDescription(option),
         required: option is RequiredInput,
         takesValue: true,
         choices: option is ChoiceValidated

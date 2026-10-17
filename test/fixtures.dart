@@ -11,6 +11,7 @@ class TestGroupCommand extends GroupCommand {
     super.commands,
     this.shortDescription, {
     super.aliases,
+    super.defaultSubCommandPath,
     super.propagatedFlags,
     super.propagatedOptions,
     super.flags,

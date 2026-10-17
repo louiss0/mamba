@@ -7,6 +7,171 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
+  group('ordinary help declaration contract', () {
+    test(
+      'shows canonical default routes and effective propagated overrides',
+      () {
+        final original = IntOption.withDefault(
+          'limit',
+          defaultValue: 2,
+          range: (min: 1, max: 4),
+        );
+        final replacement = IntOption.withDefault(
+          'limit',
+          defaultValue: 6,
+          range: (min: 5, max: 8),
+        );
+        final root = CommandRegistry.create(
+          'tool',
+          'A tool.',
+          defaultCommandPath: ['g', 'r'],
+          commands: [
+            TestGroupCommand(
+              'group',
+              [
+                TestCommand(
+                  'run',
+                  'Run.',
+                  aliases: [Alias('r')],
+                  options: [replacement],
+                ),
+              ],
+              'A group.',
+              aliases: [Alias('g')],
+              propagatedOptions: [original],
+              defaultSubCommandPath: ['r'],
+            ),
+          ],
+        );
+        final formatter = MambaHelpFormatter(
+          presentation: HelpPresentation(color: false, width: 160),
+        );
+        expect(
+          formatter.format(root),
+          contains('Default command: tool group run'),
+        );
+        final group = root.commandRegistries.single;
+        expect(
+          formatter.format(group),
+          contains('Default command: tool group run'),
+        );
+        final leafHelp = formatter.format(group.commandRegistries.single);
+        expect(leafHelp, contains('range: 5..8'));
+        expect(leafHelp, contains('default: 6'));
+        expect(leafHelp, isNot(contains('default: 2')));
+        expect(leafHelp, isNot(contains('range: 1..4')));
+      },
+    );
+    test(
+      'explains explicit conflicts and defaults without exposing hidden inputs',
+      () {
+        final output =
+            MambaHelpFormatter(
+              presentation: HelpPresentation(color: false, width: 160),
+            ).format(
+              CommandRegistry.create(
+                'tool',
+                'A tool.',
+                flags: [
+                  BooleanFlag('cache', defaultValue: true),
+                  BooleanFlag('quiet'),
+                  BooleanFlag('secret', hidden: true),
+                ],
+                conflicts: {
+                  'cache': ['quiet', 'secret'],
+                },
+                accessors: [
+                  AccessorListOption('config', [
+                    AccessorIntOption.withDefault(
+                      'port',
+                      defaultValue: 7,
+                      range: (min: 1, max: 9),
+                    ),
+                  ]),
+                  AccessorListOption('hidden-tree', [
+                    AccessorStringOption('leaf'),
+                  ], hidden: true),
+                ],
+              ),
+            );
+        expect(output, contains('default: true'));
+        expect(output, contains('--config.port'));
+        expect(output, contains('default: 7'));
+        expect(
+          output,
+          contains(
+            '--cache conflicts with --quiet (explicit occurrences only)',
+          ),
+        );
+        expect(output, isNot(contains('--secret')));
+        expect(output, isNot(contains('hidden-tree')));
+      },
+    );
+    test('documents positionals, suffixes, URL schemes, and safe defaults', () {
+      final output =
+          MambaHelpFormatter(
+            presentation: HelpPresentation(color: false, width: 160),
+          ).format(
+            CommandRegistry.create(
+              'tool',
+              'A tool.',
+              mandatoryPositionals: [
+                RepeatedFilePathPositional(
+                  'sources',
+                  max: 3,
+                  suffixes: ['.tar.gz'],
+                  unique: true,
+                  description: 'Archives to upload.',
+                ),
+              ],
+              options: [
+                UrlOption.withDefault(
+                  'endpoint',
+                  allowedSchemes: ['https'],
+                  defaultValue: UrlValue.parse(
+                    'https://example.com/private-path',
+                  ),
+                ),
+              ],
+              variadic: NormalVariadic(description: 'Forwarded verbatim.'),
+            ),
+          );
+      expect(output, contains('Arguments'));
+      expect(output, contains('Archives to upload.'));
+      expect(output, contains('1..3 values'));
+      expect(output, contains('suffixes: .tar.gz'));
+      expect(output, contains('schemes: https'));
+      expect(output, contains('default: [URL]'));
+      expect(output, contains('Forwarded verbatim.'));
+      expect(output, isNot(contains('private-path')));
+      expect(output, isNot(contains('example.com')));
+    });
+    test('shows numeric constraints, cardinality, and ordinary defaults', () {
+      final output =
+          MambaHelpFormatter(
+            presentation: HelpPresentation(color: false, width: 120),
+          ).format(
+            CommandRegistry.create(
+              'tool',
+              'A tool.',
+              options: [
+                IntOption.withDefault(
+                  'count',
+                  defaultValue: 2,
+                  range: (min: 1, max: 4),
+                ),
+                DoubleOption('ratio', range: (min: 0.0, max: 1.0), step: 0.25),
+                RepeatableFilePathOption('tag', unique: true),
+              ],
+            ),
+          );
+      expect(output, contains('integer'));
+      expect(output, contains('range: 1..4'));
+      expect(output, contains('default: 2'));
+      expect(output, contains('step: 0.25'));
+      expect(output, contains('repeated; unique'));
+    });
+  });
   group('help presentation', () {
     test('preserves indented examples and authored blank lines', () {
       final output =
@@ -277,10 +442,7 @@ void main() {
         '[ files{1,2} ] -- ...',
       ),
     );
-    expect(
-      help,
-      contains('Arguments\n\n-- ... Forward arguments to the child process.'),
-    );
+    expect(help, contains('-- ... Forward arguments to the child process.'));
   });
 
   test('renders choice variadics without implying repetition', () {
