@@ -1,6 +1,11 @@
 import 'dart:convert';
 
-/// Data read from the invocation's standard input.
+/// Data buffered to EOF from the invocation's pipe or regular-file stdin.
+///
+/// An empty redirected stream produces a value with empty [bytes], not `null`.
+/// Ignored interactive stdin or omitted fake input is represented by `null` at
+/// the hook boundary. The executor controls the accepted buffered byte limit;
+/// this value itself does not impose a size policy.
 ///
 /// [bytes] contains the buffered raw input, not a live stream. Decoding is lazy
 /// and performed on each getter access. Use [bytes] directly for binary or

@@ -29,6 +29,51 @@ final class InputCommand extends Command with HookRunner {
   }
 }
 
+final _stdinContext = MambaContextKey<String>();
+
+final class StdinLifecycleCommand extends Command with HookRunner {
+  @override
+  String get name => 'probe';
+  @override
+  String get shortDescription => 'Report stdin lifecycle events.';
+  @override
+  void preRun(
+    ValueOf valueOf,
+    MambaReadContext context,
+    ProcessedStandardInput? input,
+  ) {
+    stdout.writeln('pre:${input?.bytes.length}:${context.get(_stdinContext)}');
+  }
+
+  @override
+  String? run(ValueOf valueOf, List<String> args) {
+    stdout.writeln('run');
+    return null;
+  }
+
+  @override
+  void postRun(ValueOf valueOf, MambaReadContext context) =>
+      stdout.writeln('post');
+}
+
+final class StdinLifecycleGroup extends GroupCommand with PersistentHookRunner {
+  new() : super([StdinLifecycleCommand()]);
+  @override
+  String get name => 'stdin-group';
+  @override
+  String get shortDescription => 'Set up before collecting stdin.';
+  @override
+  Future<void> prePersistentRun(ValueOf valueOf, MambaContext context) async {
+    context.set(_stdinContext, const MambaContextString('ready'));
+    stdout.writeln('setup');
+    await stdout.flush();
+  }
+
+  @override
+  void postPersistentRun(ValueOf valueOf, MambaReadContext context) =>
+      stdout.writeln('persistent-post');
+}
+
 final class FailureCommand extends Command {
   new() : super(aliases: const [Alias('legacy-fail', deprecated: true)]);
   @override
@@ -166,14 +211,27 @@ Future<void> main(List<String> args) {
   if (initialExitCode != null) exitCode = int.parse(initialExitCode);
   final colorLevel = Platform.environment['MAMBA_TEST_COLOR_LEVEL'];
   if (colorLevel != null) chalk.level = int.parse(colorLevel);
-  return Executor('process-cli', 'Exercise process execution.', '1.0.0', [
-    InputCommand(),
-    FailureCommand(),
-    SilentCommand(),
-    EchoCommand(),
-    ErrorTextCommand(),
-    UnicodeCommand(),
-    RunFailureCommand(),
-    PostFailureGroup(),
-  ]).create().execute(args);
+  if (Platform.environment['MAMBA_TEST_STDIN_TYPE'] == 'true') {
+    stderr.write('stdin-type:${stdioType(stdin).name}\n');
+  }
+  final configuredLimit = Platform.environment['MAMBA_TEST_STDIN_LIMIT'];
+  return Executor(
+    'process-cli',
+    'Exercise process execution.',
+    '1.0.0',
+    [
+      InputCommand(),
+      StdinLifecycleGroup(),
+      FailureCommand(),
+      SilentCommand(),
+      EchoCommand(),
+      ErrorTextCommand(),
+      UnicodeCommand(),
+      RunFailureCommand(),
+      PostFailureGroup(),
+    ],
+    standardInputLimitBytes: configuredLimit == 'unlimited'
+        ? null
+        : int.parse(configuredLimit ?? '33554432'),
+  ).create().execute(args);
 }

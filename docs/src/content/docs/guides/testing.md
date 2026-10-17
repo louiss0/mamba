@@ -141,7 +141,7 @@ result; test those with `await expectLater(execution, throwsA(...))`.
 ## Test standard input
 
 Pass a `ProcessedStandardInput` to `fake()` when the selected command reads
-piped input through `HookRunner.preRun`:
+buffered pipe or redirected-file input through `HookRunner.preRun`:
 
 ```dart
 import 'dart:convert';
@@ -167,4 +167,20 @@ void main() {
 ```
 
 Use `bytes`, `text`, `utf8Text`, or `json` on the value received by `preRun`.
-When `standardInput` is omitted, the pre-hook receives `null`.
+When `standardInput` is omitted, the pre-hook receives `null`. An explicit
+`ProcessedStandardInput([])` represents a present, empty redirected stream.
+
+The executor's `standardInputLimitBytes` defaults to 32 MiB (33,554,432 bytes),
+applies equally to production and supplied fake input, and must be positive.
+Explicitly pass `null` for unlimited buffering. Test exactly-at-limit success
+and overflow: overflow returns `MambaFailureResult` with phase
+`MambaExecutionPhase.preRun` and exit code 1, after persistent setup but before
+the selected pre-run hook. Selected pre-run, run, and all later post-hooks are
+ineligible after overflow. Help/version and commands without processed-input
+hooks do not check or consume input.
+
+Production buffers actual pipe or regular-file handles to EOF and ignores
+interactive terminal stdin. Fake execution never reads the real process input.
+Bounded buffering is not streaming or a backpressure API: a producer staying
+under the cap without closing can still block progress to pre-run. Text and
+JSON decoding remain strict UTF-8; raw binary data is available through `bytes`.

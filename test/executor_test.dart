@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mamba/prepared_flags.dart';
 import 'package:mamba/command.dart';
@@ -2310,6 +2311,214 @@ void main() {
     Executor('tool', 'Tool.', '1.0.0', [completion]).fake();
 
     expect(completion.registryRecord.name, 'tool');
+  });
+
+  group('bounded buffered standard input', () {
+    test('validates limits synchronously before execution', () {
+      for (final limit in [0, -1, -33554432]) {
+        expect(
+          () => Executor(
+            'tool',
+            'Tool.',
+            '1.0.0',
+            [],
+            standardInputLimitBytes: limit,
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (error) => error.name,
+              'name',
+              'standardInputLimitBytes',
+            ),
+          ),
+        );
+      }
+    });
+
+    test(
+      'accepts exactly the default 32 MiB but rejects one more byte',
+      () async {
+        final executor = Executor('tool', 'Tool.', '1.0.0', [
+          ResultCommand([]),
+        ]);
+        expect(executor.standardInputLimitBytes, 33554432);
+        final exact = await executor
+            .fake(standardInput: ProcessedStandardInput(Uint8List(33554432)))
+            .execute(['run']);
+        expect(exact, isA<MambaSuccessResult>());
+        final overflow = await executor
+            .fake(standardInput: ProcessedStandardInput(Uint8List(33554433)))
+            .execute(['run']);
+        expect(
+          overflow,
+          isA<MambaFailureResult>().having(
+            (value) => value.message,
+            'message',
+            contains('33554432 bytes'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'accepts a raised cap and explicit unlimited above the default',
+      () async {
+        final input = ProcessedStandardInput(Uint8List(33554433));
+        for (final limit in [33554433, null]) {
+          final executor = Executor('tool', 'Tool.', '1.0.0', [
+            ResultCommand([]),
+          ], standardInputLimitBytes: limit);
+          expect(
+            await executor.fake(standardInput: input).execute(['run']),
+            isA<MambaSuccessResult>(),
+          );
+        }
+      },
+    );
+
+    test(
+      'accepts exactly a custom cap and preserves empty versus absent input',
+      () async {
+        final executor = Executor('tool', 'Tool.', '1.0.0', [
+          InputCommand(),
+        ], standardInputLimitBytes: 2);
+        for (final (input, expected) in <(ProcessedStandardInput?, String?)>[
+          (const ProcessedStandardInput([104, 105]), 'hi'),
+          (const ProcessedStandardInput([]), ''),
+          (null, null),
+        ]) {
+          final result = await executor.fake(standardInput: input).execute([
+            'input',
+          ]);
+          expect(
+            result,
+            isA<MambaSuccessResult>().having(
+              (value) => value.output,
+              'output',
+              expected,
+            ),
+          );
+        }
+      },
+    );
+
+    test('fake execution never connects process input or delivery', () async {
+      await IOOverrides.runZoned(
+        () async {
+          final result =
+              await Executor('tool', 'Tool.', '1.0.0', [InputCommand()])
+                  .fake(standardInput: const ProcessedStandardInput([104, 105]))
+                  .execute(['input']);
+          expect(
+            result,
+            isA<MambaSuccessResult>().having(
+              (value) => value.output,
+              'output',
+              'hi',
+            ),
+          );
+        },
+        stdin: () => throw StateError('real stdin accessed'),
+        stdout: () => throw StateError('real stdout accessed'),
+        stderr: () => throw StateError('real stderr accessed'),
+      );
+    });
+
+    test(
+      'does not check fake input when controls or commands do not use it',
+      () async {
+        final events = <String>[];
+        final executor = Executor(
+          'tool',
+          'Tool.',
+          '1.0.0',
+          [ResultCommand(events), DefaultCommand(events)],
+          standardInputLimitBytes: 1,
+        ).fake(standardInput: const ProcessedStandardInput([1, 2]));
+        for (final args in [
+          ['run', '--help'],
+          ['run', '--version'],
+          ['default'],
+        ]) {
+          expect(await executor.execute(args), isA<MambaSuccessResult>());
+        }
+        expect(events, ['run']);
+      },
+    );
+
+    test(
+      'persistent failure wins over overflow before input collection',
+      () async {
+        final events = <String>[];
+        final result =
+            await Executor('tool', 'Tool.', '1.0.0', [
+                  Persistent(events, [ResultCommand(events)], failPre: true),
+                ], standardInputLimitBytes: 1)
+                .fake(standardInput: const ProcessedStandardInput([1, 2]))
+                .execute(['group', 'run']);
+        expect(
+          result,
+          isA<MambaFailureResult>().having(
+            (value) => value.error.phase,
+            'phase',
+            MambaExecutionPhase.prePersistentRun,
+          ),
+        );
+        expect(events, ['pre-group']);
+      },
+    );
+
+    test('strict lazy UTF-8 decoding remains a recoverable failure', () async {
+      final result =
+          await Executor(
+            'tool',
+            'Tool.',
+            '1.0.0',
+            [InputCommand()],
+            standardInputLimitBytes: 1,
+          ).fake(standardInput: const ProcessedStandardInput([255])).execute([
+            'input',
+          ]);
+      expect(
+        result,
+        isA<MambaFailureResult>().having(
+          (value) => value.error.phase,
+          'phase',
+          MambaExecutionPhase.run,
+        ),
+      );
+    });
+
+    test(
+      'overflow fails in preRun after persistent setup and skips later hooks',
+      () async {
+        final events = <String>[];
+        final result =
+            await Executor('tool', 'Tool.', '1.0.0', [
+                  Persistent(events, [ResultCommand(events)]),
+                ], standardInputLimitBytes: 2)
+                .fake(standardInput: const ProcessedStandardInput([1, 2, 3]))
+                .execute(['group', 'run']);
+
+        expect(
+          result,
+          isA<MambaFailureResult>()
+              .having(
+                (value) => value.error.phase,
+                'phase',
+                MambaExecutionPhase.preRun,
+              )
+              .having((value) => value.error.commandPath, 'path', [
+                'tool',
+                'group',
+                'run',
+              ])
+              .having((value) => value.exitCode, 'exitCode', 1)
+              .having((value) => value.message, 'message', contains('2 bytes')),
+        );
+        expect(events, ['pre-group']);
+      },
+    );
   });
 
   test('delivers standard input through the fake executor', () async {
