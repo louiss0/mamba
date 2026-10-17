@@ -549,35 +549,13 @@ final class _Execution {
     commandPath: path,
   );
   bool _requestsControlFlag(List<String> args, CommandResolution explicit) {
-    var scope = _registry;
-    for (var index = 0; index < args.length; index++) {
-      final token = args[index];
+    for (final (index, token) in args.indexed) {
       if (token == '--') break;
-      if (explicit.tokenIndices.contains(index)) {
-        scope =
-            scope.commandRegistries
-                .where(
-                  (child) =>
-                      child.name == token ||
-                      child.commandAliases?.any(
-                            (alias) => alias.name == token,
-                          ) ==
-                          true,
-                )
-                .firstOrNull ??
-            scope;
+      if (explicit.tokenIndices.contains(index) ||
+          explicit.valueTokenIndices.contains(index)) {
         continue;
       }
       if (Parser.isControl(token)) return true;
-      final next = index + 1 < args.length ? args[index + 1] : null;
-      final length =
-          Parser.registeredInputTokenLength(scope, token, next: next) ??
-          Parser.registeredInputTokenLength(
-            _defaultTarget(scope),
-            token,
-            next: next,
-          );
-      if (length != null) index += length - 1;
     }
     return false;
   }

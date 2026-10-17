@@ -106,6 +106,16 @@ compatible local override preserves kind, output type, and cardinality; retained
 ancestor handles read its effective value. Accessor overrides explicitly preserve
 every ancestor container and leaf path, and may add local fields.
 
+Propagated flags/options can precede their declaring group's explicit token when
+command selection and value consumption have one structural interpretation:
+`tool --label=value group run` is valid if `group` propagates `label`.
+Separate option values own their tokens even when they spell commands or aliases;
+`--label group` cannot also select that group. Unrelated branches can reuse input
+names and kinds. If different arities yield multiple structures, Mamba rejects the
+invocation before hooks and asks you to name the group first. Content validation
+and registration order never choose a route. This lookahead does not expose
+unrelated future local inputs, and `--` ends it.
+
 Selecting a group with no child command under it prints that group's help
 rather than running anything, because the invocation is a question about the
 group's children. The executor hands a selected group the application

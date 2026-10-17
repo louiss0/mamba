@@ -396,6 +396,7 @@ final class CommandResolution {
     required this.registry,
     required this.path,
     required this.tokenIndices,
+    this.valueTokenIndices = const {},
   });
 
   /// The deepest explicitly selected scope, or the application root.
@@ -406,6 +407,9 @@ final class CommandResolution {
 
   /// Indices of command tokens in the original argument list.
   final Set<int> tokenIndices;
+
+  /// Indices owned as separate option values, never as command or control uses.
+  final Set<int> valueTokenIndices;
 }
 
 /// A recoverable missing-child failure listing the available command names.

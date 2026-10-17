@@ -29,6 +29,11 @@ typedef ParsedArguments = (
   bool version,
 });
 
+final class _ResolvedInvocation(
+  final CommandResolution commands,
+  final Map<int, InvocationSupply> supplies,
+);
+
 /// A parser for already-tokenized arguments, without command execution or I/O.
 ///
 /// Construct a validated [CommandRegistry] first. Parse results retain input
@@ -84,27 +89,146 @@ final class Parser {
   /// [args] excludes the application name. Resolution stops at the first `--`
   /// or control token. [defaultTarget] optionally supplies a scope whose input
   /// syntax also owns values, without changing the explicit command path.
+  /// Future propagated inputs are considered only along explicit command paths.
+  /// A unique structural interpretation is accepted; multiple interpretations
+  /// throw [MambaParseException] with group-first guidance, before content checks.
   /// Unknown ordinary tokens are left for [parse] to validate.
   CommandResolution resolveCommandPath(
+    List<String> args, {
+    CommandRegistry Function(CommandRegistry)? defaultTarget,
+  }) => _resolveInvocation(args, defaultTarget: defaultTarget).commands;
+
+  _ResolvedInvocation _resolveInvocation(
+    List<String> args, {
+    CommandRegistry Function(CommandRegistry)? defaultTarget,
+  }) {
+    // Each explicit endpoint fixes which future propagated inputs may own
+    // syntax. Supply is deterministic within that route; no content is parsed.
+    final interpretations = <_ResolvedInvocation>[];
+    void visit(CommandRegistry target) {
+      final result = _interpret(args, target, defaultTarget: defaultTarget);
+      if (result != null) interpretations.add(result);
+      for (final child in target.commandRegistries) {
+        visit(child);
+      }
+    }
+
+    visit(_registry);
+    if (interpretations.length > 1) {
+      throw MambaParseException(
+        'Ambiguous propagated input before a group: more than one structural '
+        'interpretation is possible. Name the group first, before its inputs.',
+      );
+    }
+    if (interpretations.isNotEmpty) return interpretations.single;
+    // Preserve ordinary syntax diagnostics when there is no valid lookahead.
+    return _resolveWithoutLookahead(args, defaultTarget: defaultTarget);
+  }
+
+  _ResolvedInvocation? _interpret(
+    List<String> args,
+    CommandRegistry target, {
+    CommandRegistry Function(CommandRegistry)? defaultTarget,
+  }) {
+    var scope = _registry;
+    final effective = defaultTarget?.call(target) ?? target;
+    final indices = <int>{};
+    final values = <int>{};
+    final supplies = <int, InvocationSupply>{};
+    var positionalCount = 0;
+    var control = false;
+    for (var index = 0; index < args.length; index++) {
+      final token = args[index];
+      if (token == '--' || isControl(token)) {
+        control = isControl(token);
+        break;
+      }
+      var supply = InvocationSupply.before(scope, target, effective);
+      if (!supply.recognizes(token) && defaultTarget != null) {
+        supply = InvocationSupply.at(defaultTarget(scope));
+      }
+      final next = index + 1 < args.length ? args[index + 1] : null;
+      final length = supply.tokenLength(token, next: next);
+      if (length != null) {
+        if (!supply.acceptedBy(effective, token)) return null;
+        supplies[index] = supply;
+        if (length == 2 && index + 1 < args.length) values.add(index + 1);
+        index += length - 1;
+        continue;
+      }
+      final child = scope.commandRegistries
+          .where(
+            (child) =>
+                child.name == token ||
+                child.commandAliases?.any((alias) => alias.name == token) ==
+                    true,
+          )
+          .firstOrNull;
+      if (child != null) {
+        final depth = scope.relativePath.length;
+        if (depth >= target.relativePath.length ||
+            child.name != target.relativePath[depth]) {
+          return null;
+        }
+        scope = child;
+        indices.add(index);
+      } else {
+        if (token.startsWith('-') && token != '-') return null;
+        if (identical(scope, _registry) && token == _registry.name) return null;
+        positionalCount++;
+      }
+    }
+    if (!identical(scope, target)) return null;
+    if (!control) {
+      // Every ordinary token must have a positional slot. Missing required
+      // inputs and all content/default validation belong to parse, not routing.
+      final slots =
+          <Positional<Object?>>[
+            ...effective.mandatoryPositionals,
+            ...effective.discretionaryPositionals,
+          ].fold<int>(
+            0,
+            (sum, input) =>
+                sum +
+                (input is RepeatedPositionalDefinition
+                    ? (input as RepeatedPositionalDefinition).max
+                    : 1),
+          );
+      if (positionalCount > slots) return null;
+    }
+    return _ResolvedInvocation(
+      CommandResolution(
+        registry: target,
+        path: List.unmodifiable(target.relativePath),
+        tokenIndices: Set.unmodifiable(indices),
+        valueTokenIndices: Set.unmodifiable(values),
+      ),
+      supplies,
+    );
+  }
+
+  _ResolvedInvocation _resolveWithoutLookahead(
     List<String> args, {
     CommandRegistry Function(CommandRegistry)? defaultTarget,
   }) {
     var registry = _registry;
     final path = <CommandRegistry>[];
     final indices = <int>{};
+    final values = <int>{};
+    final supplies = <int, InvocationSupply>{};
     for (var index = 0; index < args.length; index++) {
       final token = args[index];
       if (token == '--' || isControl(token)) break;
       final next = index + 1 < args.length ? args[index + 1] : null;
-      var ownedLength = registeredInputTokenLength(registry, token, next: next);
+      var supply = InvocationSupply.at(registry);
+      var ownedLength = supply.tokenLength(token, next: next);
       if (ownedLength == null && defaultTarget != null) {
-        ownedLength = registeredInputTokenLength(
-          defaultTarget(registry),
-          token,
-          next: next,
-        );
+        supply = InvocationSupply.at(defaultTarget(registry));
+        ownedLength = supply.tokenLength(token, next: next);
       }
       if (ownedLength != null) {
+        supplies[index] = supply;
+        if (ownedLength == 2 && index + 1 < args.length) values.add(index + 1);
         index += ownedLength - 1;
         continue;
       }
@@ -126,10 +250,14 @@ final class Parser {
         throw MambaApplicationNameException(_registry.name);
       }
     }
-    return CommandResolution(
-      registry: registry,
-      path: List.unmodifiable(path.map((item) => item.name)),
-      tokenIndices: Set.unmodifiable(indices),
+    return _ResolvedInvocation(
+      CommandResolution(
+        registry: registry,
+        path: List.unmodifiable(path.map((item) => item.name)),
+        tokenIndices: Set.unmodifiable(indices),
+        valueTokenIndices: Set.unmodifiable(values),
+      ),
+      supplies,
     );
   }
 
@@ -176,7 +304,8 @@ final class Parser {
     List<String>? defaultPath,
     CommandRegistry Function(CommandRegistry)? defaultTarget,
   }) {
-    final resolution = resolveCommandPath(tokens, defaultTarget: defaultTarget);
+    final invocation = _resolveInvocation(tokens, defaultTarget: defaultTarget);
+    final resolution = invocation.commands;
     final commandPath = defaultPath ?? resolution.path;
     final registry = defaultPath == null
         ? resolution.registry
@@ -218,11 +347,15 @@ final class Parser {
           (identical(explicitScope, resolution.registry)
               ? registry
               : explicitScope);
-      final supplyScope = InvocationSyntax.recognizes(explicitScope, token)
-          ? explicitScope
-          : availableScope;
+      final supplyScope =
+          invocation.supplies[index] ??
+          InvocationSupply.at(
+            InvocationSyntax.recognizes(explicitScope, token)
+                ? explicitScope
+                : availableScope,
+          );
       if (InvocationSyntax.recognizes(registry, token) &&
-          !InvocationSyntax.acceptsFrom(registry, supplyScope, token)) {
+          !supplyScope.acceptedBy(registry, token)) {
         throw MambaParseException(
           'Input $token must follow its command; name the command first.',
         );
@@ -408,14 +541,14 @@ final class Parser {
     Set<int> consumed,
     String name,
     String? inline,
-    CommandRegistry registry,
+    InvocationSupply supply,
   ) {
     if (inline != null) return inline;
     if (index + 1 >= tokens.length) {
       throw MambaParseException('Option --$name requires a value');
     }
     final value = tokens[index + 1];
-    if (!InvocationSyntax.ownsSeparateValue(registry, value)) {
+    if (!supply.ownsSeparateValue(value)) {
       throw MambaParseException(
         'Option --$name requires a value; use --$name=$value for a literal value.',
       );
