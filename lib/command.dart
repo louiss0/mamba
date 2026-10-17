@@ -4047,7 +4047,7 @@ abstract class GroupCommand extends Command {
   /// method does not parse inputs or invoke child hooks; use an executor for a
   /// complete invocation. Throws [MambaException] for an empty path or
   /// [MambaCommandNotFoundException] for a missing child.
-  FutureOr<String?> runChildCommand(
+  FutureOr<String?> callChildRun(
     List<String> path,
     ValueOf valueOf,
     List<String> args,
@@ -4087,7 +4087,7 @@ abstract class GroupCommand extends Command {
   @override
   FutureOr<String?> run(ValueOf valueOf, List<String> args) {
     final path = defaultSubCommandPath;
-    if (path != null) return runChildCommand(path, valueOf, args);
+    if (path != null) return callChildRun(path, valueOf, args);
 
     // Nothing was selected below this group, so the invocation is a question
     // about the children it owns. Rendering the resolved registry is the
