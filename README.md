@@ -206,8 +206,14 @@ remain available through the export, but are not used by the generated component
 
 The indicator is generic: `Future<T> render<T>(Future<T> Function() work)` awaits
 the work behind a Clix `Spinner`. Mamba's `whileRunning` extension completes on
-success, reports failure, and always stops the spinner. Clix starts a spinner
-when it is constructed; `SpinnerType.line` offers ASCII frames.
+success, reports failure, and calls `stop()` in `finally` when the work settles.
+Clix starts a spinner when it is constructed; `SpinnerType.line` offers ASCII
+frames, not escape-free output. See
+[terminal interaction guarantees](https://mamba-docs.onrender.com/guides/terminal-guarantees/)
+for the source-checked Clix/Chalk versions, password and EOF limitations, and
+independent-spinner coordination limits. Line input and injected I/O do not
+promise append-only output, a nonterminal fallback, or accessibility
+certification; automatic help presentation does not wrap these widgets.
 
 ## Quick start
 
