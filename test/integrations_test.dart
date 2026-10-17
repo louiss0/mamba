@@ -15,6 +15,14 @@ import 'shell_support.dart';
 
 enum Mode { json, text }
 
+enum const TrailingLiteral(@override final String value)
+    implements MambaEnumValue {
+  ready('ready-now'),
+  spaced('two words'),
+  quoted("quote's"),
+  expression(r'$(throw "unsafe")'),
+}
+
 enum const FishLiteral(@override final String value) implements MambaEnumValue {
   newline('one\ntwo'),
   dashNewline('--one\ntwo'),
@@ -639,6 +647,106 @@ void main() {
           .toSet();
       expect(identifiers, hasLength(2), reason: bash);
     });
+
+    test('PowerShell trailing choices need no repeatability metadata', () {
+      final record = CommandRegistry.create(
+        'probe',
+        'Trailing choices.',
+        commands: [
+          TestCommand(
+            'run',
+            'Run.',
+            variadic: ChoiceVariadic(choices: Mode.values),
+          ),
+        ],
+      ).toRecord();
+      final script = ToPowerShellCompletionConverter(record).convert();
+
+      expect(script, contains("Choices = @('json', 'text')"));
+      expect(script, isNot(contains(r'$handler.Repeatable')));
+    });
+
+    for (final shellName in ['powershell.exe', 'pwsh']) {
+      final shell = firstShellOnPath([shellName]);
+      test(
+        'PowerShell trailing choices execute safely in $shellName',
+        () {
+          final directory = tempDirectory('mamba_trailing_');
+          final input = NormalPositional('source');
+          final registry = CommandRegistry.create(
+            'choice-probe',
+            'Trailing choices.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run.',
+                aliases: const [Alias('r')],
+                mandatoryPositionals: [input],
+                options: [ChoiceOption('format', choices: Mode.values)],
+                variadic: ChoiceVariadic(choices: TrailingLiteral.values),
+              ),
+              TestCommand('raw', 'Raw.', variadic: NormalVariadic()),
+            ],
+          );
+          final artifact = File('${directory.path}/choices.ps1')
+            ..writeAsStringSync(
+              ToPowerShellCompletionConverter(registry.toRecord()).convert(),
+            );
+          final harness = File('${directory.path}/harness.ps1')
+            ..writeAsStringSync('''
+\$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 2
+. '${artifact.path.replaceAll("'", "''")}'
+. '${artifact.path.replaceAll("'", "''")}'
+function Assert-Choices([string]\$line, [string[]]\$expected) {
+    \$result = [System.Management.Automation.CommandCompletion]::CompleteInput(\$line, \$line.Length, \$null)
+    \$actual = @(\$result.CompletionMatches | Where-Object { \$_.ResultType -eq 'ParameterValue' } | ForEach-Object ListItemText)
+    if ((\$actual -join '|') -cne (\$expected -join '|')) {
+        throw "\$line expected [\$(\$expected -join '|')], got [\$(\$actual -join '|')]"
+    }
+}
+Assert-Choices 'choice-probe run source -- ' @('ready-now', 'two words', 'quote''s', '\$(throw "unsafe")')
+Assert-Choices 'choice-probe r source -- re' @('ready-now')
+Assert-Choices 'choice-probe run --format json source -- tw' @('two words')
+Assert-Choices 'choice-probe run source -- ready-now ' @()
+Assert-Choices 'choice-probe run source -- ready-now tw' @()
+Assert-Choices 'choice-probe raw -- ' @()
+Assert-Choices 'choice-probe raw -- arbitrary --flags ' @()
+function Echo-Literal([string]\$value) { \$value }
+\$line = 'choice-probe run source -- '
+\$results = [System.Management.Automation.CommandCompletion]::CompleteInput(\$line, \$line.Length, \$null).CompletionMatches
+foreach (\$match in \$results) {
+    if (\$match.ResultType -eq 'ParameterValue') {
+        \$value = Invoke-Expression ('Echo-Literal ' + \$match.CompletionText)
+        if (\$value -cne \$match.ListItemText) { throw 'Trailing choice did not round-trip literally' }
+    }
+}
+'CHOICES-OK'
+''');
+          final result = Process.runSync(shell!, [
+            '-NoProfile',
+            '-NonInteractive',
+            '-File',
+            harness.path,
+          ]);
+          expect(
+            result.exitCode,
+            0,
+            reason: '${result.stdout}\n${result.stderr}',
+          );
+          expect(result.stdout, contains('CHOICES-OK'));
+          for (final choice in TrailingLiteral.values) {
+            final parsed = Parser(registry)
+                .parse(['run', 'source', '--', choice.value]);
+            expect(parsed.$2(input), 'source');
+            expect(parsed.$3, [choice.value]);
+          }
+        },
+        skip: shell == null
+            ? '$shellName unavailable; runtime unverified'
+            : false,
+      );
+    }
 
     test('give every generated PowerShell script a parsable syntax', () {
       final record = CommandRegistry.create(

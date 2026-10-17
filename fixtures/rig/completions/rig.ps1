@@ -151,6 +151,8 @@ function Resolve-Mamba007200690067State {
 
         if ($tokenText -eq '--') {
             $afterDoubleDash = $true
+            # Ordinary positionals do not consume the trailing-choice slot.
+            $positionalIndex = -1
             continue
         }
 
@@ -245,8 +247,7 @@ Register-ArgumentCompleter -Native -CommandName 'rig' -ScriptBlock {
         if ($state.AfterDoubleDash) {
             $handler = $script:Mamba007200690067VariadicHandlers[$pathKey]
             if ($null -eq $handler) { return }
-            $emit = $handler.Repeatable -or ($state.PositionalIndex -lt 0)
-            if (-not $emit) { return }
+            if ($state.PositionalIndex -ge 0) { return }
             foreach ($choice in $handler.Choices) {
                 if ($choice.StartsWith($wordToComplete, [System.StringComparison]::Ordinal)) {
                     Write-Mamba007200690067CompletionResult -CompletionText $choice -ListItemText $choice -ResultType 'ParameterValue' -Description ''

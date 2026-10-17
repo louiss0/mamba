@@ -2273,9 +2273,8 @@ final class ToPowerShellCompletionConverter extends RegistryRecordConverter {
     return lines;
   }
 
-  /// Variadic handler for a command. The handler stores its choice list and
-  /// repeatability flag; the dispatcher reads both to decide whether to
-  /// emit candidates after `--`.
+  /// Trailing choices for a command. Choice variadics accept at most one
+  /// value; raw variadics have no finite candidates or repeatability metadata.
   List<String> _nativeVariadic(RegistryCommand command, List<String> path) {
     final variadic = command.variadic;
     if (variadic == null) return const [];
@@ -2424,6 +2423,8 @@ function Resolve-MambaState {
 
         if ($tokenText -eq '--') {
             $afterDoubleDash = $true
+            # Ordinary positionals do not consume the trailing-choice slot.
+            $positionalIndex = -1
             continue
         }
 
@@ -2526,8 +2527,7 @@ function Write-MambaCompletionResult {
         if ($state.AfterDoubleDash) {
             $handler = $script:MambaVariadicHandlers[$pathKey]
             if ($null -eq $handler) { return }
-            $emit = $handler.Repeatable -or ($state.PositionalIndex -lt 0)
-            if (-not $emit) { return }
+            if ($state.PositionalIndex -ge 0) { return }
             foreach ($choice in $handler.Choices) {
                 if ($choice.StartsWith($wordToComplete, [System.StringComparison]::Ordinal)) {
                     Write-MambaCompletionResult -CompletionText $choice -ListItemText $choice -ResultType 'ParameterValue' -Description ''
