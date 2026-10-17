@@ -3,13 +3,17 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+late String _fixtureKernel;
+
 Future<({int exitCode, String output, String errors})> runClixFixture(
   String scenario, {
   String input = '',
 }) async {
+  // Keep source compilation out of the fixture's lifecycle deadline. In
+  // particular, nested `dart run` startup on Windows can consume the deadline
+  // before the fixture emits any output, even for the trivial spinner case.
   final process = await Process.start(Platform.resolvedExecutable, [
-    'run',
-    'test/fixtures/clix_terminal.dart',
+    _fixtureKernel,
     scenario,
   ]);
   process.stdin.write(input);
@@ -27,6 +31,26 @@ Future<({int exitCode, String output, String errors})> runClixFixture(
 }
 
 void main() {
+  setUpAll(() async {
+    final directory = await Directory.systemTemp.createTemp(
+      'mamba-clix-fixture-',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    _fixtureKernel = '${directory.path}/clix_terminal.dill';
+    final compilation = await Process.run(Platform.resolvedExecutable, [
+      'compile',
+      'kernel',
+      'test/fixtures/clix_terminal.dart',
+      '-o',
+      _fixtureKernel,
+    ]).timeout(const Duration(minutes: 1));
+    expect(
+      compilation.exitCode,
+      0,
+      reason: 'Clix fixture compilation failed: ${compilation.stderr}',
+    );
+  });
+
   test(
     'create fails on closed input instead of accepting a setup default',
     () async {
@@ -103,7 +127,10 @@ void main() {
     expect(result.output, isNot(contains('Short description')));
     expect(result.output, isNot(contains('Install dependencies?')));
     expect(result.output, isNot(contains('Initialize a Git repository?')));
-    expect(result.output, isNot(contains('Install the cli-maker design skill?')));
+    expect(
+      result.output,
+      isNot(contains('Install the cli-maker design skill?')),
+    );
     expect(result.errors, isEmpty);
   });
 
