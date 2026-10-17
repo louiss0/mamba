@@ -827,22 +827,19 @@ void main() {
         }, throwsA(isA<MambaRegistryError>()));
       }
     });
-    test(
-      'file suffixes are retained and affect hints, not parser acceptance',
-      () {
-        final suffixes = ['.txt', '.tar.gz'];
-        final input = FilePathPositional('input', suffixes: suffixes);
-        expect(identical(input.suffixes, suffixes), isTrue);
-        const constant = FilePathPositional('constant', suffixes: ['.txt']);
-        expect(() => constant.suffixes.clear(), throwsUnsupportedError);
-        expect(
-          _typedPositionalParser(mandatory: [input])
-              .parse(['read', 'report.json'])
-              .$2(input),
-          'report.json',
-        );
-      },
-    );
+    test('file suffixes are retained and restrict parser acceptance', () {
+      final suffixes = ['.txt', '.tar.gz'];
+      final input = FilePathPositional('input', suffixes: suffixes);
+      expect(identical(input.suffixes, suffixes), isTrue);
+      const constant = FilePathPositional('constant', suffixes: ['.txt']);
+      expect(() => constant.suffixes.clear(), throwsUnsupportedError);
+      expect(
+        _typedPositionalParser(mandatory: [input])
+            .parse(['read', 'report.tar.gz'])
+            .$2(input),
+        'report.tar.gz',
+      );
+    });
   });
 
   group('URL values', () {
@@ -990,7 +987,7 @@ void main() {
   });
 
   group('File path options', () {
-    test('all file forms enforce extensions for argv and defaults', () {
+    test('all file forms enforce lexical filenames for argv and defaults', () {
       final optional = FilePathOption('optional');
       final required = FilePathOption.required('required');
       final fallback = FilePathOption.withDefault(
@@ -1027,7 +1024,7 @@ void main() {
       expect(() => values(repeated)!.add('./two.txt'), throwsUnsupportedError);
       expect(
         () => _pathUrlParser([
-          FilePathOption.withDefault('file', defaultValue: 'README'),
+          FilePathOption.withDefault('file', defaultValue: 'folder/'),
         ]),
         throwsA(isA<MambaRegistryError>()),
       );
@@ -1035,32 +1032,29 @@ void main() {
         () => _pathUrlParser([
           RepeatableFilePathOption.withDefault(
             'files',
-            defaultValue: ['a.txt', 'README'],
+            defaultValue: ['a.txt', 'folder/'],
           ),
         ]),
         throwsA(isA<MambaRegistryError>()),
       );
     });
-    test('requires an extension on the final filename and preserves text', () {
+    test('accepts ordinary final filenames and preserves text', () {
       final file = FilePathOption('file');
       final parser = _pathUrlParser([file]);
       for (final text in [
         'report.txt',
         'archive.tar.gz',
         '.config.json',
-        r'C:\reports\file.txt',
-      ]) {
-        expect(parser.parse(['--file=$text']).$2(file), text);
-      }
-      for (final text in [
         'README',
         '.env',
         'report.',
         'folder.ext/README',
-        'folder.ext/',
         r'C:.env',
-        r'\\server\share.txt',
+        r'C:\reports\file.txt',
       ]) {
+        expect(parser.parse(['--file=$text']).$2(file), text);
+      }
+      for (final text in ['.', '..', 'folder.ext/', r'\\server\share.txt']) {
         expect(
           () => parser.parse(['--file=$text']),
           throwsA(isA<MambaParseException>()),

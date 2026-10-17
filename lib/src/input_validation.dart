@@ -14,9 +14,13 @@ bool matchesEntireValue(RegExp regex, String value) {
 
 final _fileSuffix = RegExp(r'\.[A-Za-z0-9._+-]+');
 
-/// Completion suffixes require a leading dot and a nonempty, literal suffix.
+/// File suffixes require a leading dot and a nonempty, literal suffix.
 bool isValidFileSuffix(String suffix) =>
     matchesEntireValue(_fileSuffix, suffix);
+
+/// The lexical file check runs separately; suffix matching never routes tokens.
+bool acceptsFileSuffix(List<String> suffixes, String value) =>
+    suffixes.isEmpty || suffixes.any(value.endsWith);
 
 bool followsNumericStep(num value, num origin, num step) {
   final increments = (value.toDouble() - origin.toDouble()) / step;

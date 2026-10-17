@@ -98,7 +98,8 @@ configured defaults are still checked at registry creation.
 
 ## File, folder, and URL positionals
 
-`FilePathPositional` returns an unchanged extension-bearing `String`;
+`FilePathPositional` returns an unchanged filename `String`, including
+extensionless filenames when no suffix restriction is declared;
 `FolderPathPositional` returns an unchanged separator-terminated `String`;
 `UrlPositional` returns a validated `UrlValue`. They share the lexical rules,
 secret-safe errors, and no-filesystem/no-network parsing contract of their
@@ -130,7 +131,9 @@ Choices, defaults, and other declaration lists are also retained without copying
 Prefer const lists and do not mutate them after registration. Parsed result lists
 remain immutable, including defaults. Repeated `max` validity is checked at
 registration rather than construction.
-Suffixes filter Carapace suggestions only, never parsing or token allocation.
+Nonempty suffixes restrict parsing and defaults as literal, case-sensitive
+filename endings as well as filtering Carapace suggestions. They never change
+token allocation.
 Carapace emits `$files([.txt, .md])`; folders use `$directories`, URLs use
 `$carapace.net.http.Urls`. These are editing/navigation aids, not substitutes
 for parser validation.

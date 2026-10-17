@@ -1026,6 +1026,35 @@ foreach (\$match in \$results) {
 
   group('Carapace typed paths and URLs', () {
     test(
+      'file filters preserve parser suffix semantics and extensionless hints',
+      () {
+        const archive = FilePathOption(
+          'archive',
+          suffixes: ['.tar.gz', '.TXT'],
+        );
+        const any = FilePathOption('any');
+        final registry = CommandRegistry.create(
+          'app',
+          'App.',
+          options: [archive, any],
+        );
+        final spec = CarapaceSpecConverter(registry.toRecord()).convert();
+        expect(spec, contains(r'$files([.tar.gz, .TXT])'));
+        expect(spec, contains(r'$files'));
+        final parser = Parser(registry);
+        for (final value in ['a.tar.gz', 'a.TXT']) {
+          expect(parser.parse(['--archive=$value']).$2(archive), value);
+        }
+        for (final value in ['a.TAR.GZ', 'a.txt', 'README']) {
+          expect(
+            () => parser.parse(['--archive=$value']),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+        expect(parser.parse(['--any=README']).$2(any), 'README');
+      },
+    );
+    test(
       'uses identical producers for positional slots and all file option forms',
       () {
         final record = CommandRegistry.create(

@@ -107,12 +107,12 @@ mixin PathValidated implements RegExpValidated {
   );
 }
 
-/// Internal metadata for extension-bearing file paths.
+/// Internal metadata for file paths with a non-navigation final component.
 ///
 /// Not exported by `package:mamba/mamba.dart`.
 mixin FilePathValidated implements PathValidated {
-  /// Literal case-sensitive suffix filters for completion, not parsing.
-  /// An empty list offers all files. Each suffix must start with a dot and
+  /// Literal case-sensitive suffix restrictions for parsing and completion.
+  /// An empty list accepts all lexical filenames, including extensionless ones. Each suffix must start with a dot and
   /// contain at least one following character, for example `.txt` or `.tar.gz`.
   /// Registry creation rejects suffixes without a leading dot.
   /// The supplied list is retained, not copied. Prefer a const list and do not
@@ -122,16 +122,16 @@ mixin FilePathValidated implements PathValidated {
   @override
   RegExp get regex => syntax;
 
-  /// A filename extension beyond any drive or UNC share root.
+  /// A nonempty filename beyond any drive or UNC share root, not `.` or `..`.
   static final RegExp syntax = RegExp(
     '^(?=${PathValidated.syntax.pattern})'
     '(?:(?!${PathValidated._windowsSelector})'
-    '(?:[^\\x00]*/)?[^/\\x00]+\\.[^/.\\x00]+|'
+    '(?:[^\\x00]*/)?(?!\\.{1,2}${PathValidated._end})[^/\\x00]+|'
     '(?=${PathValidated._windowsSelector})'
     '(?!(?:${PathValidated._separator}{2}|\\\\\\\\\\?\\\\UNC\\\\)'
     '[^\\\\/]+${PathValidated._separator}[^\\\\/]+${PathValidated._end})'
     '(?:[\\s\\S]*${PathValidated._separator}|[A-Za-z]:)?'
-    '[^\\\\/:]+\\.[^\\\\/.:]+)${PathValidated._end}',
+    '(?!\\.{1,2}${PathValidated._end})[^\\\\/:]+)${PathValidated._end}',
     caseSensitive: false,
   );
 }
@@ -693,9 +693,9 @@ final class _DefaultedRepeatedChoicePositional<T extends Enum>
       List.unmodifiable(values.cast<T>());
 }
 
-/// A required extension-bearing file path, preserved exactly like [FilePathOption].
+/// A required file path, preserved exactly like [FilePathOption].
 ///
-/// [suffixes] filters Carapace suggestions only, never manually supplied values.
+/// [suffixes] restricts accepted filenames and Carapace suggestions.
 /// Use [optional] or [withDefault] for discretionary declarations.
 final class FilePathPositional extends MandatoryPositional<String>
     with FilePathValidated {
@@ -851,7 +851,7 @@ mixin PositionalUniqueness {
 /// A required immutable list of file paths, collecting one to [max] tokens.
 ///
 /// Allocation follows [RepeatedPositional], not suffix or validator matching.
-/// [unique] rejects exact-text duplicates. Suffixes affect completion only.
+/// [unique] rejects exact-text duplicates. Suffixes restrict parsing and completion.
 final class RepeatedFilePathPositional extends RepeatedPositional<String>
     with FilePathValidated, PositionalUniqueness {
   const new(
@@ -1358,8 +1358,8 @@ sealed class SingleOption<T> extends Option<T> {
 /// drive/UNC paths are supported; device namespaces are not.
 ///
 /// No filesystem checks, home/environment expansion, quote stripping or path
-/// normalization occur. The final filename must have a nonempty stem and
-/// extension; directory dots do not count. An output file need not exist.
+/// normalization occur. The final filename must be nonempty and not `.` or `..`.
+/// Unconstrained files can be extensionless. An output file need not exist.
 /// Use [FilePathOption.required] or [FilePathOption.withDefault] for a non-null handle.
 final class FilePathOption extends SingleOption<String?>
     with FilePathValidated
@@ -1375,7 +1375,7 @@ final class FilePathOption extends SingleOption<String?>
   @override
   final List<String> suffixes;
 
-  /// Requires an explicitly supplied, extension-bearing file path.
+  /// Requires an explicitly supplied file path.
   static RequiredOption<String> required(
     String name, {
     String? short,
@@ -2155,7 +2155,7 @@ sealed class DefaultedRepeatableOption<T> extends Option<List<T>>
       List.unmodifiable([...?existing as List<T>?, value as T]);
 }
 
-/// An optional immutable list of extension-bearing file paths.
+/// An optional immutable list of file paths.
 ///
 /// Each occurrence follows [FilePathOption]. Omission reads as null. [unique]
 /// rejects exact original strings, without case or separator normalization.

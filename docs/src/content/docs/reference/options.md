@@ -105,8 +105,8 @@ Generic factories infer their type from `choices` and `defaultValue`.
 
 `FilePathOption('file')` reads as `String?`; `.required('file')` reads as `String`.
 `.withDefault('file', defaultValue: './output.txt')` validates its string fallback
-when the registry is created. Files require a nonempty stem and extension;
-`report.txt` passes, while `README`, `.env` and `report.` fail. `FolderPathOption`
+when the registry is created. Files require a nonempty final filename other
+than `.` or `..`; unconstrained `README` and `.env` are valid. `FolderPathOption`
 uses the same optional/required/defaulted forms, but requires a trailing `/` or
 Windows `\`. No filesystem access or existence checks occur. These built-in
 constraints are regex metadata, executed through Parser's general whole-value
@@ -119,7 +119,9 @@ Each suffix must start with a dot followed by at least one character, such as
 rejected at registration. The remaining characters must be ASCII letters, digits,
 dots, underscores, plus or minus. Carapace uses
 `$files([.txt, .tar.gz])` (a bracketed suffix array), or `$files` without filters.
-Suffixes constrain suggestions only, not argv or default validation.
+Nonempty suffixes also restrict argv and defaults, matching the filename's
+literal ending case-sensitively on every platform. Empty suffixes add no extension
+restriction. They do not affect token allocation.
 
 Paths retain their exact text: no trimming, quote stripping, separator changes,
 relative resolution or home/environment expansion. A drive prefix or leading

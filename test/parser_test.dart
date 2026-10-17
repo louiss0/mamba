@@ -576,7 +576,7 @@ void main() {
     test(
       'path regexes retain dialect, device, UNC-root and separator rules',
       () {
-        const input = FilePathOption('file', suffixes: ['.txt']);
+        const input = FilePathOption('file');
         final subject = parser(options: [input]);
         for (final value in [
           'report.json',
@@ -592,12 +592,10 @@ void main() {
         }
         for (final value in [
           '',
-          'report',
-          '.hidden',
-          'report.',
+          '.',
+          '..',
           'report.txt/',
           'a\u0000.txt',
-          r'C:.hidden',
           r'C:\NUL.txt',
           r'C:\COM¹ .txt',
           r'\\server\share.txt',
@@ -622,6 +620,94 @@ void main() {
         );
       },
     );
+  });
+
+  group('File acceptance', () {
+    test('all file forms enforce literal case-sensitive suffixes', () {
+      final inputs = <InputDefinition>[
+        const FilePathOption('input', suffixes: ['.tar.gz']),
+        FilePathOption.required('input', suffixes: ['.tar.gz']),
+        FilePathOption.withDefault(
+          'input',
+          defaultValue: 'a.tar.gz',
+          suffixes: ['.tar.gz'],
+        ),
+        const RepeatableFilePathOption('input', suffixes: ['.tar.gz']),
+        RepeatableFilePathOption.required('input', suffixes: ['.tar.gz']),
+        RepeatableFilePathOption.withDefault(
+          'input',
+          defaultValue: ['a.tar.gz'],
+          suffixes: ['.tar.gz'],
+        ),
+        const FilePathPositional('input', suffixes: ['.tar.gz']),
+        FilePathPositional.optional('input', suffixes: ['.tar.gz']),
+        FilePathPositional.withDefault(
+          'input',
+          defaultValue: 'a.tar.gz',
+          suffixes: ['.tar.gz'],
+        ),
+        const RepeatedFilePathPositional('input', suffixes: ['.tar.gz']),
+        RepeatedFilePathPositional.optional('input', suffixes: ['.tar.gz']),
+        RepeatedFilePathPositional.withDefault(
+          'input',
+          defaultValue: ['a.tar.gz'],
+          suffixes: ['.tar.gz'],
+        ),
+      ];
+      for (final input in inputs) {
+        final subject = parser(
+          options: [if (input is Option<Object?>) input],
+          mandatory: [if (input is MandatoryPositional<Object?>) input],
+          discretionary: [if (input is DiscretionaryPositional<Object?>) input],
+        );
+        List<String> tokens(String text) => [
+          input is Option ? '--input=$text' : text,
+        ];
+        for (final value in ['archive.tar.gz', r'C:\tmp\archive.tar.gz']) {
+          expect(() => subject.parse(tokens(value)), returnsNormally);
+        }
+        for (final value in [
+          'archive.gz',
+          'archive.TAR.GZ',
+          'README',
+          'a.tar.gz/',
+        ]) {
+          expect(
+            () => subject.parse(tokens(value)),
+            throwsA(isA<MambaParseException>()),
+            reason: '${input.runtimeType}: $value',
+          );
+        }
+      }
+    });
+    test('unconstrained files preserve extensionless and dot filenames', () {
+      const file = FilePathOption('file');
+      const positional = FilePathPositional('input');
+      for (final value in ['README', '.env', '/tmp/README', r'C:\tmp\README']) {
+        expect(
+          parser(options: [file]).parse(['--file=$value']).$2(file),
+          value,
+        );
+        expect(
+          parser(mandatory: [positional]).parse([value]).$2(positional),
+          value,
+        );
+      }
+      for (final value in [
+        '',
+        '.',
+        '..',
+        '/',
+        'folder/',
+        r'C:\',
+        r'\\server\share',
+      ]) {
+        expect(
+          () => parser(options: [file]).parse(['--file=$value']),
+          throwsA(isA<MambaParseException>()),
+        );
+      }
+    });
   });
 
   group('Typed positional allocation', () {
@@ -658,10 +744,14 @@ void main() {
         );
         final folder = FolderPathPositional('folder');
         final input = parser(mandatory: [files, folder]);
-        expect(input.parse(['a.json', 'b.md', 'output/']).$2(files), [
-          'a.json',
-          'b.md',
+        expect(input.parse(['a.txt', 'b.txt', 'output/']).$2(files), [
+          'a.txt',
+          'b.txt',
         ]);
+        expect(
+          () => input.parse(['a.json', 'b.txt', 'output/']),
+          throwsA(isA<MambaParseException>()),
+        );
         expect(
           () => input.parse(['output/', 'a.txt']),
           throwsA(isA<MambaParseException>()),
