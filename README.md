@@ -622,7 +622,7 @@ name, description, version, and commands, it can receive:
 - `defaultCommandPath` for a command to run when no command is selected,
   even when root flags or default-command options are supplied;
 - a custom `MambaContext`; and
-- a custom `HelpFormatter`.
+- a custom `HelpFormatter` or explicit `helpPresentation` color/width overrides.
 
 Commands read an executor accessor through the same retained
 `AccessorListOption` instance passed in `accessors`.
@@ -637,6 +637,22 @@ The executor registers no ordinary flags by default. Register
 flag declarations are also supported. Application code decides what dry-run
 and verbosity mean; `--version` prints the application name followed by the
 semantic version supplied to `Executor`.
+
+### Help presentation
+
+Default production help honors `NO_COLOR` presence, uses plain text for
+redirected stdout, and wraps prose to the terminal width (80 when unavailable).
+`fake()` defaults to deterministic plain/80 help. To override either setting,
+pass `helpPresentation: HelpPresentation(color: false, width: 72)` to `Executor`.
+Standalone `MambaHelpFormatter` also accepts `presentation` and defaults to
+color/80 without process detection. Grammar fragments and long single tokens
+are kept intact even when wider than the requested prose width.
+
+Custom formatters remain authoritative and can delegate to a formatter with
+explicit settings. These settings do not change Clix widgets, Chalk global
+state, command output, or diagnostics. See the
+[help formatter guide](https://mamba-docs.onrender.com/guides/help-formatter/)
+for capability injection, authored structure, and plain fragment helpers.
 
 ## Examples
 
@@ -713,7 +729,8 @@ It uses explicit export lists for ordinary application authoring:
 - `MambaException` for user-facing command and hook failures;
 - `Executor` and `MambaExecutor` for production invocation delivery;
 - `MambaPreparedFlags`, `MambaPreparedOptions`, `MambaEnumValue`, and the built-in completion command;
-- `HelpFormatter`, `MambaHelpFormatter`, their styled fragments, and `MambaColors`;
+- `HelpFormatter`, `MambaHelpFormatter`, `HelpPresentation`, `HelpTerminalCapabilities`,
+  their plain/color fragments, and `MambaColors`;
 - `ClixInput`, `ClixSelector`, `ClixDirectoryPicker`, and `ClixSpinnerWork`;
 - intentional Clix (excluding its colliding `Input` name), Chalk, and YAML
   convenience exports.

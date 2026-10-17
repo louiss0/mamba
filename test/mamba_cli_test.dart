@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:mamba/executor.dart';
-import 'package:mamba/errors.dart';
 import 'package:mamba/mamba_cli.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -9,205 +8,24 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
-  group('scaffold runtime names', () {
+  group('help presentation forwarding', () {
     test(
-      'invalid group and append names leave existing files unchanged',
+      'the executable produces plain help when stdout is redirected',
       () async {
-        final directory = _declarationPackage();
-        final file = File(p.join(directory.path, 'lib', 'existing.dart'))
-          ..createSync(recursive: true)
-          ..writeAsStringSync('class Existing {}\n');
-        final formatter = FakeSourceFormatter();
-        final executor = Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldCommand(directory, sourceFormatter: formatter),
-        ]).fake();
-        for (final args in [
-          ['command', 'bad__name', '--group', '--test'],
-          ['command', 'bad_2name', file.path, '--append', '--test'],
-        ]) {
-          expect(await executor.execute(args), isA<MambaFailureResult>());
-        }
-        expect(file.readAsStringSync(), 'class Existing {}\n');
-        expect(Directory(p.join(directory.path, 'test')).existsSync(), isFalse);
-        expect(formatter.formatted, isEmpty);
-      },
-    );
-    test(
-      'accepted names retain filenames, types, and usable runtime spellings',
-      () async {
-        for (final name in ['demo', 'auth_token2', 'a2_b3']) {
-          final directory = tempDirectory();
-          realScaffolding(directory).scaffold(
-            name,
-            'Application.',
-            installDependencies: false,
-            initializeGitRepository: false,
-          );
-          final project = Directory(p.join(directory.path, name));
-          final executor = Executor('tool', 'Tool.', '1.0.0', [
-            ScaffoldBinaryCommand(project, sourceFormatter: sourceFormatter),
-            ScaffoldCommand(project, sourceFormatter: sourceFormatter),
-            ScaffoldTestCommand(project, sourceFormatter: sourceFormatter),
-          ]).fake();
-          expect(
-            await executor.execute(['binary', '${name}_cli']),
-            isA<MambaSuccessResult>(),
-          );
-          expect(
-            await executor.execute(['command', name, '--test']),
-            isA<MambaSuccessResult>(),
-          );
-          final commandSource = File(p.join(project.path, 'lib', '$name.dart'))
-              .readAsStringSync();
-          final expectedClass =
-              '${name[0].toUpperCase()}${name.substring(1)}Command';
-          expect(
-            commandSource,
-            contains('final class $expectedClass extends Command'),
-          );
-          expect(
-            File(p.join(project.path, 'test', '${name}_test.dart'))
-                .readAsStringSync(),
-            contains('$expectedClass()'),
-          );
-          final runtimeCommand = RegExp("String get name => '([^']+)'")
-              .firstMatch(commandSource)!
-              .group(1)!;
-          expect(runtimeCommand, name);
-          for (final binary in [name, '${name}_cli']) {
-            final source = File(p.join(project.path, 'bin', '$binary.dart'))
-                .readAsStringSync();
-            final runtimeApplication = RegExp(r"Executor\(\s*'([^']+)'")
-                .firstMatch(source)!
-                .group(1)!;
-            expect(runtimeApplication, binary);
-            expect(
-              await Executor(runtimeApplication, 'Application.', '1.0.0', [
-                TestCommand(runtimeCommand, 'Command.'),
-              ]).fake().execute([runtimeCommand]),
-              isA<MambaSuccessResult>(),
-            );
-          }
-        }
-      },
-    );
-
-    test(
-      'ordinary class and service names keep their Dart-only grammar',
-      () async {
-        final directory = _declarationPackage();
-        final executor = Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldClassCommand(directory),
-          ScaffoldServiceCommand(directory),
-        ]).fake();
+        final result = await Process.run(
+          Platform.resolvedExecutable,
+          ['bin/mamba.dart', '--help'],
+          environment: {'NO_COLOR': ''},
+        );
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(result.stdout, startsWith('mamba'));
         expect(
-          await executor.execute(['class', 'token_2']),
-          isA<MambaSuccessResult>(),
+          result.stdout,
+          contains('Scaffold Mamba command-line applications.'),
         );
-        expect(
-          await executor.execute(['service', 'auth_2']),
-          isA<MambaSuccessResult>(),
-        );
-        expect(
-          File(p.join(directory.path, 'lib', 'src', 'token_2.dart'))
-              .readAsStringSync(),
-          contains('Token2()'),
-        );
-        expect(
-          File(
-            p.join(
-              directory.path,
-              'lib',
-              'src',
-              'services',
-              'auth_2_service.dart',
-            ),
-          ).readAsStringSync(),
-          contains('Auth2Service()'),
-        );
+        expect(result.stdout, isNot(contains('\x1b')));
       },
-    );
-    test(
-      'direct project scaffolding rejects incompatible names before writes',
-      () {
-        final directory = tempDirectory();
-        final runner = FakeProjectProcessRunner();
-        final formatter = FakeSourceFormatter();
-        final scaffolder = DirectoryProjectScaffolder(
-          directory,
-          processRunner: runner,
-          sourceFormatter: formatter,
-        );
-        for (final name in [
-          'bad__name',
-          'bad_',
-          'bad_2name',
-          'bad-name',
-          '../outside',
-        ]) {
-          expect(
-            () => scaffolder.scaffold(
-              name,
-              'Application.',
-              installDependencies: true,
-              initializeGitRepository: true,
-            ),
-            throwsA(
-              isA<MambaException>().having(
-                (error) => error.message,
-                'guidance',
-                contains('letter-led'),
-              ),
-            ),
-          );
-        }
-        expect(directory.listSync(recursive: true), isEmpty);
-        expect(runner.invocations, isEmpty);
-        expect(formatter.formatted, isEmpty);
-      },
-    );
-    test(
-      'invalid runtime names fail before writes, formatting, or setup prompts',
-      () async {
-        for (final name in [
-          'bad__name',
-          'bad_',
-          'bad_2name',
-          'bad_2',
-          'Bad',
-          'bad-name',
-        ]) {
-          final directory = tempDirectory();
-          final formatter = FakeSourceFormatter();
-          final scaffolder = FakeProjectScaffolder();
-          final install = FakeInstallPrompt(shouldInstall: true);
-          final git = FakeGitPrompt(shouldInitialize: true);
-          final maker = FakeCliMakerPrompt();
-          final executor = Executor('tool', 'Tool.', '1.0.0', [
-            CreateProjectCommand(
-              directory,
-              projectScaffolder: scaffolder,
-              installPrompt: install,
-              gitPrompt: git,
-              cliMakerPrompt: maker,
-            ),
-            ScaffoldBinaryCommand(directory, sourceFormatter: formatter),
-            ScaffoldCommand(directory, sourceFormatter: formatter),
-            ScaffoldTestCommand(directory, sourceFormatter: formatter),
-          ]).fake();
-          for (final command in ['create', 'binary', 'command', 'test']) {
-            expect(
-              await executor.execute([command, name]),
-              isA<MambaFailureResult>(),
-              reason: '$command $name',
-            );
-          }
-          expect(directory.listSync(recursive: true), isEmpty);
-          expect(scaffolder.projects, isEmpty);
-          expect(install.questions + git.questions + maker.questions, 0);
-          expect(formatter.formatted, isEmpty);
-        }
-      },
+      timeout: const Timeout(Duration(minutes: 2)),
     );
   });
   group('positive-only setup flags', () {

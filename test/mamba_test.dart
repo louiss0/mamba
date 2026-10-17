@@ -58,6 +58,21 @@ final class _HookGroup(final List<String> events)
 }
 
 void main() {
+  group('Help presentation exports', () {
+    test('the public barrel configures deterministic help', () async {
+      final result = await Executor(
+        'tool',
+        'A tool.',
+        '1.0.0',
+        [],
+        helpPresentation: HelpPresentation(color: false, width: 24),
+      ).fake().execute(['--help']) as MambaSuccessResult;
+      final capabilities = HelpTerminalCapabilities(stdoutIsTerminal: false);
+      expect(capabilities.stdoutIsTerminal, isFalse);
+      expect(result.output, isNot(contains('\x1b')));
+      expect(result.output, contains('[ -h|--help ]'));
+    });
+  });
   group('Alias exports', () {
     test('the public barrel exposes typed deprecation metadata', () {
       const alias = Alias('old-run', deprecated: true);

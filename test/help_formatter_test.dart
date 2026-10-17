@@ -7,6 +7,133 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
+  group('help presentation', () {
+    test('preserves indented examples and authored blank lines', () {
+      final output =
+          MambaHelpFormatter(
+            presentation: HelpPresentation(color: false, width: 20),
+          ).format(
+            CommandRegistry.create(
+              'tool',
+              'A tool.',
+              longDescription: 'Example:\n\n    tool --name "two  words"\n\nFollowing prose wraps here.',
+            ),
+          );
+      expect(
+        output,
+        contains(
+          'Example:\n\n    tool --name "two  words"\n\nFollowing prose\nwraps here.',
+        ),
+      );
+    });
+    test(
+      'color has identical visible layout and ignores global Chalk level',
+      () {
+        final registry = CommandRegistry.create(
+          'tool',
+          'A tool.',
+          longDescription: 'Alpha beta gamma delta epsilon.',
+          pairedOptions: [
+            PairedOptions<String>([
+              PairStringOption('user'),
+              PairStringOption('password'),
+            ]),
+          ],
+        );
+        final oldLevel = chalk.level;
+        try {
+          chalk.level = 0;
+          final plain = MambaHelpFormatter(
+            presentation: HelpPresentation(color: false, width: 24),
+          ).format(registry);
+          final colored = MambaHelpFormatter(
+            presentation: HelpPresentation(color: true, width: 24),
+          ).format(registry);
+          expect(colored, contains('\x1b['));
+          expect(stripAnsi(colored), plain);
+          expect(chalk.level, 0);
+          expect(plain, contains('[ --user USER & --password PASSWORD ]'));
+        } finally {
+          chalk.level = oldLevel;
+        }
+      },
+    );
+
+    test('rejects nonpositive widths and never splits long prose tokens', () {
+      expect(() => HelpPresentation(width: 0), throwsArgumentError);
+      expect(() => HelpPresentation(width: -10), throwsArgumentError);
+      final output =
+          MambaHelpFormatter(
+            presentation: HelpPresentation(color: false, width: 10),
+          ).format(
+            CommandRegistry.create(
+              'tool',
+              'A tool.',
+              longDescription: 'https://example.com/a-long-path next',
+            ),
+          );
+      expect(output, contains('https://example.com/a-long-path\nnext'));
+    });
+    test('wraps prose while preserving grammar and authored structure', () {
+      final registry = CommandRegistry.create(
+        'tool',
+        'A tool.',
+        longDescription:
+            'Alpha beta gamma delta epsilon.\n\n'
+            '- Keep these words together in a readable list.\n'
+            '```sh\n  tool --very-long-option-name value\n```',
+        options: [
+          StringOption(
+            'very-long-option-name',
+            description: 'Write output to a chosen destination.',
+          ),
+        ],
+      );
+      final narrow = MambaHelpFormatter(
+        presentation: HelpPresentation(color: false, width: 24),
+      ).format(registry);
+      final wide = MambaHelpFormatter(
+        presentation: HelpPresentation(color: false, width: 100),
+      ).format(registry);
+      expect(narrow, contains('Alpha beta gamma delta\nepsilon.\n\n'));
+      expect(
+        narrow,
+        contains('- Keep these words\n  together in a readable\n  list.'),
+      );
+      expect(
+        narrow,
+        contains('```sh\n  tool --very-long-option-name value\n```'),
+      );
+      expect(
+        narrow,
+        contains(
+          '[ --very-long-option-name VERY_LONG_OPTION_NAME ]\n  Write output to a\n  chosen destination.',
+        ),
+      );
+      expect(wide, contains('Alpha beta gamma delta epsilon.'));
+      expect(
+        wide,
+        contains(
+          '[ --very-long-option-name VERY_LONG_OPTION_NAME ] Write output to a chosen destination.',
+        ),
+      );
+    });
+    test('plain help preserves grammar without ANSI fragments', () {
+      final formatter = MambaHelpFormatter(
+        presentation: HelpPresentation(color: false, width: 80),
+      );
+      final output = formatter.format(
+        CommandRegistry.create(
+          'tool',
+          'A tool.',
+          options: [StringOption.required('output')],
+        ),
+      );
+      expect(output, isNot(contains('\x1b')));
+      expect(output, contains('< --output OUTPUT >'));
+      expect(formatter.formatIntoRequiredString('value').string, '< value >');
+    });
+  });
   test('restores styled command and long-description output', () {
     final registry = CommandRegistry.create(
       'tool',
@@ -27,7 +154,7 @@ void main() {
 
   group('formatted grammar fragments', () {
     test('wraps required and optional values', () {
-      expect(() => RequiredString('value'), throwsFormatException);
+      expect(RequiredString('value').string, '< value >');
       expect(() => OptionalString('[value]'.red), throwsFormatException);
       expect(
         RequiredString('value'.red),

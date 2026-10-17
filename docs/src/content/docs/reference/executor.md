@@ -61,6 +61,20 @@ flowchart TD
     M -->|Failure| O["Write the error to standard error<br/>and set its exit code"]
 ```
 
+### Automatic help presentation
+
+The default help renderer uses plain output when stdout is not a terminal or
+`NO_COLOR` is present, otherwise color. It uses a positive terminal column count
+or falls back to 80. `helpPresentation` overrides either field independently;
+for example `HelpPresentation(color: false, width: 72)`. A custom `helpFormatter`
+is authoritative and is not automatically restyled or rewrapped.
+
+Terminal hosts and tests may inject a capability resolver through
+`create(helpCapabilities: resolver)`, returning `HelpTerminalCapabilities`.
+The resolver runs for each invocation unless the formatter or both overrides
+make detection unnecessary. This configures help, not general terminal widgets
+or failure diagnostics. See [help presentation](../../guides/help-formatter/).
+
 ## Test execution
 
 Call `fake()` to receive a result without process I/O. Supply
@@ -86,7 +100,9 @@ switch (result) {
 Import `package:mamba/executor.dart` for result and phase types, and
 `package:mamba/processed_standard_input.dart` for `ProcessedStandardInput`.
 Import `dart:convert` when using `utf8.encode`. Omitting `standardInput`
-supplies `null` to the selected command's pre-hook.
+supplies `null` to the selected command's pre-hook. Default help from `fake()`
+is deterministic plain output at 80 columns; `helpPresentation` can override it
+without consulting the host terminal or environment.
 
 `MambaSuccessResult.output` is nullable because commands may intentionally
 produce no output. `MambaFailureResult` exposes `exitCode`, output produced
@@ -169,7 +185,8 @@ Optional named parameters configure the root command surface:
 | `accessors` | Root dotted accessor trees available to every command. |
 | `defaultCommandPath` | Root command path selected when the invocation does not name a child at the root. |
 | `context` | Executor-scoped hook state. |
-| `helpFormatter` | Custom help rendering policy. |
+| `helpFormatter` | Custom help rendering policy; authoritative over presentation overrides. |
+| `helpPresentation` | Explicit help color and/or positive prose width; unset fields use adapter defaults. |
 
 The version must satisfy Mamba's Semantic Version 2.0.0-shaped validation,
 for example `1.2.3` or `1.2.3-rc.1`.

@@ -14,6 +14,30 @@ MambaExecutor<MambaExecutionResult> completionExecutor({
 ]).fake();
 
 void main() {
+  group('help presentation', () {
+    test(
+      'completion help wraps prose without breaking shell choice grammar',
+      () async {
+        final result = await Executor(
+          'tool',
+          'A tool.',
+          '1.0.0',
+          [
+            CompletionCommand(
+              longDescription: 'Alpha beta gamma delta epsilon.',
+            ),
+          ],
+          helpPresentation: HelpPresentation(color: false, width: 24),
+        ).fake().execute(['completion', '--help']) as MambaSuccessResult;
+        expect(result.output, isNot(contains('\x1b')));
+        expect(
+          result.output,
+          contains('< bash|zsh|fish|powershell|carapace >'),
+        );
+        expect(result.output, contains('Alpha beta gamma delta\nepsilon.'));
+      },
+    );
+  });
   test(
     'force replaces a complete artifact and leaves no staging files',
     () async {
