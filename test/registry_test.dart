@@ -242,6 +242,82 @@ Matcher matchRegistry(
 }
 
 void main() {
+  group('whole-value regex defaults', () {
+    test(
+      'defaults and explicit values share alternative and lazy semantics',
+      () {
+        for (final regex in [RegExp('a|ab'), RegExp('a.*?')]) {
+          final scalar = StringOption.withDefault(
+            'scalar',
+            defaultValue: 'ab',
+            regex: regex,
+          );
+          final repeated = RepeatableStringOption.withDefault(
+            'repeated',
+            defaultValue: ['ab'],
+            regex: regex,
+          );
+          final leaf = AccessorStringOption.withDefault(
+            'leaf',
+            defaultValue: 'ab',
+            regex: regex,
+          );
+          final registry = CommandRegistry.create(
+            'tool',
+            'Tool.',
+            options: [scalar, repeated],
+            accessors: [
+              AccessorListOption('config', [leaf]),
+            ],
+          );
+          for (final args in <List<String>>[
+            [],
+            ['--scalar=ab', '--repeated=ab', '--config.leaf=ab'],
+          ]) {
+            final values = Parser(registry).parse(args).$2;
+            expect(values(scalar), 'ab');
+            expect(values(repeated), ['ab']);
+            expect(values(leaf), 'ab');
+          }
+        }
+      },
+    );
+
+    test('default regexes preserve flags and reject trailing line content', () {
+      final regex = RegExp(
+        r'^a.*?😀$',
+        caseSensitive: false,
+        multiLine: true,
+        dotAll: true,
+        unicode: true,
+      );
+      final accepted = StringOption.withDefault(
+        'value',
+        regex: regex,
+        defaultValue: 'A\n😀',
+      );
+      expect(
+        CommandRegistry.create('tool', 'Tool.', options: [accepted]),
+        isA<CommandRegistry>(),
+      );
+      for (final value in ['xA\n😀', 'A\n😀\n', 'A\n😀\nextra']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool.',
+            options: [
+              StringOption.withDefault(
+                'value',
+                regex: regex,
+                defaultValue: value,
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+  });
   group('Regex metadata and defaults', () {
     test('path snapshots expose the same regex data used by Parser', () {
       const path = PathOption('path');
