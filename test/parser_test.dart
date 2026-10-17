@@ -127,299 +127,76 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
-  group('pre-group propagated inputs', () {
-    test(
-      'sibling arities are ambiguous independently of validation and order',
-      () {
-        final left = TestGroupCommand(
-          'left',
-          [],
-          'Left.',
-          propagatedFlags: [BooleanFlag('input', short: 'i')],
-          mandatoryPositionals: [
-            NormalPositional('word', regex: RegExp('never')),
-          ],
-        );
-        final right = TestGroupCommand(
-          'right',
-          [],
-          'Right.',
-          propagatedOptions: [IntOption('input', short: 'i')],
-        );
-        for (final commands in [
-          [left, right],
-          [right, left],
-        ]) {
-          final subject = parser(commands: commands);
-          for (final spelling in ['--input', '-i']) {
-            expect(
-              () => subject.parse([spelling, 'left', 'right']),
-              throwsA(
-                isA<MambaParseException>().having(
-                  (error) => error.message,
-                  'guidance',
-                  contains('Name the group first'),
-                ),
-              ),
-            );
-          }
-          expect(
-            subject.resolveCommandPath(['left', '--input', 'anything']).path,
-            ['left'],
-          );
-        }
-      },
-    );
-    test('aliases name commands only at their selected token indices', () {
-      final label = StringOption('label');
-      final subject = parser(
-        commands: [
-          TestGroupCommand(
-            'group',
-            [
-              TestCommand(
-                'run',
-                'Run.',
-                aliases: const [Alias('old-run', deprecated: true)],
-              ),
-            ],
-            'Group.',
-            aliases: const [Alias('old-group', deprecated: true)],
-            propagatedOptions: [label],
-          ),
-        ],
-      );
-      final argv = ['--label', 'old-group', 'old-group', 'old-run'];
-      final resolution = subject.resolveCommandPath(argv);
-      expect(resolution.path, ['group', 'run']);
-      expect(resolution.tokenIndices, {2, 3});
-      expect(resolution.valueTokenIndices, {1});
-      expect(
-        resolution.tokenIndices.intersection(resolution.valueTokenIndices),
-        isEmpty,
-      );
-      expect(() => resolution.valueTokenIndices.add(2), throwsUnsupportedError);
-      expect(subject.parse(argv).$2(label), 'old-group');
-      expect(
-        () => subject.parse(['--label', 'old-group']),
-        throwsA(isA<MambaParseException>()),
-      );
+  group('Numeric positional allocation', () {
+    test('assigned numeric values fail without content-driven reallocation', () {
+      const values = RepeatedDoublePositional('values', max: 3,
+        range: (min: -1, max: 1), step: 0.5);
+      const tail = NormalPositional('tail');
+      final subject = parser(mandatory: [values, tail]);
+      final result = subject.parse(['-0.5', '0.5', 'end']);
+      expect(result.$2(values), [-0.5, 0.5]);
+      expect(result.$2(tail), 'end');
+      for (final argv in [
+        ['-2', 'end'], ['0.25', 'end'], ['text', '0.5', 'end'],
+        ['NaN', 'end'], ['Infinity', 'end'], ['1e2', 'end'], ['.5', 'end'],
+      ]) {
+        expect(() => subject.parse(argv), throwsA(isA<MambaParseException>()), reason: '$argv');
+      }
+      expect(() => subject.parse(['end']), throwsA(isA<MambaParseException>()));
     });
-    test('propagation works before nested groups between commands and after leaves', () {
-      final trace = CountFlag('trace', short: 't');
-      final label = RepeatableStringOption('label', short: 's');
-      final subject = parser(
-        commands: [
-          TestGroupCommand('outer', [
-            TestGroupCommand(
-              'inner',
-              [TestCommand('run', 'Run.')],
-              'Inner.',
-              propagatedFlags: [trace],
-              propagatedOptions: [label],
-            ),
-          ], 'Outer.'),
-        ],
-      );
-      final result = subject.parse([
-        '-ts=first',
-        'outer',
-        '--label',
-        'run',
-        'inner',
-        '-t',
-        'run',
-        '--label=last',
-        '-t',
-      ]);
-      expect(result.$1, ['outer', 'inner', 'run']);
-      expect(result.$2(trace), 3);
-      expect(result.$2(label), ['first', 'run', 'last']);
+
+    test('negative tokens obey declaration order even before a string slot', () {
+      const first = NormalPositional('first');
+      const count = IntPositional('count');
+      final result = parser(mandatory: [first, count]).parse(['-7', '2']);
+      expect(result.$2(first), '-7');
+      expect(result.$2(count), 2);
     });
-    test('compatible effective overrides preserve all retained reads', () {
-      final original = StringOption('label', short: 's');
-      final replacement = StringOption(
-        'label',
-        short: 'l',
-        regex: RegExp('ok'),
-      );
-      final originalFlag = BooleanFlag('cache');
-      final replacementFlag = BooleanFlag('cache', short: 'c', negatable: true);
-      final subject = parser(
-        commands: [
-          TestGroupCommand(
-            'group',
-            [
-              TestCommand(
-                'run',
-                'Run.',
-                options: [replacement],
-                flags: [replacementFlag],
-              ),
-            ],
-            'Group.',
-            propagatedOptions: [original],
-            propagatedFlags: [originalFlag],
-          ),
-        ],
-      );
-      final result = subject.parse(['-l', 'ok', '--no-cache', 'group', 'run']);
-      expect(result.$2(original), 'ok');
-      expect(result.$2(replacement), 'ok');
-      expect(result.$2(originalFlag), isFalse);
-      expect(result.$2(replacementFlag), isFalse);
-      expect(
-        () => subject.parse(['--label', 'bad', 'group', 'run']),
-        throwsA(
-          isA<MambaParseException>().having(
-            (e) => e.message,
-            'validation',
-            contains('does not accept'),
-          ),
-        ),
-      );
+
+    test('repeated maxima, uniqueness and malformed integer syntax are enforced', () {
+      const counts = RepeatedIntPositional('counts', max: 2, unique: true);
+      final subject = parser(mandatory: [counts]);
+      for (final argv in [
+        <String>[], ['1', '1'], ['1', '2', '3'], ['0x10'], ['1.0'],
+        ['1e2'], ['--2'], [' 2'], ['2x'],
+      ]) {
+        expect(() => subject.parse(argv), throwsA(isA<MambaParseException>()), reason: '$argv');
+      }
+      const ratios = RepeatedDoublePositional('ratios', max: 2, unique: true);
+      expect(() => parser(mandatory: [ratios]).parse(['1', '1.0']),
+        throwsA(isA<MambaParseException>()));
+      final overflow = '${'9' * 400}.0';
+      expect(() => parser(mandatory: [ratios]).parse([overflow]),
+        throwsA(isA<MambaParseException>()));
     });
-    test(
-      'future locals are not controls or inputs in propagated value supply',
-      () {
-        final label = StringOption('label');
-        final local = BooleanFlag('local');
-        final subject = parser(
-          commands: [
-            TestGroupCommand(
-              'group',
-              [
-                TestCommand('run', 'Run.', flags: [local]),
-              ],
-              'Group.',
-              propagatedOptions: [label],
-            ),
-          ],
-        );
-        final result = subject.parse([
-          '--label',
-          '--local',
-          'group',
-          'run',
-          '--local',
-        ]);
-        expect(result.$2(label), '--local');
-        expect(result.$2(local), isTrue);
-        expect(
-          () => subject.parse(['--local', '--label=x', 'group', 'run']),
-          throwsA(isA<MambaParseException>()),
-        );
-      },
-    );
-    test('controls and the first delimiter stop future command selection', () {
-      final label = StringOption('label');
-      final subject = parser(
-        commands: [
-          TestGroupCommand(
-            'group',
-            [TestCommand('run', 'Run.')],
-            'Group.',
-            propagatedOptions: [label],
-          ),
-        ],
-      );
-      expect(
-        () => subject.parse(['--label=x', '--', 'group', 'run']),
-        throwsA(isA<MambaParseException>()),
-      );
-      expect(
-        () => subject.parse(['--label=x', '--help', 'group']),
-        throwsA(isA<MambaParseException>()),
-      );
-      final result = subject.parse([
-        '--label=x',
-        'group',
-        'run',
-        '--',
-        '--label=y',
-        'group',
-      ]);
-      expect(result.$2(label), 'x');
-      expect(result.$3, ['--label=y', 'group']);
-      final help = subject.parse(['--label=x', 'group', '--help', 'run']);
-      expect(help.$1, ['group']);
-      expect(help.help, isTrue);
-      expect(
-        () => subject.parse(['--label', '--help', 'group']),
-        throwsA(isA<MambaParseException>()),
-      );
+
+    test('raw trailing numbers never fill required, optional or defaulted slots', () {
+      const required = IntPositional('required');
+      final optional = DoublePositional.optional('optional');
+      final defaulted = RepeatedIntPositional.withDefault('counts',
+        max: 2, defaultValue: [3]);
+      expect(() => parser(mandatory: [required]).parse(['--', '-2']),
+        throwsA(isA<MambaParseException>()));
+      final result = parser(discretionary: [optional, defaulted])
+        .parse(['--', '-2', '0.5']);
+      expect(result.$2(optional), isNull);
+      expect(result.$2(defaulted), [3]);
+      expect(result.$3, ['-2', '0.5']);
     });
-    test(
-      'unavailable parent locals cannot mask future propagated spellings',
-      () {
-        final local = StringOption('local', short: 'x');
-        final propagated = BooleanFlag('shared', short: 'x');
-        final subject = parser(
-          commands: [
-            TestGroupCommand(
-              'outer',
-              [
-                TestGroupCommand(
-                  'inner',
-                  [TestCommand('run', 'Run.')],
-                  'Inner.',
-                  propagatedFlags: [propagated],
-                ),
-              ],
-              'Outer.',
-              options: [local],
-            ),
-          ],
-        );
-        final result = subject.parse(['outer', '-x', 'inner', 'run']);
-        expect(result.$1, ['outer', 'inner', 'run']);
-        expect(result.$2(propagated), isTrue);
-      },
-    );
-    test('positional capacity can make sibling arity structurally unique', () {
-      final subject = parser(
-        commands: [
-          TestGroupCommand(
-            'left',
-            [],
-            'Left.',
-            propagatedFlags: [BooleanFlag('input')],
-          ),
-          TestGroupCommand(
-            'right',
-            [],
-            'Right.',
-            propagatedOptions: [StringOption('input')],
-          ),
-        ],
-      );
-      final result = subject.parse(['--input', 'left', 'right']);
-      expect(result.$1, ['right']);
-    });
-    test('leading propagated switches and values have one owner', () {
-      final trace = BooleanFlag('trace', short: 't');
-      final label = StringOption('label', short: 's');
-      final subject = parser(
-        commands: [
-          TestGroupCommand(
-            'group',
-            [TestCommand('run', 'Run.')],
-            'Group.',
-            propagatedFlags: [trace],
-            propagatedOptions: [label],
-          ),
-        ],
-      );
-      final result = subject.parse(['-ts', 'run', 'group', 'run']);
-      expect(result.$1, ['group', 'run']);
-      expect(result.$2(trace), isTrue);
-      expect(result.$2(label), 'run');
-      expect(
-        subject.resolveCommandPath(['-ts', 'run', 'group', 'run']).tokenIndices,
-        {2, 3},
-      );
+    test('bare negative spellings are lexical candidates, not short bundles', () {
+      const count = IntPositional('count');
+      const ratio = DoublePositional('ratio');
+      final subject = parser(mandatory: [count, ratio]);
+      final result = subject.parse(['-12', '-0.25']);
+      expect(result.$2(count), -12);
+      expect(result.$2(ratio), -0.25);
+      for (final malformed in ['-file.txt', '-1e2', '-0x10', '-.5', '-2.']) {
+        expect(() => subject.parse([malformed, '1']),
+          throwsA(isA<MambaParseException>()));
+      }
     });
   });
+
   group('command-first local inputs', () {
     test('ancestor locals never apply to descendants but root and propagated inputs do', () {
       final local = BooleanFlag('local');

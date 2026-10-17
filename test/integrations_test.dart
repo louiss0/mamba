@@ -206,6 +206,8 @@ RegistryRecord _complexRecord() {
         defaultValue: null,
         repeatable: true,
         max: 1,
+        range: null,
+        step: null,
         pattern: null,
         valueType: 'choice',
         suffixes: null,
@@ -220,6 +222,8 @@ RegistryRecord _complexRecord() {
         defaultValue: null,
         repeatable: null,
         max: null,
+        range: null,
+        step: null,
         pattern: null,
         valueType: 'string',
         suffixes: null,
@@ -288,6 +292,8 @@ RegistryRecord _complexRecord() {
         defaultValue: null,
         repeatable: false,
         max: null,
+        range: null,
+        step: null,
         pattern: null,
         valueType: 'choice',
         suffixes: null,
@@ -388,6 +394,55 @@ RegistryRecord _emptyRecord() => (
 );
 
 void main() {
+  group('Numeric positional completion', () {
+    test('bounded integer candidates preserve value limits in every converter', () {
+      const count = IntPositional('count', range: (min: -2, max: 1));
+      final registry = CommandRegistry.create('probe', 'Numbers.', commands: [
+        TestCommand('read', 'Read.', mandatoryPositionals: [count]),
+      ]);
+      final record = registry.toRecord();
+      for (final converter in <RegistryRecordConverter>[
+        ToBashCompletionConverter(record), ToZshCompletionConverter(record),
+        ToFishCompletionConverter(record), ToPowerShellCompletionConverter(record),
+        CarapaceSpecConverter(record),
+      ]) {
+        final artifact = converter.convert();
+        if (converter is ToFishCompletionConverter) {
+          expect(artifact, contains("-a '-2 -1 0 1'"));
+        } else {
+          for (final candidate in ['-2', '-1', '0', '1']) {
+            expect(artifact, contains("'$candidate'"), reason: '${converter.runtimeType}');
+          }
+        }
+        for (final candidate in ['-2', '-1', '0', '1']) {
+          expect(Parser(registry).parse(['read', candidate]).$2(count), int.parse(candidate));
+        }
+      }
+    });
+    test('every converter offers only declaration-accepted stepped values', () {
+      const ratio = RepeatedDoublePositional('ratios', max: 2,
+        range: (min: -0.5, max: 0.6), step: 0.5);
+      final registry = CommandRegistry.create('probe', 'Numbers.', commands: [
+        TestCommand('read', 'Read.', mandatoryPositionals: [ratio]),
+      ]);
+      final record = registry.toRecord();
+      for (final converter in <RegistryRecordConverter>[
+        ToBashCompletionConverter(record), ToZshCompletionConverter(record),
+        ToFishCompletionConverter(record), ToPowerShellCompletionConverter(record),
+        CarapaceSpecConverter(record),
+      ]) {
+        final candidates = RegExp(r'''(["'])([+-]?[0-9]+\.[0-9]+)(?:\\)?\1''')
+          .allMatches(converter.convert()).map((match) => match.group(2)!).toSet();
+        expect(candidates, unorderedEquals(['-0.5', '0.0', '0.5']),
+          reason: '${converter.runtimeType}');
+        for (final candidate in candidates) {
+          expect(Parser(registry).parse(['read', candidate]).$2(ratio),
+            [double.parse(candidate)]);
+        }
+      }
+    });
+  });
+
   test('Fish static choices preserve newlines and omit native tab-description values', () {
     final option = RepeatableChoiceOption(
       'format',
@@ -1300,6 +1355,8 @@ foreach (\$match in \$results) {
                         defaultValue: null,
                         repeatable: null,
                         max: null,
+                        range: null,
+                        step: null,
                         pattern: null,
                         valueType: 'file',
                         allowedSchemes: null,

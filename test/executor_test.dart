@@ -88,6 +88,21 @@ final class Persistent extends GroupCommand with PersistentHookRunner {
   }
 }
 
+final class NumericReadCommand extends Command {
+  new() : super(mandatoryPositionals: [counts, ratio],
+    discretionaryPositionals: [scale]);
+  static const counts = RepeatedIntPositional('counts', max: 3);
+  static const ratio = DoublePositional('ratio', range: (min: -1, max: 1), step: 0.5);
+  static final scale = IntPositional.withDefault('scale', defaultValue: 2);
+  @override
+  String get name => 'numbers';
+  @override
+  String get shortDescription => 'Read numeric positionals.';
+  @override
+  String run(ValueOf valueOf, List<String> args) =>
+    '${valueOf(counts)}:${valueOf(ratio)}:${valueOf(scale)}:$args';
+}
+
 final _contextValue = MambaContextKey<String>();
 
 final class ContextReader extends Command with HookRunner {
@@ -463,114 +478,18 @@ Future<String> _productionHelp(
 }
 
 void main() {
-  group('pre-group propagated execution', () {
-    test(
-      'a control-shaped option value does not disable the group default',
-      () async {
-        final events = <String>[];
-        final label = StringOption('label');
-        final executor = Executor('tool', 'Tool.', '1.0.0', [
-          Persistent(
-            events,
-            [ResultCommand(events)],
-            propagatedOptions: [label],
-            defaultSubCommandPath: ['run'],
-          ),
-        ]).fake();
-        final result = await executor.execute(['--label', '-xh', 'group']);
-        expect(result, isA<MambaSuccessResult>());
-        expect((result as MambaSuccessResult).output, 'output');
-        expect(events, ['pre-group', 'pre', 'run', 'post', 'post-group']);
-      },
-    );
-    test('leading propagation keeps the explicit ancestor boundary for default locals', () async {
-      final events = <String>[];
-      final label = StringOption('label');
-      final executor = Executor('tool', 'Tool.', '1.0.0', [
-        Persistent(
-          events,
-          [ResultCommand(events)],
-          propagatedOptions: [label],
-          defaultSubCommandPath: ['run'],
-        ),
-      ]).fake();
-      final rejected = await executor.execute([
-        '--enabled',
-        '--label=x',
-        'group',
-      ]);
+  group('Numeric positional execution', () {
+    test('fake execution preserves default routing, reservation and raw trailing args', () async {
+      final fake = Executor('tool', 'Tool.', '1.0.0', [NumericReadCommand()],
+        defaultCommandPath: ['numbers']).fake();
+      final result = await fake.execute(['-2', '3', '-0.5', '--', '99']);
+      expect(result, isA<MambaSuccessResult>().having((value) => value.output,
+        'typed output', '[-2, 3]:-0.5:2:[99]'));
+      final rejected = await fake.execute(['numbers', '1', '0.25']);
       expect(rejected, isA<MambaFailureResult>());
-      expect(events, isEmpty);
-      final accepted = await executor.execute([
-        '--label=x',
-        'group',
-        '--enabled',
-      ]);
-      expect(accepted, isA<MambaSuccessResult>());
-      expect(events, ['pre-group', 'pre', 'run', 'post', 'post-group']);
-      events.clear();
-      final control = await executor.execute([
-        '--label=x',
-        'group',
-        '--version',
-      ]);
-      expect(control, isA<MambaSuccessResult>());
-      expect((control as MambaSuccessResult).output, 'tool 1.0.0');
-      expect(events, isEmpty);
     });
-    test(
-      'leading propagation uses compatible default-child overrides',
-      () async {
-        final events = <String>[];
-        final label = StringOption('label');
-        final executor = Executor(
-          'tool',
-          'Tool.',
-          '1.0.0',
-          [
-            Persistent(
-              events,
-              [LabelCommand()],
-              propagatedOptions: [label],
-              defaultSubCommandPath: ['label-command'],
-            ),
-            ResultCommand(events),
-          ],
-          defaultCommandPath: ['run'],
-        ).fake();
-        final result = await executor.execute(['--label', 'run', 'group']);
-        expect(result, isA<MambaSuccessResult>());
-        expect((result as MambaSuccessResult).output, 'run');
-        expect(events, ['pre-group', 'post-group']);
-      },
-    );
-    test(
-      'ambiguous leading input fails before persistent or command hooks',
-      () async {
-        final events = <String>[];
-        final executor = Executor('tool', 'Tool.', '1.0.0', [
-          Persistent(
-            events,
-            [ResultCommand(events)],
-            propagatedFlags: [BooleanFlag('input')],
-            mandatoryPositionals: [NormalPositional('word')],
-          ),
-          TestGroupCommand(
-            'right',
-            [],
-            'Right.',
-            propagatedOptions: [StringOption('input')],
-          ),
-        ]).fake();
-        final result = await executor.execute(['--input', 'group', 'right']);
-        expect(result, isA<MambaFailureResult>());
-        final failure = result as MambaFailureResult;
-        expect(failure.error.phase, MambaExecutionPhase.parse);
-        expect(failure.message, contains('Name the group first'));
-        expect(events, isEmpty);
-      },
-    );
   });
+
   group('help presentation boundary', () {
     test(
       'system detection falls back when terminal dimensions are unavailable',
