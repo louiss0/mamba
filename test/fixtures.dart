@@ -15,6 +15,7 @@ class TestGroupCommand extends GroupCommand {
     super.propagatedOptions,
     super.flags,
     super.options,
+    super.conflicts,
     super.mandatoryPositionals,
     super.discretionaryPositionals,
     super.variadic,
