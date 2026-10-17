@@ -2,6 +2,7 @@ import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
 import 'package:mamba/src/choice_spelling.dart';
+import 'package:mamba/src/invocation_syntax.dart' show InvocationSyntax;
 
 typedef _ConflictEdge = ({
   String sourceName,
@@ -1101,12 +1102,8 @@ final class CommandRegistry {
     return null;
   }
 
-  static String? _shortOf(InputDefinition input) => switch (input) {
-    Flag(:final short) ||
-    Option(:final short) ||
-    PairOption(:final short) => short,
-    _ => null,
-  };
+  static String? _shortOf(InputDefinition input) =>
+      InvocationSyntax.shortOf(input);
 
   /// Snapshots declared input metadata and canonical default paths for converters.
   ///

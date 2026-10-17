@@ -127,6 +127,202 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('command-first local inputs', () {
+    test('ancestor locals never apply to descendants but root and propagated inputs do', () {
+      final local = BooleanFlag('local');
+      final shared = StringOption('shared');
+      final root = BooleanFlag('global');
+      final subject = parser(
+        flags: [root],
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand('run', 'Run.', aliases: const [Alias('r')]),
+            ],
+            'Group.',
+            flags: [local],
+            propagatedOptions: [shared],
+          ),
+        ],
+      );
+      for (final argv in [
+        ['group', '--local', 'run'],
+        ['group', 'run', '--local'],
+      ]) {
+        expect(() => subject.parse(argv), throwsA(isA<MambaParseException>()));
+      }
+      final result = subject.parse([
+        '--global',
+        'group',
+        '--shared',
+        'run',
+        'r',
+      ]);
+      expect(result.$1, ['group', 'run']);
+      expect(result.$2(shared), 'run');
+      expect(result.$2(root), isTrue);
+      expect(subject.parse(['group', '--help', 'run']).$1, ['group']);
+      expect(subject.parse(['group', '--', 'run', '--local']).$1, ['group']);
+    });
+
+    test(
+      'failed numeric validation cannot transfer an owned value to a command',
+      () {
+        final number = IntOption('number');
+        final subject = parser(
+          options: [number],
+          commands: [TestCommand('run', 'Run.')],
+        );
+        expect(subject.registryForArguments(['--number', 'run']).name, 'tool');
+        expect(
+          () => subject.parse(['--number', 'run']),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+    test('future leaf inputs cannot precede their explicit command or own it as a value', () {
+      final label = StringOption('label', short: 's');
+      final subject = parser(
+        commands: [
+          TestCommand('run', 'Run.', options: [label]),
+        ],
+      );
+      for (final argv in [
+        ['--label=value', 'run'],
+        ['--label', 'run'],
+        ['-s', 'run'],
+      ]) {
+        expect(
+          () => subject.parse(argv),
+          throwsA(isA<MambaParseException>()),
+          reason: '$argv',
+        );
+      }
+      expect(subject.parse(['run', '--label', 'value']).$2(label), 'value');
+    });
+  });
+  group('consistent separate option values', () {
+    test('final bundled options own separate command-shaped values', () {
+      final value = StringOption('value', short: 's');
+      final subject = parser(
+        flags: [_trace, _level],
+        options: [value],
+        commands: [_BuildAllCommand()],
+      );
+      final result = subject.parse(['-tls', 'build-all']);
+      expect(result.$1, isEmpty);
+      expect(result.$2(value), 'build-all');
+      expect(result.$2(_trace), isTrue);
+      expect(result.$2(_level), 1);
+    });
+    test(
+      'recognized spellings bundles and controls require literal equals supply',
+      () {
+        final value = StringOption('value', short: 's');
+        final cache = BooleanFlag('cache', short: 'c', negatable: true);
+        final subject = parser(options: [value], flags: [cache, _trace]);
+        for (final token in [
+          '--cache',
+          '--no-cache',
+          '-ct',
+          '-ch',
+          '--help',
+          '--version',
+          '-h',
+          '-v',
+          '--',
+          '--value=other',
+        ]) {
+          expect(
+            () => subject.parse(['--value', token]),
+            throwsA(isA<MambaParseException>()),
+            reason: token,
+          );
+          expect(subject.parse(['--value=$token']).$2(value), token);
+        }
+        expect(subject.parse(['-tcs=a=b']).$2(value), 'a=b');
+        expect(subject.parse(['-tcs=']).$2(value), '');
+      },
+    );
+
+    test('unrecognized dash-leading strings are values, not controls', () {
+      final value = StringOption('value', short: 's');
+      final subject = parser(options: [value]);
+      expect(subject.parse(['--value', '-whatever']).$2(value), '-whatever');
+      expect(subject.parse(['-s', '--unknown=x=y']).$2(value), '--unknown=x=y');
+    });
+  });
+
+  group('shared supply characterization', () {
+    test(
+      'resolution and parsing preserve command-shaped values and first equals',
+      () {
+        final label = StringOption('label', short: 's');
+        final subject = parser(
+          options: [label],
+          commands: [TestCommand('command', 'A command.')],
+        );
+        final separate = subject.parse(['--label', 'command']);
+        expect(separate.$1, isEmpty);
+        expect(separate.$2(label), 'command');
+        expect(subject.parse(['-s=a=b']).$2(label), 'a=b');
+        expect(subject.parse(['--label=']).$2(label), '');
+      },
+    );
+
+    test(
+      'flags counts accessors negatives controls and delimiter keep ownership',
+      () {
+        final count = CountFlag('count', short: 'c');
+        final cache = BooleanFlag('cache', short: 'C', negatable: true);
+        final number = IntOption('number', short: 'n');
+        final leaf = AccessorStringOption('leaf');
+        final subject = parser(
+          flags: [count, cache],
+          options: [number],
+          accessors: [
+            AccessorListOption('config', [leaf]),
+          ],
+        );
+        // Exercise both polarities separately: explicit opposites now conflict.
+        expect(subject.parse(['-ccC']).$2(cache), isTrue);
+        expect(
+          () => subject.parse(['-ccC', '--no-cache']),
+          throwsA(isA<MambaParseException>()),
+        );
+        final result = subject.parse([
+          '-cc',
+          '--no-cache',
+          '-n',
+          '-12',
+          '--config.leaf=a=b',
+          '--',
+          '--help',
+        ]);
+        expect(result.$2(count), 2);
+        expect(result.$2(cache), isFalse);
+        expect(result.$2(number), -12);
+        expect(result.$2(leaf), 'a=b');
+        expect(result.$3, ['--help']);
+        expect(result.help, isFalse);
+        expect(subject.parse(['-ch']).help, isTrue);
+      },
+    );
+
+    test('compact supply and options before the final bundle member remain rejected', () {
+      final subject = parser(flags: [_trace], options: [_output]);
+      expect(
+        () => subject.parse(['-ot', 'value']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(
+        () => subject.parse(['-ovalue']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(subject.parse(['-to=value']).$2(_output), 'value');
+    });
+  });
   group('negatable flag occurrences', () {
     test(
       'literal negative flag is true and generates no additional spelling',
@@ -461,7 +657,7 @@ void main() {
     test(
       'path regexes retain dialect, device, UNC-root and separator rules',
       () {
-        const input = FilePathOption('file', suffixes: ['.txt']);
+        const input = FilePathOption('file');
         final subject = parser(options: [input]);
         for (final value in [
           'report.json',
@@ -477,12 +673,10 @@ void main() {
         }
         for (final value in [
           '',
-          'report',
-          '.hidden',
-          'report.',
+          '.',
+          '..',
           'report.txt/',
           'a\u0000.txt',
-          r'C:.hidden',
           r'C:\NUL.txt',
           r'C:\COM¹ .txt',
           r'\\server\share.txt',
@@ -507,6 +701,200 @@ void main() {
         );
       },
     );
+  });
+
+  group('URL scheme restrictions', () {
+    test(
+      'restriction preserves exact-original uniqueness and frozen URL lists',
+      () {
+        const urls = RepeatableUrlOption(
+          'urls',
+          unique: true,
+          allowedSchemes: ['https'],
+        );
+        final subject = parser(options: [urls]);
+        final result = subject
+            .parse(['--urls=HTTPS://node/path', '--urls=https://node/path'])
+            .$2(urls)!;
+        expect(result.map((url) => url.original), [
+          'HTTPS://node/path',
+          'https://node/path',
+        ]);
+        expect(() => result.clear(), throwsUnsupportedError);
+        expect(
+          () => subject.parse([
+            '--urls=https://node/path',
+            '--urls=https://node/path',
+          ]),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+    test('every URL family applies the same optional allowlist', () {
+      final fallback = UrlValue.parse('custom+v1://node/default');
+      for (final input in <InputDefinition>[
+        UrlOption.required('input', allowedSchemes: ['custom+v1']),
+        UrlOption.withDefault(
+          'input',
+          defaultValue: fallback,
+          allowedSchemes: ['custom+v1'],
+        ),
+        const RepeatableUrlOption('input', allowedSchemes: ['custom+v1']),
+        RepeatableUrlOption.required('input', allowedSchemes: ['custom+v1']),
+        RepeatableUrlOption.withDefault(
+          'input',
+          defaultValue: [fallback],
+          allowedSchemes: ['custom+v1'],
+        ),
+        const UrlPositional('input', allowedSchemes: ['custom+v1']),
+        UrlPositional.required('input', allowedSchemes: ['custom+v1']),
+        UrlPositional.optional('input', allowedSchemes: ['custom+v1']),
+        UrlPositional.withDefault(
+          'input',
+          defaultValue: fallback,
+          allowedSchemes: ['custom+v1'],
+        ),
+        const RepeatedUrlPositional('input', allowedSchemes: ['custom+v1']),
+        RepeatedUrlPositional.required('input', allowedSchemes: ['custom+v1']),
+        RepeatedUrlPositional.optional('input', allowedSchemes: ['custom+v1']),
+        RepeatedUrlPositional.withDefault(
+          'input',
+          defaultValue: [fallback],
+          allowedSchemes: ['custom+v1'],
+        ),
+      ]) {
+        final subject = parser(
+          options: [if (input is Option<Object?>) input],
+          mandatory: [if (input is MandatoryPositional<Object?>) input],
+          discretionary: [if (input is DiscretionaryPositional<Object?>) input],
+        );
+        List<String> tokens(String text) => [
+          input is Option ? '--input=$text' : text,
+        ];
+        final result = subject.parse(tokens('CUSTOM+v1://node/path')).$2;
+        final value = result(input as ParsedValue<Object?>);
+        final url = value is List
+            ? value.single as UrlValue
+            : value as UrlValue;
+        expect(url.original, 'CUSTOM+v1://node/path');
+        expect(
+          () => subject.parse(tokens('https://node/path')),
+          throwsA(isA<MambaParseException>()),
+          reason: '${input.runtimeType}',
+        );
+      }
+    });
+    test(
+      'scalar URLs restrict schemes case-insensitively without exposing values',
+      () {
+        const url = UrlOption(
+          'endpoint',
+          allowedSchemes: ['HtTpS', 'custom+v1'],
+        );
+        final subject = parser(options: [url]);
+        for (final value in ['HTTPS://localhost/a', 'custom+v1://node/path']) {
+          expect(subject.parse(['--endpoint=$value']).$2(url)?.original, value);
+        }
+        expect(
+          () => subject.parse(['--endpoint=ftp://host/?q=fixture-private']),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'safe diagnostic',
+              allOf(contains('--endpoint'), isNot(contains('fixture-private'))),
+            ),
+          ),
+        );
+      },
+    );
+  });
+
+  group('File acceptance', () {
+    test('all file forms enforce literal case-sensitive suffixes', () {
+      final inputs = <InputDefinition>[
+        const FilePathOption('input', suffixes: ['.tar.gz']),
+        FilePathOption.required('input', suffixes: ['.tar.gz']),
+        FilePathOption.withDefault(
+          'input',
+          defaultValue: 'a.tar.gz',
+          suffixes: ['.tar.gz'],
+        ),
+        const RepeatableFilePathOption('input', suffixes: ['.tar.gz']),
+        RepeatableFilePathOption.required('input', suffixes: ['.tar.gz']),
+        RepeatableFilePathOption.withDefault(
+          'input',
+          defaultValue: ['a.tar.gz'],
+          suffixes: ['.tar.gz'],
+        ),
+        const FilePathPositional('input', suffixes: ['.tar.gz']),
+        FilePathPositional.optional('input', suffixes: ['.tar.gz']),
+        FilePathPositional.withDefault(
+          'input',
+          defaultValue: 'a.tar.gz',
+          suffixes: ['.tar.gz'],
+        ),
+        const RepeatedFilePathPositional('input', suffixes: ['.tar.gz']),
+        RepeatedFilePathPositional.optional('input', suffixes: ['.tar.gz']),
+        RepeatedFilePathPositional.withDefault(
+          'input',
+          defaultValue: ['a.tar.gz'],
+          suffixes: ['.tar.gz'],
+        ),
+      ];
+      for (final input in inputs) {
+        final subject = parser(
+          options: [if (input is Option<Object?>) input],
+          mandatory: [if (input is MandatoryPositional<Object?>) input],
+          discretionary: [if (input is DiscretionaryPositional<Object?>) input],
+        );
+        List<String> tokens(String text) => [
+          input is Option ? '--input=$text' : text,
+        ];
+        for (final value in ['archive.tar.gz', r'C:\tmp\archive.tar.gz']) {
+          expect(() => subject.parse(tokens(value)), returnsNormally);
+        }
+        for (final value in [
+          'archive.gz',
+          'archive.TAR.GZ',
+          'README',
+          'a.tar.gz/',
+        ]) {
+          expect(
+            () => subject.parse(tokens(value)),
+            throwsA(isA<MambaParseException>()),
+            reason: '${input.runtimeType}: $value',
+          );
+        }
+      }
+    });
+    test('unconstrained files preserve extensionless and dot filenames', () {
+      const file = FilePathOption('file');
+      const positional = FilePathPositional('input');
+      for (final value in ['README', '.env', '/tmp/README', r'C:\tmp\README']) {
+        expect(
+          parser(options: [file]).parse(['--file=$value']).$2(file),
+          value,
+        );
+        expect(
+          parser(mandatory: [positional]).parse([value]).$2(positional),
+          value,
+        );
+      }
+      for (final value in [
+        '',
+        '.',
+        '..',
+        '/',
+        'folder/',
+        r'C:\',
+        r'\\server\share',
+      ]) {
+        expect(
+          () => parser(options: [file]).parse(['--file=$value']),
+          throwsA(isA<MambaParseException>()),
+        );
+      }
+    });
   });
 
   group('Typed positional allocation', () {
@@ -543,10 +931,14 @@ void main() {
         );
         final folder = FolderPathPositional('folder');
         final input = parser(mandatory: [files, folder]);
-        expect(input.parse(['a.json', 'b.md', 'output/']).$2(files), [
-          'a.json',
-          'b.md',
+        expect(input.parse(['a.txt', 'b.txt', 'output/']).$2(files), [
+          'a.txt',
+          'b.txt',
         ]);
+        expect(
+          () => input.parse(['a.json', 'b.txt', 'output/']),
+          throwsA(isA<MambaParseException>()),
+        );
         expect(
           () => input.parse(['output/', 'a.txt']),
           throwsA(isA<MambaParseException>()),
@@ -572,7 +964,7 @@ void main() {
     });
   });
   test('overflowing numeric step arithmetic reports an ordinary validation failure', () {
-    final option = DoubleOption('ratio', min: -1e308, max: 1e308, step: 1e308);
+    final option = DoubleOption('ratio', range: (min: -1e308, max: 1e308), step: 1e308);
     final registry = CommandRegistry.create('app', 'App.', options: [option]);
     final maximum = '1${''.padLeft(308, '0')}.0';
     expect(
@@ -696,7 +1088,7 @@ void main() {
     final subject = parser(options: [label, count]);
     expect(subject.parse(['--count', '-2']).$2(count), -2);
     expect(subject.parse(['--label', '-']).$2(label), '-');
-    for (final token in ['--help', '--version', '-v', '--', '-draft']) {
+    for (final token in ['--help', '--version', '-v', '--']) {
       expect(
         () => subject.parse(['--label', token]),
         throwsA(isA<MambaParseException>()),
@@ -1401,13 +1793,122 @@ void main() {
           () => subject.parse(['--format', '--name']),
           throwsA(isA<MambaParseException>()),
         );
-        expect(
-          () => subject.parse(['-n', '-draft']),
-          throwsA(isA<MambaParseException>()),
-        );
+        expect(subject.parse(['-n', '-draft']).$2(name), '-draft');
         expect(subject.parse(['-n=-draft']).$2(name), '-draft');
       },
     );
+  });
+
+  group('numeric range records', () {
+    test('grouped numeric members validate every accumulated value', () {
+      final pair = PairedOptions<Object>.required([
+        const PairIntOption('count', range: (min: 1, max: 3)),
+        const PairDoubleOption('ratio', range: (min: 0.1, max: 0.8), step: 0.2),
+      ]);
+      final selected = SelectedOptions<Object>.required([
+        const RepeatablePairIntOption('port', range: (min: 1, max: 3)),
+        const RepeatablePairDoubleOption('weight', range: (min: 0.1, max: 0.8), step: 0.2),
+      ]);
+      final subject = parser(paired: [pair], selectedOptions: [selected]);
+      final base = ['--count=1', '--ratio=0.7'];
+      final valueOf = subject.parse([...base, '--port=3', '--port=1', '--weight=0.3', '--weight=0.1']).$2;
+      expect(valueOf(pair), {'count': 1, 'ratio': 0.7});
+      expect(valueOf(selected), {'port': [3, 1], 'weight': [0.3, 0.1]});
+      for (final args in [
+        ['--count=4', '--ratio=0.7', '--port=1'],
+        ['--count=1', '--ratio=0.8', '--port=1'],
+        [...base, '--port=1', '--port=0'],
+        [...base, '--weight=0.1', '--weight=0.2'],
+      ]) {
+        expect(() => subject.parse(args), throwsA(isA<MambaParseException>()));
+      }
+    });
+
+    test('null bounds and omitted ranges stay unbounded on the absent side', () {
+      const lower = IntOption('lower', range: (min: 2, max: null));
+      const upper = IntOption('upper', range: (min: null, max: -2));
+      const any = IntOption('any');
+      const empty = DoubleOption('empty', range: (min: null, max: null));
+      const decimalLower = DoubleOption('decimal-lower', range: (min: 0.5, max: null));
+      const decimalUpper = DoubleOption('decimal-upper', range: (min: null, max: -0.5));
+      final subject = parser(options: [lower, upper, any, empty, decimalLower, decimalUpper]);
+      final valueOf = subject.parse([
+        '--lower', '2000', '--upper', '-2000', '--any', '-999',
+        '--empty', '100.5', '--decimal-lower', '20.5', '--decimal-upper', '-20.5',
+      ]).$2;
+      expect([valueOf(lower), valueOf(upper), valueOf(any), valueOf(empty), valueOf(decimalLower), valueOf(decimalUpper)], [2000, -2000, -999, 100.5, 20.5, -20.5]);
+      for (final args in [
+        ['--lower', '1'], ['--upper', '-1'],
+        ['--decimal-lower', '0.4'], ['--decimal-upper', '-0.4'],
+      ]) {
+        expect(() => subject.parse(args), throwsA(isA<MambaParseException>()));
+      }
+    });
+
+    test('required and defaulted accessor ranges preserve typed reads', () {
+      final port = AccessorIntOption.required('port', range: (min: 1, max: 3));
+      final attempts = AccessorIntOption.withDefault(
+        'attempts', defaultValue: 2, range: (min: 1, max: null),
+      );
+      final ratio = AccessorDoubleOption.required(
+        'ratio', range: (min: 0.1, max: 0.8), step: 0.2,
+      );
+      final scale = AccessorDoubleOption.withDefault(
+        'scale', defaultValue: 0.3, range: (min: 0.1, max: 0.8), step: 0.2,
+      );
+      final subject = parser(accessors: [AccessorListOption('config', [port, attempts, ratio, scale])]);
+      final valueOf = subject.parse(['--config.port', '1', '--config.ratio', '0.5']).$2;
+      final int requiredInt = valueOf(port);
+      final int defaultInt = valueOf(attempts);
+      final double requiredDouble = valueOf(ratio);
+      final double defaultDouble = valueOf(scale);
+      expect([requiredInt, defaultInt, requiredDouble, defaultDouble], [1, 2, 0.5, 0.3]);
+      expect(() => subject.parse([]), throwsA(isA<MambaParseException>()));
+      for (final tail in [
+        ['--config.port', '4', '--config.ratio', '0.5'],
+        ['--config.port', '1', '--config.ratio', '0.4'],
+        ['--config.port', '1', '--config.ratio', '0.5', '--config.attempts', '0'],
+        ['--config.port', '1', '--config.ratio', '0.5', '--config.scale', '0.8'],
+      ]) {
+        expect(() => subject.parse(tail), throwsA(isA<MambaParseException>()));
+      }
+    });
+
+    test('accessor leaves enforce integer ranges and anchored decimal steps', () {
+      const port = AccessorIntOption('port', range: (min: 1, max: 3));
+      const ratio = AccessorDoubleOption(
+        'ratio',
+        range: (min: 0.1, max: 0.8),
+        step: 0.2,
+      );
+      final subject = parser(accessors: [AccessorListOption('server', [port, ratio])]);
+      final valueOf = subject.parse(['--server.port', '3', '--server.ratio', '0.7']).$2;
+      final int? integer = valueOf(port);
+      final double? decimal = valueOf(ratio);
+      expect(integer, 3);
+      expect(decimal, 0.7);
+      expect(subject.parse([]).$2(port), isNull);
+      for (final args in [
+        ['--server.port', '0'],
+        ['--server.ratio', '0.2'],
+        ['--server.ratio', '0.8'],
+      ]) {
+        expect(() => subject.parse(args), throwsA(isA<MambaParseException>()));
+      }
+    });
+
+    test('enforces inclusive integer bounds from a range record', () {
+      const count = IntOption('count', range: (min: 1, max: 3));
+      final subject = parser(options: [count]);
+      expect(subject.parse(['--count', '1']).$2(count), 1);
+      expect(subject.parse(['--count', '3']).$2(count), 3);
+      for (final value in ['0', '4']) {
+        expect(
+          () => subject.parse(['--count', value]),
+          throwsA(isA<MambaParseException>()),
+        );
+      }
+    });
   });
 
   group('value validation', () {
@@ -1528,8 +2029,8 @@ void main() {
     });
 
     test('rejects numeric values outside their range or step', () {
-      final count = IntOption('count', min: 1, max: 3);
-      final ratio = DoubleOption('ratio', min: 0, max: 1, step: 0.25);
+      final count = IntOption('count', range: (min: 1, max: 3));
+      final ratio = DoubleOption('ratio', range: (min: 0, max: 1), step: 0.25);
 
       for (final value in ['0', '4']) {
         expect(

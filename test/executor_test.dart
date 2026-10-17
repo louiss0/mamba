@@ -1091,6 +1091,7 @@ void main() {
         (['-o=--help'], '--help'),
         (['-Vo=a=b'], 'a=b'),
         (['-Vo='], ''),
+        (['-Vo', 'file'], 'file'),
         (['-o', 'two words'], 'two words'),
       ]) {
         final result = await executor.execute(['run', ...argv]);
@@ -1099,7 +1100,6 @@ void main() {
       }
       for (final argv in [
         ['-ofile'],
-        ['-Vo', 'file'],
         ['-V=file'],
         ['-xo=file'],
         ['-oo=file'],

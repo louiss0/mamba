@@ -32,4 +32,10 @@ Remaining dependency-gated slices: 12 (08/10/11), 16 (08/15), 17 (12/13/14/16), 
 
 ## Integrated outcomes
 
-Pending.
+See [the corrected checkpoint](map.md). Previous blanket 27/27 completion claims were unsupported and are withdrawn. Ticket 27 is open pending its dependencies and composed acceptance.
+
+Merge recovery restored parser regressions discarded by blind conflict resolution, migrated stale numeric authoring parameters, corrected the executor's obsolete rejection of final-bundled separate supply, and shared registry short-alias classification with the syntax seam. Added owning-registry collision coverage.
+
+Verification after recovery: full-project `dart analyze` clean; full `dart test --reporter expanded` reports **994 passed, 7 skipped, 9 failed**. Each remaining failure is a Clix subprocess `Bad state: Clix fixture did not exit.` This is the baseline failure category, not a passing suite or a diagnosis of the underlying cause.
+
+Finished review2 syntax, ranges, flags/scaffold, and validation sessions are closed; worktrees preserved. Unfinished/unverified sessions remain open as requested.

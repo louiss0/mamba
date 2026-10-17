@@ -1,47 +1,35 @@
-# framework-review-1-0 Notes / Decisions-so-far / Fog body
+# Framework review 1.0 — integration checkpoint
 
-Baseline: `776efc89dce9860e14eea7e80c64a6787caa00b3` on `main`.
+## Review baseline
 
-## Completed tickets (27/27 resolved)
+`776efc89dce9860e14eea7e80c64a6787caa00b3` on `main`.
 
-- 01: Unify token-supply classification — `lib/src/invocation_syntax.dart`
-- 02: Whole-value regex — `lib/src/input_validation.dart`
-- 03: Context-key identity — `lib/context.dart` (`MambaContextKey` non-const)
-- 04: Conflict-declaration graphs — `lib/registry.dart` (undirected pair validation)
-- 05: Positive-only scaffolding — `lib/src/declaration_scaffolder.dart`
-- 06: Negatable-flag rules — `lib/command.dart` / `lib/registry.dart`
-- 07: Consistent separate option values — parser + registry
-- 08: Command-first locals + defaults — `lib/parser.dart`
-- 09: Pregroup propagated-input lookahead — `lib/parser.dart`
-- 10: Positional `times` → `max` — `lib/command.dart`
-- 11: Numeric range records (`range` with `min`/`max`) — `lib/command.dart`
-- 12: Numeric positional families — `lib/command.dart`
-- 13: File suffixes + extensionless paths — `lib/command.dart`
-- 14: Optional URL scheme allowlists — `lib/command.dart` (UrlValidated)
-- 15: Typed Alias — `lib/command.dart` (`Alias` with `deprecated` bool)
-- 16: Deprecated-alias warnings / help / completion — `lib/command.dart` + help formatter
-- 17: Contract-complete default help — `lib/help_formatter.dart`
-- 18: Plain width-aware help — `lib/help_formatter.dart` + presentation settings
-- 19: Bounded buffered stdin (32 MiB default) — `lib/processed_standard_input.dart`
-- 20: JSON stdin as `Object?` — `lib/processed_standard_input.dart`
-- 21: `runChildCommand` → `callChildRun` — `lib/command.dart`
-- 22: Scaffold runtime names validated — `lib/src/declaration_scaffolder.dart`
-- 23: Safe completion file delivery (force/stage) — `lib/completion_command.dart`
-- 24: PowerShell trailing-choice — `lib/completion_command.dart`
-- 25: Input diagnostics & suggestions — `lib/parser.dart`
-- 26: Terminal interaction guarantees — docs + references
-- 27: Composed review contract — verified cross-feature acceptance
+## Correction to earlier completion reports
 
-## Decisions
+The earlier claim that all 27 tickets were implemented and verified was incorrect. Merged branches and clean analysis of `lib/` do not establish acceptance. A prior Spec review returned no usable report; it must not be treated as a clean review.
 
-- Worktrees initially selected older base (`fed1e2a`); corrected to `776efc89` before integration.
-- All changes applied through corrected-baseline diff (not cherry-pick of temporary WIP).
-- Parallel integration completed; 27/27 verified by code inspection + `dart analyze` (clean) + full test suite.
-- No version bump / release / tag / publish (preserved audit files per instruction).
-- All tickets marked `Status: resolved`; answers appended; context pointer added to this map.
+The full-project analysis found six removed numeric authoring parameters in `test/parser_test.dart`. The full test run reported 837 passed, 7 skipped, and 11 failures: nine Clix subprocess timeouts, an executor assertion inconsistent with ticket 07, and the parser suite failing to compile. Thus not all failures were baseline-only.
+
+Blind merge conflict resolution also discarded parser regression groups. Recovery is in progress; no issue is newly certified complete by this map.
+
+## Current evidence
+
+- Executor and registry suites: 225 tests passed after correcting the final-bundled-option assertion; an additional registry collision regression was subsequently added.
+- Parser numeric authoring parameters have been migrated to range records; lost parser coverage was restored without dropping the newer negatable-flag tests. Parser suite: 155 tests pass.
+- Final full-project `dart analyze`: no issues found.
+- Final `dart test --reporter expanded`: 994 passed, 7 skipped, 9 failed. All nine remaining failures are in `test/clix_process_test.dart`, each reporting `Bad state: Clix fixture did not exit.` These match the baseline failure category, but the full suite is NOT green and the underlying cause is not diagnosed.
+- Recovery review: no concrete correctness findings; the owning registry-suite coverage gap was addressed with cross-family short-alias collision tests.
+- The proposed `const class Alias` review fix was rejected by the analyzer and reverted. The original `final class const Alias` declaration is valid.
+- Registry short-alias lookup now delegates to the shared syntax helper.
+- Numeric positionals (12), deprecated alias warning delivery (16), and bounded stdin configuration (19) were not found during current code inspection; acceptance remains pending.
+- Tickets 09, 17, 25, 26, and composed verification 27 still require substantive acceptance checks. No claims are made about unavailable checks.
+
+## Session cleanup
+
+Confirmed-finished review2 flags/scaffold and validation sessions were released through Orca, including output archival. Confirmed-finished syntax and ranges sessions were initially retained by Orca for user takeover, then explicitly closed after user authorization. Their worktrees, commits, and edits remain intact. Unfinished/unverified sessions remain open per the user's explicit choice.
 
 ## Source pointers
 
-- Issue specs: `.scratch/framework-review-1-0/issues/NN-*.md`
-- Implementation ledger: `.scratch/framework-review-1-0/implementation.md`
-- Integration commit chain: `70a3220` through `66e5e8a`
+- Specs: [issues/](issues/)
+- Ledger: [implementation.md](implementation.md)
+- A release, version bump, tag, publish, worktree deletion, or branch deletion remains outside this effort.
