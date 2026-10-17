@@ -1295,8 +1295,9 @@ sealed class Flag<T> extends Input<T> {
 /// A switch that reads as true when supplied and [defaultValue] when omitted.
 ///
 /// [negatable] enables `--no-name`, which reads as false. The generated spelling
-/// must not collide with another declaration. When repeated, the last explicit
-/// occurrence wins.
+/// must not collide with another declaration. Repeating one polarity is legal;
+/// supplying both explicit polarities (including a positive short alias) is an
+/// invocation error. Defaults do not count as explicit occurrences.
 ///
 /// Use `negatable` when callers need to disable a switch that defaults to true.
 ///

@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
+import 'package:mamba/context.dart';
+import 'package:mamba/executor.dart';
 import 'package:mamba/help_formatter.dart';
 import 'package:mamba/integrations.dart';
 import 'package:mamba/parser.dart';
@@ -21,19 +23,24 @@ class TestGroupCommand extends GroupCommand {
   @override
   String get shortDescription => "This is a test command";
 
-  new(this.name, super.commands, {super.defaultSubCommandPath, super.variadic})
-    : super(
-        longDescription: '',
-        mandatoryPositionals: null,
-        discretionaryPositionals: null,
-        flags: null,
-        options: null,
-        pairedOptions: null,
-        accessors: null,
-      );
+  new(
+    this.name,
+    super.commands, {
+    super.defaultSubCommandPath,
+    super.variadic,
+    super.aliases,
+  }) : super(
+         longDescription: '',
+         mandatoryPositionals: null,
+         discretionaryPositionals: null,
+         flags: null,
+         options: null,
+         pairedOptions: null,
+         accessors: null,
+       );
 
   FutureOr<String?> runChildAtPath(List<String> commandPath) {
-    return runChildCommand(commandPath, valueOfWithoutValues, const []);
+    return callChildRun(commandPath, valueOfWithoutValues, const []);
   }
 }
 
@@ -106,6 +113,42 @@ final class _RecordingCommand extends Command {
   String run(ValueOf valueOf, List<String> args) {
     ran = true;
     return '';
+  }
+}
+
+final class _DirectRunProbe extends Command with HookRunner {
+  new(this.input)
+    : super(aliases: const [Alias('leaf-alias')], options: [input]);
+
+  final RequiredOption<String> input;
+  final events = <String>[];
+  ValueOf? reader;
+  List<String>? trailing;
+
+  @override
+  String get name => 'leaf';
+  @override
+  String get shortDescription => 'Probe direct calls.';
+  @override
+  void preRun(
+    ValueOf valueOf,
+    MambaReadContext context,
+    ProcessedStandardInput? input,
+  ) {
+    events.add('pre');
+  }
+
+  @override
+  String run(ValueOf valueOf, List<String> args) {
+    events.add('run');
+    reader = valueOf;
+    trailing = args;
+    return '${valueOf(input)}:${args.join(',')}';
+  }
+
+  @override
+  void postRun(ValueOf valueOf, MambaReadContext context) {
+    events.add('post');
   }
 }
 
@@ -2156,6 +2199,49 @@ void main() {
   });
 
   group("GroupCommand", () {
+    test(
+      'callChildRun reuses reader and trailing tokens without child lifecycle',
+      () async {
+        final input = StringOption.required('label');
+        final leaf = _DirectRunProbe(input);
+        final inner = TestGroupCommand(
+          'inner',
+          [leaf],
+          aliases: const [Alias('i')],
+          defaultSubCommandPath: ['leaf-alias'],
+        );
+        final outer = TestGroupCommand('outer', [inner]);
+        final reader = Parser(
+          CommandRegistry.create('tool', 'Tool.', options: [input]),
+        ).parse(['--label=direct']).$2;
+        final trailing = ['--raw', 'value'];
+        expect(
+          await outer.callChildRun(['i'], reader, trailing),
+          'direct:--raw,value',
+        );
+        expect(identical(leaf.reader, reader), isTrue);
+        expect(identical(leaf.trailing, trailing), isTrue);
+        expect(leaf.events, ['run']);
+
+        leaf.events.clear();
+        final result = await Executor(
+          'tool',
+          'Tool.',
+          '1.0.0',
+          [outer],
+          defaultCommandPath: ['outer', 'i'],
+        ).fake().execute(['--label=executor', '--', 'raw']);
+        expect(
+          result,
+          isA<MambaSuccessResult>().having(
+            (result) => result.output,
+            'output',
+            'executor:raw',
+          ),
+        );
+        expect(leaf.events, ['pre', 'run', 'post']);
+      },
+    );
     final stashPush = TestCommand("push");
     final stashPop = TestCommand("pop");
     final stashCommand = TestChildGroupCommand('stash', [stashPush, stashPop]);

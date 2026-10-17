@@ -7,6 +7,7 @@ import 'package:mamba/errors.dart';
 import 'package:mamba/src/declaration_scaffolder.dart';
 
 import 'src/scaffold_syntax.dart';
+import 'src/input_validation.dart' show matchesEntireValue;
 
 /// Builds the command list used by the `mamba` scaffolding executable.
 List<Command> mambaScaffoldCommands(Directory packageRoot) => [
@@ -61,8 +62,11 @@ abstract interface class CliMakerPrompt {
   FutureOr<bool> confirmsInstallation();
 }
 
-/// The Dart package name a scaffolded project is published under.
-const _packageNamePattern = r'[a-z][a-z0-9_]*';
+/// Runtime names must also be lowercase Dart package/file names.
+/// Every underscore-separated segment is letter-led, just like registry names.
+const _runtimeNamePattern = r'[a-z][a-z0-9]*(?:_[a-z][a-z0-9]*)*';
+const _runtimeNameGuidance =
+    'Use lowercase letters/digits with single underscores between letter-led segments (for example, auth_token2).';
 
 /// Hands Claude Code the same instructions without a second copy to drift.
 const _claudeInstructionsPointer = '@AGENTS.md\n';
@@ -255,6 +259,11 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
     required bool initializeGitRepository,
     bool installCliMaker = false,
   }) {
+    if (!matchesEntireValue(RegExp(_runtimeNamePattern), packageName)) {
+      throw MambaException(
+        'Invalid runtime package name "$packageName". $_runtimeNameGuidance',
+      );
+    }
     validateScaffoldSource(
       _executableSource(packageName, shortDescription),
       '${_parentDirectory.path}${Platform.pathSeparator}$packageName'
@@ -472,8 +481,8 @@ final class CreateProjectCommand extends Command {
 
   static final packageName = NormalPositional(
     'package-name',
-    regex: RegExp(_packageNamePattern),
-    description: 'Name for the new package.',
+    regex: RegExp(_runtimeNamePattern),
+    description: 'Name for the new package. $_runtimeNameGuidance',
   );
   static final projectDescription = StringOption.withDefault(
     'description',
@@ -549,7 +558,8 @@ final class ScaffoldBinaryCommand extends Command {
 
   static final binaryName = NormalPositional(
     'name',
-    regex: RegExp(r'[a-z][a-z0-9_]*'),
+    regex: RegExp(_runtimeNamePattern),
+    description: _runtimeNameGuidance,
   );
 
   final Directory _parentDirectory;
@@ -595,7 +605,8 @@ final class ScaffoldTestCommand extends Command {
 
   static final commandName = NormalPositional(
     'name',
-    regex: RegExp(r'[a-z][a-z0-9_]*'),
+    regex: RegExp(_runtimeNamePattern),
+    description: _runtimeNameGuidance,
   );
 
   static final sourcePath = NormalPositional.optional(
@@ -787,7 +798,8 @@ final class ScaffoldCommand extends Command {
 
   static final commandName = NormalPositional(
     'name',
-    regex: RegExp(r'[a-z][a-z0-9_]*'),
+    regex: RegExp(_runtimeNamePattern),
+    description: _runtimeNameGuidance,
   );
 
   static final fileName = NormalPositional.optional(

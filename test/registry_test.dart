@@ -242,6 +242,117 @@ Matcher matchRegistry(
 }
 
 void main() {
+  group('negatable flag declarations', () {
+    test(
+      'literal negative names and unavailable parent locals remain legal',
+      () {
+        final literal = BooleanFlag('no-cache');
+        final registry = CommandRegistry.create(
+          'tool',
+          'Tool.',
+          commands: [
+            TestGroupCommand(
+              'group',
+              [
+                TestCommand('run', 'Run.', flags: [literal]),
+              ],
+              'Group.',
+              flags: [BooleanFlag('cache')],
+            ),
+          ],
+        );
+        expect(
+          registry
+              .commandRegistries
+              .single
+              .commandRegistries
+              .single
+              .applicableFlags,
+          [literal],
+        );
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool.',
+            flags: [literal],
+            conflicts: {
+              'no-cache': ['quiet'],
+            },
+            options: [StringOption('quiet')],
+          ),
+          returnsNormally,
+        );
+      },
+    );
+
+    test('opposite pairs are rejected in propagated effective scopes', () {
+      expect(
+        () => CommandRegistry.create(
+          'tool',
+          'Tool.',
+          commands: [
+            TestGroupCommand(
+              'group',
+              [
+                TestCommand('run', 'Run.', flags: [BooleanFlag('no-cache')]),
+              ],
+              'Group.',
+              propagatedFlags: [BooleanFlag('cache')],
+            ),
+          ],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+    test(
+      'generated negative conflict endpoints explain automatic exclusion',
+      () {
+        for (final graph in [
+          {
+            'no-cache': ['quiet'],
+          },
+          {
+            'quiet': ['no-cache'],
+          },
+        ]) {
+          expect(
+            () => CommandRegistry.create(
+              'tool',
+              'Tool.',
+              flags: [
+                BooleanFlag('cache', negatable: true),
+                BooleanFlag('quiet'),
+              ],
+              conflicts: graph,
+            ),
+            throwsA(
+              isA<MambaRegistryError>().having(
+                (error) => error.message,
+                'guidance',
+                contains('automatic'),
+              ),
+            ),
+          );
+        }
+      },
+    );
+    test('rejects separately declared opposite flags without negation', () {
+      expect(
+        () => CommandRegistry.create(
+          'tool',
+          'Tool.',
+          flags: [BooleanFlag('cache'), BooleanFlag('no-cache')],
+        ),
+        throwsA(
+          isA<MambaRegistryError>().having(
+            (error) => error.message,
+            'guidance',
+            contains('single positive boolean'),
+          ),
+        ),
+      );
+    });
+  });
   group('whole-value regex defaults', () {
     test(
       'defaults and explicit values share alternative and lazy semantics',
