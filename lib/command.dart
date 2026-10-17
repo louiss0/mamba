@@ -3853,6 +3853,12 @@ final class _DefaultedAccessorChoiceOption<T extends Enum>
 /// parsed-value collection or explicit-occurrence query.
 typedef ValueOf = T Function<T>(ParsedValue<T> input);
 
+/// An alternative spelling for a command.
+///
+/// The registry validates [name] with the same grammar as a command name.
+/// [deprecated] retains migration metadata without changing resolution.
+final class const Alias(final String name, {final bool deprecated = false});
+
 /// A command's local syntax, help metadata, and application-owned behavior.
 ///
 /// Subclass this type and implement [name], [shortDescription], and [run]. Retain
@@ -3909,7 +3915,7 @@ abstract class Command {
   final String? longDescription;
 
   /// Retained additional command spellings, validated at registration.
-  final List<String>? aliases;
+  final List<Alias>? aliases;
 
   /// Required positionals assigned before discretionary positionals.
   final List<MandatoryPositional<Object?>>? mandatoryPositionals;
@@ -4066,7 +4072,7 @@ abstract class GroupCommand extends Command {
           ?.where(
             (candidate) =>
                 candidate.name == part ||
-                candidate.aliases?.contains(part) == true,
+                candidate.aliases?.any((alias) => alias.name == part) == true,
           )
           .firstOrNull;
       if (current == null) {

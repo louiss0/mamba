@@ -454,7 +454,7 @@ final class CommandRegistry {
   final String? longDescription;
 
   /// This command's aliases; null for the application root.
-  final List<String>? commandAliases;
+  final List<Alias>? commandAliases;
 
   /// The containing registry, or null for the application root.
   final CommandRegistry? parent;
@@ -845,7 +845,7 @@ final class CommandRegistry {
           .where(
             (candidate) =>
                 candidate.name == segment ||
-                candidate.commandAliases?.contains(segment) == true,
+                candidate.commandAliases?.any((alias) => alias.name == segment) == true,
           )
           .firstOrNull;
       if (child == null) {
@@ -1381,13 +1381,13 @@ final class CommandRegistry {
           'Command ${command.name} is registered twice.',
         );
       }
-      for (final alias in command.aliases ?? const <String>[]) {
-        if (!_name.hasMatch(alias)) {
-          throw MambaRegistryError(_invalidName(alias, 'Command alias'));
+      for (final alias in command.aliases ?? const <Alias>[]) {
+        if (!_name.hasMatch(alias.name)) {
+          throw MambaRegistryError(_invalidName(alias.name, 'Command alias'));
         }
-        if (!commandNames.add(alias)) {
+        if (!commandNames.add(alias.name)) {
           throw MambaRegistryError(
-            'Alias $alias for ${command.name} is registered twice.',
+            'Alias ${alias.name} for ${command.name} is registered twice.',
           );
         }
       }

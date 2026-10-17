@@ -60,8 +60,11 @@ class CompletionCommand extends Command {
   ///
   /// A null [createFile] writes directly to a required destination path. The
   /// script is generated before writing; parent directories are not created.
-  new({CompletionFileWriter? createFile, super.longDescription, super.aliases})
-    : createFile = createFile ?? _writeToFile,
+  new({
+    CompletionFileWriter? createFile,
+    super.longDescription,
+    super.aliases,
+  }) : createFile = createFile ?? _writeToFile,
       super(
         mandatoryPositionals: [shellInput],
         discretionaryPositionals: [pathInput],
@@ -79,7 +82,7 @@ class CompletionCommand extends Command {
          longDescription:
              longDescription ??
              'Generate completions for Bash ZSH Fish or Powershell',
-         aliases: ['cmp', 'cpt'],
+         aliases: [const Alias('cmp'), const Alias('cpt')],
        );
   @override
   String? run(ValueOf valueOf, List<String> args) {
