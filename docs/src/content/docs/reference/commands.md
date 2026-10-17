@@ -123,7 +123,7 @@ selected when an invocation does not name a child command at the root. A root
 without a default renders root help rather than reaching into a group's default.
 A command path never begins with the application name.
 
-Calling `GroupCommand.run` or `runChildCommand` directly is lower-level: it
+Calling `GroupCommand.run` or `callChildRun` directly is lower-level: it
 forwards an existing reader and trailing list without parsing child inputs or
 running the executor lifecycle. Direct `run` follows `defaultSubCommandPath`
 when configured; otherwise it formats the injected help.

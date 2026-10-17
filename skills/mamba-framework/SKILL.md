@@ -263,7 +263,7 @@ scope, accessor, override, and conflict rules.
 Names and aliases use letter-led alphanumeric segments separated by single
 hyphens or underscores; sibling spellings must be unambiguous. Use `aliases`
 and `longDescription` for alternate command tokens and detailed help. The
-executor initializes `GroupCommand.help`; calling `run` or `runChildCommand`
+executor initializes `GroupCommand.help`; calling `run` or `callChildRun`
 directly bypasses parsing and the executor lifecycle, so exercise application
 behavior through the executor.
 
