@@ -127,6 +127,81 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('command-first local inputs', () {
+    test('ancestor locals never apply to descendants but root and propagated inputs do', () {
+      final local = BooleanFlag('local');
+      final shared = StringOption('shared');
+      final root = BooleanFlag('global');
+      final subject = parser(
+        flags: [root],
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand('run', 'Run.', aliases: const [Alias('r')]),
+            ],
+            'Group.',
+            flags: [local],
+            propagatedOptions: [shared],
+          ),
+        ],
+      );
+      for (final argv in [
+        ['group', '--local', 'run'],
+        ['group', 'run', '--local'],
+      ]) {
+        expect(() => subject.parse(argv), throwsA(isA<MambaParseException>()));
+      }
+      final result = subject.parse([
+        '--global',
+        'group',
+        '--shared',
+        'run',
+        'r',
+      ]);
+      expect(result.$1, ['group', 'run']);
+      expect(result.$2(shared), 'run');
+      expect(result.$2(root), isTrue);
+      expect(subject.parse(['group', '--help', 'run']).$1, ['group']);
+      expect(subject.parse(['group', '--', 'run', '--local']).$1, ['group']);
+    });
+
+    test(
+      'failed numeric validation cannot transfer an owned value to a command',
+      () {
+        final number = IntOption('number');
+        final subject = parser(
+          options: [number],
+          commands: [TestCommand('run', 'Run.')],
+        );
+        expect(subject.registryForArguments(['--number', 'run']).name, 'tool');
+        expect(
+          () => subject.parse(['--number', 'run']),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+    test('future leaf inputs cannot precede their explicit command or own it as a value', () {
+      final label = StringOption('label', short: 's');
+      final subject = parser(
+        commands: [
+          TestCommand('run', 'Run.', options: [label]),
+        ],
+      );
+      for (final argv in [
+        ['--label=value', 'run'],
+        ['--label', 'run'],
+        ['-s', 'run'],
+      ]) {
+        expect(
+          () => subject.parse(argv),
+          throwsA(isA<MambaParseException>()),
+          reason: '$argv',
+        );
+      }
+      expect(subject.parse(['run', '--label', 'value']).$2(label), 'value');
+    });
+  });
   group('consistent separate option values', () {
     test('final bundled options own separate command-shaped values', () {
       final value = StringOption('value', short: 's');

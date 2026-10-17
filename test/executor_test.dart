@@ -426,6 +426,83 @@ MambaExecutor<MambaExecutionResult> _probeExecutor(_ValueProbe command) =>
     Executor('app', 'Application.', '1.0.0', [command]).fake();
 
 void main() {
+  group('command-first local inputs and scoped defaults', () {
+    test('default leaf locals follow all explicitly named ancestors and controls keep explicit scope', () async {
+      final executor = Executor('tool', 'Tool.', '1.0.0', [
+        _DefaultingNamedGroup(
+          [],
+          [LabelCommand()],
+          'group',
+          defaultSubCommandPath: ['label-command'],
+        ),
+      ]).fake();
+      expect(
+        await executor.execute(['--label=x', 'group']),
+        isA<MambaFailureResult>(),
+      );
+      expect(
+        await executor.execute(['group', '--label', 'value']),
+        isA<MambaSuccessResult>().having(
+          (result) => result.output,
+          'output',
+          'value',
+        ),
+      );
+      final help = await executor.execute(['group', '--help']);
+      expect(
+        stripAnsi((help as MambaSuccessResult).output!),
+        contains('tool group'),
+      );
+      expect(stripAnsi(help.output!), contains('label-command'));
+      final rootHelp = await executor.execute([]);
+      expect(
+        stripAnsi((rootHelp as MambaSuccessResult).output!),
+        contains('tool'),
+      );
+      expect(await executor.execute(['--label=x']), isA<MambaFailureResult>());
+    });
+
+    test('placement rejection happens before any execution hooks', () async {
+      final events = <String>[];
+      final executor = Executor('tool', 'Tool.', '1.0.0', [
+        ResultCommand(events),
+      ]).fake();
+      expect(
+        await executor.execute(['--enabled', 'run']),
+        isA<MambaFailureResult>(),
+      );
+      expect(events, isEmpty);
+      expect(
+        await executor.execute(['run', '--enabled']),
+        isA<MambaSuccessResult>(),
+      );
+      expect(events, ['pre', 'run', 'post']);
+    });
+    test('a root default does not license a different explicit commands local input', () async {
+      final otherLabel = StringOption('label');
+      final executor = Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        [
+          LabelCommand(),
+          _ValueProbe(
+            options: [otherLabel],
+            action: (valueOf, _) => valueOf(otherLabel),
+          ),
+        ],
+        defaultCommandPath: ['label-command'],
+      ).fake();
+      expect(
+        await executor.execute(['--label=x', 'run']),
+        isA<MambaFailureResult>(),
+      );
+      expect(
+        await executor.execute(['run', '--label=x']),
+        isA<MambaSuccessResult>(),
+      );
+    });
+  });
   group('consistent separate option values', () {
     test('default scanning does not interpret an unknown dash-leading value as controls', () async {
       final result = await Executor(

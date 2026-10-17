@@ -79,6 +79,42 @@ abstract final class InvocationSyntax {
     return current is AccessorPrimitiveOption ? current : null;
   }
 
+  static Iterable<InputDefinition> suppliedInputs(
+    CommandRegistry registry,
+    String token,
+  ) sync* {
+    if (token.startsWith('--')) {
+      final (name, _) = split(token.substring(2));
+      final input =
+          optionForLong(registry, name) ?? flagForLong(registry, name);
+      if (input != null) yield input;
+    } else if (token.startsWith('-') && token != '-') {
+      final (short, _) = split(token.substring(1));
+      for (final letter in short.split('')) {
+        final input =
+            optionForShort(registry, letter) ??
+            registry.applicableFlags
+                .where((flag) => flag.short == letter)
+                .firstOrNull;
+        if (input != null) yield input;
+      }
+    }
+  }
+
+  static bool acceptsFrom(
+    CommandRegistry target,
+    CommandRegistry source,
+    String token,
+  ) =>
+      recognizes(source, token) &&
+      suppliedInputs(source, token).every(
+        (input) => suppliedInputs(target, token).any(
+          (effective) =>
+              identical(input, effective) ||
+              identical(target.inputLineage[input], effective),
+        ),
+      );
+
   static bool ownsSeparateValue(CommandRegistry registry, String next) =>
       next != '--' && !recognizes(registry, next);
 
