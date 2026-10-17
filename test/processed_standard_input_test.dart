@@ -55,6 +55,22 @@ void main() {
       expect(() => input.json, throwsFormatException);
     });
 
+    test('empty redirected bytes remain present and decode as empty text', () {
+      const input = ProcessedStandardInput([]);
+      expect(input.bytes, isEmpty);
+      expect(input.text, '');
+      expect(input.utf8Text, '');
+      expect(() => input.json, throwsFormatException);
+    });
+
+    test('raw binary bytes do not trigger lossy text or JSON decoding', () {
+      const input = ProcessedStandardInput([0, 255]);
+      expect(input.bytes, [0, 255]);
+      expect(() => input.text, throwsFormatException);
+      expect(() => input.utf8Text, throwsFormatException);
+      expect(() => input.json, throwsFormatException);
+    });
+
     test('reports malformed JSON', () {
       expect(
         () => ProcessedStandardInput('not-json'.codeUnits).json,

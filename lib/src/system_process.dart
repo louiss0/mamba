@@ -1,9 +1,14 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:chalkdart/chalk.dart';
 import 'package:mamba/command.dart';
+import 'package:mamba/errors.dart';
 
 final class SystemMambaProcess {
+  new({required this.standardInputLimitBytes});
+  final int? standardInputLimitBytes;
+
   // This class only ever runs inside a child process: `dart test` measures the
   // parent VM, and a subprocess is not measurable from here. The behaviour is
   // covered end to end by `test/system_process_test.dart`, which runs a real
@@ -11,10 +16,21 @@ final class SystemMambaProcess {
   // coverage:ignore-start
   Future<ProcessedStandardInput?> readStandardInput() async {
     try {
-      if (stdioType(stdin) != StdioType.pipe) return null;
-      return ProcessedStandardInput(
-        await stdin.expand((item) => item).toList(),
-      );
+      final type = stdioType(stdin);
+      if (type != StdioType.pipe && type != StdioType.file) return null;
+      final bytes = BytesBuilder(copy: false);
+      final limit = standardInputLimitBytes;
+      await for (final chunk in stdin) {
+        if (limit != null && chunk.length > limit - bytes.length) {
+          // Throwing out of await-for cancels the subscription, including when
+          // a producer has not closed its end. Never retain an over-limit chunk.
+          throw MambaException(
+            'Standard input exceeds the limit of $limit bytes.',
+          );
+        }
+        bytes.add(chunk);
+      }
+      return ProcessedStandardInput(bytes.takeBytes());
     } on FileSystemException catch (error) {
       if (!isClosedPipeFileSystemException(error)) rethrow;
       return null;

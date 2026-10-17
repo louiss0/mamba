@@ -671,6 +671,44 @@ The task data is stored in the system temporary directory. Use it as a compact
 example of typed options, validated positionals, command errors, and a
 completion command.
 
+## Buffered standard input
+
+When a selected command uses `HookRunner.preRun`, production execution buffers
+stdin from either a pipe or a redirected regular file to EOF, after persistent
+setup and before that pre-run hook. Interactive terminal stdin is ignored;
+Mamba does not automatically wait for a person to type. An empty redirected
+stream is non-null `ProcessedStandardInput` with empty bytes, while absent
+input is `null`. Help/version requests and commands without that hook boundary
+do not read stdin.
+
+`Executor` accepts at most **32 MiB (33,554,432 bytes)** by default. Configure
+`standardInputLimitBytes` with any positive byte count to lower or raise the cap,
+or explicitly pass `null` for unlimited buffering:
+
+```dart
+final bounded = Executor(
+  'tool', 'Import data.', '1.0.0', [ImportCommand()],
+  standardInputLimitBytes: 64 * 1024 * 1024,
+);
+final unlimited = Executor(
+  'tool', 'Import data.', '1.0.0', [ImportCommand()],
+  standardInputLimitBytes: null,
+);
+```
+
+Zero and negative limits throw `ArgumentError` during construction. Input at
+exactly the cap is accepted; overflow stops collection without truncation and
+produces an ordinary stdin/pre-run failure (exit code 1). The selected pre-run
+hook, run, and later post-hooks do not execute after overflow. The same limit
+applies to supplied `fake(standardInput: ...)` bytes at this lifecycle boundary,
+without connecting fake execution to real stdin or process delivery.
+
+This is **bounded buffering, not streaming or a backpressure API**. A producer
+that remains under the cap without closing can still prevent execution from
+reaching pre-run. `ProcessedStandardInput.bytes` supports raw binary data;
+`text`/`utf8Text` and `json` retain strict UTF-8 decoding and reject malformed
+input rather than replacing invalid bytes.
+
 ## Testing
 
 Use `fake()` in tests instead of the production executor. It returns a
@@ -678,7 +716,7 @@ Use `fake()` in tests instead of the production executor. It returns a
 stderr or setting the process exit code through Mamba's delivery boundary.
 Commands and hooks still execute: file, network, terminal, and other
 application-owned effects are not captured or mocked. Inject mocks for those
-services separately. Pass `standardInput` when testing a command that reads piped input in
+services separately. Pass `standardInput` when testing a command that reads buffered input in
 `HookRunner.preRun`:
 
 ```dart
@@ -750,7 +788,7 @@ main entry point when command authoring types are needed:
 For explicitly typed custom help callbacks, import `package:mamba/registry.dart`
 to name `CommandRegistry`, or let an overridden callback parameter infer its type.
 
-Context and piped stdin are production hook features, not test-only facilities.
+Context and buffered stdin are production hook features, not test-only facilities.
 They are exported with the hook mixins so hook authoring needs only the main
 import. Production execution renders failure diagnostics in Chalk red (plain
 text when Chalk's color level is zero); exception messages and fake-execution

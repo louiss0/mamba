@@ -195,7 +195,11 @@ final class Executor {
     this.context,
     this.helpFormatter,
     this.helpPresentation,
-  }) : _version = _validateVersion(version),
+    int? standardInputLimitBytes = 33554432,
+  }) : standardInputLimitBytes = _validateStandardInputLimit(
+         standardInputLimitBytes,
+       ),
+       _version = _validateVersion(version),
        accessors = accessors ?? const [],
        flags = flags ?? const [],
        options = options ?? const [] {
@@ -240,6 +244,26 @@ final class Executor {
   /// Help-only overrides; custom [helpFormatter] instances remain authoritative.
   /// Unset fields use deterministic plain/80 in [fake], terminal policy in [create].
   final HelpPresentation? helpPresentation;
+
+  /// Maximum accepted buffered stdin bytes, defaulting to 32 MiB (33,554,432).
+  ///
+  /// Must be positive; explicitly pass `null` for unlimited buffering. The same
+  /// limit applies to supplied fake input when the processed-input hook is used.
+  /// Input is buffered to EOF, not streamed: a producer under the cap that never
+  /// closes can still prevent execution from reaching the selected pre-run hook.
+  final int? standardInputLimitBytes;
+
+  static int? _validateStandardInputLimit(int? limit) {
+    if (limit != null && limit <= 0) {
+      throw ArgumentError.value(
+        limit,
+        'standardInputLimitBytes',
+        'must be positive or null (unlimited)',
+      );
+    }
+    return limit;
+  }
+
   static final RegExp _semanticVersion = RegExp(
     r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
     r'(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)'
@@ -259,8 +283,10 @@ final class Executor {
   /// through this adapter. Commands and hooks still run: their own file, network,
   /// terminal, and other effects are not captured or mocked.
   ///
-  /// Supply [standardInput] to test piped input in [HookRunner.preRun]. Omission
-  /// supplies `null`. This adapter shares retained context with other adapters.
+  /// Supply [standardInput] to test buffered input in [HookRunner.preRun]. Omission
+  /// supplies `null`; an empty byte list is present empty input. Supplied input
+  /// obeys [standardInputLimitBytes] at the same pre-run boundary as production.
+  /// This adapter shares retained context with other adapters.
   ///
   /// ```dart
   /// final result = await Executor('tool', 'A tool.', '1.0.0', [])
@@ -288,8 +314,15 @@ final class Executor {
 
   /// Creates a process-facing executor.
   ///
-  /// Reads piped stdin when the selected command has [HookRunner] setup. Writes
-  /// returned output unchanged to stdout and recoverable failure messages to
+  /// Buffers pipe or regular-file stdin to EOF after persistent setup and before
+  /// the selected command's [HookRunner.preRun], obeying [standardInputLimitBytes].
+  /// Interactive terminals are ignored. Help/version and commands without that
+  /// hook boundary do not read stdin. Overflow is a normal pre-run failure: the
+  /// selected pre-run hook, run, and all later post-hooks are skipped.
+  ///
+  /// This is bounded buffering, not streaming or a backpressure API. A producer
+  /// that stays under the cap without closing can still block execution.
+  /// Writes returned output unchanged to stdout and recoverable failure messages to
   /// stderr. A failure sets the process exit code; success leaves its existing
   /// value unchanged. This adapter does not terminate the process.
   ///
@@ -302,7 +335,9 @@ final class Executor {
   MambaExecutor<void> create({
     HelpTerminalCapabilities Function()? helpCapabilities,
   }) {
-    final process = system_process.SystemMambaProcess();
+    final process = system_process.SystemMambaProcess(
+      standardInputLimitBytes: standardInputLimitBytes,
+    );
     return _CreateExecutor(_execution, process, () {
       if (helpFormatter case final formatter?) return formatter;
       final overrides = helpPresentation;
@@ -371,6 +406,7 @@ final class _Execution {
   new(Executor executor)
     : _context = executor.context ?? MambaContext(),
       _version = executor._version,
+      _standardInputLimitBytes = executor.standardInputLimitBytes,
       commands = executor.commands,
       _registry = CommandRegistry.create(
         executor.name,
@@ -387,6 +423,7 @@ final class _Execution {
   }
   final MambaContext _context;
   final String _version;
+  final int? _standardInputLimitBytes;
   final List<Command> commands;
   final CommandRegistry _registry;
   late final _parser = Parser(_registry);
@@ -467,7 +504,14 @@ final class _Execution {
     }
     if (command is HookRunner) {
       try {
-        await command.preRun(valueOf, readContext, await readStandardInput());
+        final input = await readStandardInput();
+        final limit = _standardInputLimitBytes;
+        if (input != null && limit != null && input.bytes.length > limit) {
+          throw MambaException(
+            'Standard input exceeds the limit of $limit bytes.',
+          );
+        }
+        await command.preRun(valueOf, readContext, input);
       } on Exception catch (error, trace) {
         return _failure(MambaExecutionPhase.preRun, error, trace, errorPath);
       }
