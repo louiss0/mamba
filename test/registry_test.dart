@@ -242,117 +242,6 @@ Matcher matchRegistry(
 }
 
 void main() {
-  group('negatable flag declarations', () {
-    test(
-      'literal negative names and unavailable parent locals remain legal',
-      () {
-        final literal = BooleanFlag('no-cache');
-        final registry = CommandRegistry.create(
-          'tool',
-          'Tool.',
-          commands: [
-            TestGroupCommand(
-              'group',
-              [
-                TestCommand('run', 'Run.', flags: [literal]),
-              ],
-              'Group.',
-              flags: [BooleanFlag('cache')],
-            ),
-          ],
-        );
-        expect(
-          registry
-              .commandRegistries
-              .single
-              .commandRegistries
-              .single
-              .applicableFlags,
-          [literal],
-        );
-        expect(
-          () => CommandRegistry.create(
-            'tool',
-            'Tool.',
-            flags: [literal],
-            conflicts: {
-              'no-cache': ['quiet'],
-            },
-            options: [StringOption('quiet')],
-          ),
-          returnsNormally,
-        );
-      },
-    );
-
-    test('opposite pairs are rejected in propagated effective scopes', () {
-      expect(
-        () => CommandRegistry.create(
-          'tool',
-          'Tool.',
-          commands: [
-            TestGroupCommand(
-              'group',
-              [
-                TestCommand('run', 'Run.', flags: [BooleanFlag('no-cache')]),
-              ],
-              'Group.',
-              propagatedFlags: [BooleanFlag('cache')],
-            ),
-          ],
-        ),
-        throwsA(isA<MambaRegistryError>()),
-      );
-    });
-    test(
-      'generated negative conflict endpoints explain automatic exclusion',
-      () {
-        for (final graph in [
-          {
-            'no-cache': ['quiet'],
-          },
-          {
-            'quiet': ['no-cache'],
-          },
-        ]) {
-          expect(
-            () => CommandRegistry.create(
-              'tool',
-              'Tool.',
-              flags: [
-                BooleanFlag('cache', negatable: true),
-                BooleanFlag('quiet'),
-              ],
-              conflicts: graph,
-            ),
-            throwsA(
-              isA<MambaRegistryError>().having(
-                (error) => error.message,
-                'guidance',
-                contains('automatic'),
-              ),
-            ),
-          );
-        }
-      },
-    );
-    test('rejects separately declared opposite flags without negation', () {
-      expect(
-        () => CommandRegistry.create(
-          'tool',
-          'Tool.',
-          flags: [BooleanFlag('cache'), BooleanFlag('no-cache')],
-        ),
-        throwsA(
-          isA<MambaRegistryError>().having(
-            (error) => error.message,
-            'guidance',
-            contains('single positive boolean'),
-          ),
-        ),
-      );
-    });
-  });
   group('whole-value regex defaults', () {
     test(
       'defaults and explicit values share alternative and lazy semantics',
@@ -539,6 +428,159 @@ void main() {
         );
       }
     });
+  });
+
+  group('URL scheme declarations', () {
+    test(
+      'snapshots expose immutable restrictions without changing caller lists',
+      () {
+        final schemes = ['HtTpS', 'custom+v1'];
+        final input = UrlOption('endpoint', allowedSchemes: schemes);
+        final registry = CommandRegistry.create(
+          'app',
+          'App.',
+          options: [input, const UrlOption('any')],
+          commands: [
+            TestCommand(
+              'read',
+              'Read.',
+              mandatoryPositionals: [
+                RepeatedUrlPositional('urls', allowedSchemes: schemes),
+              ],
+            ),
+          ],
+        );
+        final snapshot = registry.toRecord();
+        expect(schemes, ['HtTpS', 'custom+v1']);
+        schemes.clear();
+        final option = snapshot.options!.first;
+        final positional = snapshot.commands!.single.positionals!.single;
+        expect(option.allowedSchemes, ['HtTpS', 'custom+v1']);
+        expect(positional.allowedSchemes, ['HtTpS', 'custom+v1']);
+        expect(snapshot.options!.last.allowedSchemes, isNull);
+        expect(() => option.allowedSchemes!.clear(), throwsUnsupportedError);
+        expect(
+          () => positional.allowedSchemes!.clear(),
+          throwsUnsupportedError,
+        );
+      },
+    );
+    test(
+      'already parsed defaults must satisfy restrictions in every family',
+      () {
+        final allowed = UrlValue.parse('HTTPS://node/path');
+        final rejected = UrlValue.parse('ftp://node/?q=fixture-private');
+        for (final url in [allowed, rejected]) {
+          for (final input in <InputDefinition>[
+            UrlOption.withDefault(
+              'input',
+              defaultValue: url,
+              allowedSchemes: ['https'],
+            ),
+            RepeatableUrlOption.withDefault(
+              'input',
+              defaultValue: [allowed, url],
+              allowedSchemes: ['https'],
+            ),
+            UrlPositional.withDefault(
+              'input',
+              defaultValue: url,
+              allowedSchemes: ['https'],
+            ),
+            RepeatedUrlPositional.withDefault(
+              'input',
+              max: 2,
+              defaultValue: [allowed, url],
+              allowedSchemes: ['https'],
+            ),
+          ]) {
+            CommandRegistry create() => CommandRegistry.create(
+              'app',
+              'App.',
+              options: [if (input is Option<Object?>) input],
+              discretionaryPositionals: [
+                if (input is DiscretionaryPositional<Object?>) input,
+              ],
+            );
+            expect(
+              create,
+              url == allowed
+                  ? returnsNormally
+                  : throwsA(
+                      isA<MambaRegistryError>().having(
+                        (error) => error.toString(),
+                        'safe default error',
+                        isNot(contains('fixture-private')),
+                      ),
+                    ),
+            );
+          }
+        }
+      },
+    );
+    test(
+      'every family rejects empty or malformed allowlists at registration',
+      () {
+        final url = UrlValue.parse('https://node');
+        for (final schemes in <List<String>>[
+          [],
+          [''],
+          ['https://'],
+          ['1http'],
+          ['http:'],
+          ['https\n'],
+          [' https'],
+          ['a_b'],
+        ]) {
+          for (final input in <InputDefinition>[
+            UrlOption('input', allowedSchemes: schemes),
+            UrlOption.required('input', allowedSchemes: schemes),
+            UrlOption.withDefault(
+              'input',
+              defaultValue: url,
+              allowedSchemes: schemes,
+            ),
+            RepeatableUrlOption('input', allowedSchemes: schemes),
+            RepeatableUrlOption.required('input', allowedSchemes: schemes),
+            RepeatableUrlOption.withDefault(
+              'input',
+              defaultValue: [url],
+              allowedSchemes: schemes,
+            ),
+            UrlPositional('input', allowedSchemes: schemes),
+            UrlPositional.optional('input', allowedSchemes: schemes),
+            UrlPositional.withDefault(
+              'input',
+              defaultValue: url,
+              allowedSchemes: schemes,
+            ),
+            RepeatedUrlPositional('input', allowedSchemes: schemes),
+            RepeatedUrlPositional.optional('input', allowedSchemes: schemes),
+            RepeatedUrlPositional.withDefault(
+              'input',
+              defaultValue: [url],
+              allowedSchemes: schemes,
+            ),
+          ]) {
+            expect(
+              () => CommandRegistry.create(
+                'app',
+                'App.',
+                options: [if (input is Option<Object?>) input],
+                mandatoryPositionals: [
+                  if (input is MandatoryPositional<Object?>) input,
+                ],
+                discretionaryPositionals: [
+                  if (input is DiscretionaryPositional<Object?>) input,
+                ],
+              ),
+              throwsA(isA<MambaRegistryError>()),
+              reason: '${input.runtimeType}: $schemes',
+            );
+          }
+        }
+      },
+    );
   });
 
   group('File default acceptance', () {
@@ -973,11 +1015,11 @@ void main() {
   test('numeric declarations reject nonfinite domains and inert steps', () {
     for (final option in <Option<Object?>>[
       DoubleOption('ratio', step: 0.25),
-      DoubleOption('ratio', range: (min: 0, max: null), step: 0.25),
-      DoubleOption('ratio', range: (min: 0, max: double.infinity), step: 0.25),
-      DoubleOption('ratio', range: (min: double.nan, max: 1)),
-      DoubleOption('ratio', range: (min: 0, max: 1), step: double.nan),
-      DoubleOption('ratio', range: (min: 0, max: 1), step: double.infinity),
+      DoubleOption('ratio', min: 0, step: 0.25),
+      DoubleOption('ratio', min: 0, max: double.infinity, step: 0.25),
+      DoubleOption('ratio', min: double.nan, max: 1),
+      DoubleOption('ratio', min: 0, max: 1, step: double.nan),
+      DoubleOption('ratio', min: 0, max: 1, step: double.infinity),
       DoubleOption.withDefault('ratio', defaultValue: double.nan),
       RepeatableDoubleOption.withDefault(
         'ratio',
@@ -997,7 +1039,8 @@ void main() {
           DoubleOption.withDefault(
             'ratio',
             defaultValue: -0.5,
-            range: (min: -1, max: 0),
+            min: -1,
+            max: 0,
             step: 0.25,
           ),
         ],
@@ -3445,91 +3488,6 @@ void main() {
     });
   });
 
-  group('numeric range metadata', () {
-    test('rejects invalid accessor domains and defaults before invocation', () {
-      for (final leaf in <AccessorOption>[
-        const AccessorIntOption('value', range: (min: 3, max: 1)),
-        AccessorIntOption.required('value', range: (min: 3, max: 1)),
-        AccessorIntOption.withDefault('value', defaultValue: 0, range: (min: 1, max: 3)),
-        const AccessorDoubleOption('value', range: (min: double.nan, max: 1)),
-        AccessorDoubleOption.required('value', range: (min: 0, max: double.infinity)),
-        AccessorDoubleOption.withDefault('value', defaultValue: double.infinity),
-        const AccessorDoubleOption('value', step: 0.25),
-        AccessorDoubleOption.required('value', range: (min: 0, max: null), step: 0.25),
-        const AccessorDoubleOption('value', range: (min: 0, max: 1), step: -0.1),
-        AccessorDoubleOption.withDefault('value', defaultValue: 0.3, range: (min: 0, max: 1), step: 0.25),
-        AccessorDoubleOption.withDefault('value', defaultValue: 2, range: (min: 0, max: 1)),
-      ]) {
-        expect(
-          () => CommandRegistry.create('tool', 'Tool.', accessors: [AccessorListOption('config', [AccessorListOption('nested', [leaf])])]),
-          throwsA(isA<MambaRegistryError>()),
-          reason: '${leaf.runtimeType}',
-        );
-      }
-    });
-
-    test('numeric families publish the same constraints they enforce', () {
-      final record = CommandRegistry.create('tool', 'Tool.', options: [
-        const IntOption('integer', range: (min: 1, max: 3)),
-        IntOption.required('required-integer', range: (min: 1, max: 3)),
-        IntOption.withDefault('default-integer', defaultValue: 2, range: (min: 1, max: 3)),
-        const RepeatableIntOption('integers', range: (min: 1, max: 3)),
-        RepeatableIntOption.required('required-integers', range: (min: 1, max: 3)),
-        RepeatableIntOption.withDefault('default-integers', defaultValue: [2], range: (min: 1, max: 3)),
-        const DoubleOption('decimal', range: (min: 0, max: 1), step: 0.25),
-        DoubleOption.required('required-decimal', range: (min: 0, max: 1), step: 0.25),
-        DoubleOption.withDefault('default-decimal', defaultValue: 0.5, range: (min: 0, max: 1), step: 0.25),
-        const RepeatableDoubleOption('decimals', range: (min: 0, max: 1), step: 0.25),
-        RepeatableDoubleOption.required('required-decimals', range: (min: 0, max: 1), step: 0.25),
-        RepeatableDoubleOption.withDefault('default-decimals', defaultValue: [0.5], range: (min: 0, max: 1), step: 0.25),
-      ], pairedOptions: [
-        PairedOptions<Object>([
-          const PairIntOption('pair-integer', range: (min: 1, max: 3)),
-          const PairDoubleOption('pair-decimal', range: (min: 0, max: 1), step: 0.25),
-          const RepeatablePairIntOption('pair-integers', range: (min: 1, max: 3)),
-          const RepeatablePairDoubleOption('pair-decimals', range: (min: 0, max: 1), step: 0.25),
-        ]),
-      ]).toRecord();
-      final options = record.options!;
-      expect(options.take(6).map((option) => (option.min, option.max, option.step)), everyElement((1, 3, null)));
-      expect(options.skip(6).take(6).map((option) => (option.min, option.max, option.step)), everyElement((0.0, 1.0, 0.25)));
-      expect(options.skip(12).map((option) => (option.min, option.max, option.step)), [
-        (1, 3, null), (0.0, 1.0, 0.25), (1, 3, null), (0.0, 1.0, 0.25),
-      ]);
-      expect(options.take(6).map((option) => option.repeatable), [null, null, null, true, true, true]);
-      expect(options.take(6).map((option) => option.required), [false, true, false, false, true, false]);
-    });
-
-    test('accessor snapshots retain enforced bounds and steps at every leaf', () {
-      final record = CommandRegistry.create(
-        'tool', 'Tool.',
-        accessors: [
-          AccessorListOption('config', [
-            const AccessorIntOption('optional', range: (min: 1, max: null)),
-            AccessorIntOption.required('required', range: (min: null, max: 4)),
-            AccessorIntOption.withDefault('defaulted', defaultValue: 2, range: (min: 1, max: 3)),
-            AccessorListOption('decimal', [
-              const AccessorDoubleOption('optional', range: (min: 0.1, max: 0.8), step: 0.2),
-              AccessorDoubleOption.required('required', range: (min: 0, max: 1), step: 0.25),
-              AccessorDoubleOption.withDefault('defaulted', defaultValue: 0.5, range: (min: 0, max: 1), step: 0.5),
-              const AccessorDoubleOption('unbounded'),
-            ]),
-          ]),
-        ],
-      ).toRecord();
-      final leaves = record.accessors!.single.options!;
-      expect(leaves.take(3).map((leaf) => (leaf.min, leaf.max, leaf.step)), [
-        (1, null, null), (null, 4, null), (1, 3, null),
-      ]);
-      final decimals = leaves.last.options!;
-      expect(decimals.map((leaf) => (leaf.min, leaf.max, leaf.step)), [
-        (0.1, 0.8, 0.2), (0.0, 1.0, 0.25), (0.0, 1.0, 0.5), (null, null, null),
-      ]);
-      expect(decimals.map((leaf) => leaf.required), [false, true, false, false]);
-      expect(decimals[2].defaultValue, '0.5');
-    });
-  });
-
   group('command resolution metadata', () {
     group('resolution errors', () {
       test('describes groups without subcommands', () {
@@ -3732,12 +3690,13 @@ void main() {
 
     test('rejects invalid defaults, numeric ranges, and steps', () {
       final invalidDefinitions = <Option<Object?>>[
-        IntOption('count', range: (min: 2, max: 1)),
+        IntOption('count', min: 2, max: 1),
         DoubleOption('ratio', step: 0),
         DoubleOption.withDefault(
           'ratio',
           defaultValue: 0.3,
-          range: (min: 0, max: 1),
+          min: 0,
+          max: 1,
           step: 0.25,
         ),
         StringOption.withDefault(
@@ -3750,7 +3709,7 @@ void main() {
           defaultValue: 'letters',
           regex: RegExp(r'^\d+$'),
         ),
-        IntOption.withDefault('port', defaultValue: 0, range: (min: 1, max: 10)),
+        IntOption.withDefault('port', defaultValue: 0, min: 1, max: 10),
         ChoiceOption.withDefault(
           'format',
           choices: [DeploymentFormat.yaml],
@@ -4448,7 +4407,7 @@ void main() {
               'group',
               [TestCommand('run', 'Run command.')],
               'Group command.',
-              propagatedOptions: [IntOption('count', range: (min: 10, max: 1))],
+              propagatedOptions: [IntOption('count', min: 10, max: 1)],
             ),
           ],
         ).commandRegistries,

@@ -42,6 +42,10 @@ abstract final class MambaPreparedOptions {
       FolderPathOption('folder', short: 'F', description: 'Input folder path.');
 
   /// Declares `--url` / `-u`, returning a validated [UrlValue].
-  static UrlOption url() =>
-      UrlOption('url', short: 'u', description: 'Input hosted URL.');
+  static UrlOption url({List<String>? allowedSchemes}) => UrlOption(
+    'url',
+    short: 'u',
+    description: 'Input hosted URL.',
+    allowedSchemes: allowedSchemes,
+  );
 }

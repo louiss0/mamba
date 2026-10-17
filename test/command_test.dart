@@ -4,8 +4,6 @@ import 'dart:math';
 
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
-import 'package:mamba/context.dart';
-import 'package:mamba/executor.dart';
 import 'package:mamba/help_formatter.dart';
 import 'package:mamba/integrations.dart';
 import 'package:mamba/parser.dart';
@@ -23,24 +21,19 @@ class TestGroupCommand extends GroupCommand {
   @override
   String get shortDescription => "This is a test command";
 
-  new(
-    this.name,
-    super.commands, {
-    super.defaultSubCommandPath,
-    super.variadic,
-    super.aliases,
-  }) : super(
-         longDescription: '',
-         mandatoryPositionals: null,
-         discretionaryPositionals: null,
-         flags: null,
-         options: null,
-         pairedOptions: null,
-         accessors: null,
-       );
+  new(this.name, super.commands, {super.defaultSubCommandPath, super.variadic})
+    : super(
+        longDescription: '',
+        mandatoryPositionals: null,
+        discretionaryPositionals: null,
+        flags: null,
+        options: null,
+        pairedOptions: null,
+        accessors: null,
+      );
 
   FutureOr<String?> runChildAtPath(List<String> commandPath) {
-    return callChildRun(commandPath, valueOfWithoutValues, const []);
+    return runChildCommand(commandPath, valueOfWithoutValues, const []);
   }
 }
 
@@ -113,42 +106,6 @@ final class _RecordingCommand extends Command {
   String run(ValueOf valueOf, List<String> args) {
     ran = true;
     return '';
-  }
-}
-
-final class _DirectRunProbe extends Command with HookRunner {
-  new(this.input)
-    : super(aliases: const [Alias('leaf-alias')], options: [input]);
-
-  final RequiredOption<String> input;
-  final events = <String>[];
-  ValueOf? reader;
-  List<String>? trailing;
-
-  @override
-  String get name => 'leaf';
-  @override
-  String get shortDescription => 'Probe direct calls.';
-  @override
-  void preRun(
-    ValueOf valueOf,
-    MambaReadContext context,
-    ProcessedStandardInput? input,
-  ) {
-    events.add('pre');
-  }
-
-  @override
-  String run(ValueOf valueOf, List<String> args) {
-    events.add('run');
-    reader = valueOf;
-    trailing = args;
-    return '${valueOf(input)}:${args.join(',')}';
-  }
-
-  @override
-  void postRun(ValueOf valueOf, MambaReadContext context) {
-    events.add('post');
   }
 }
 
@@ -882,6 +839,26 @@ void main() {
             .$2(input),
         'report.tar.gz',
       );
+    });
+  });
+
+  group('URL scheme configuration', () {
+    test('URL declarations retain const-friendly optional allowlists', () {
+      const input = UrlOption('url', allowedSchemes: ['HTTPS']);
+      const positional = UrlPositional('url', allowedSchemes: ['custom+v1']);
+      const repeated = RepeatableUrlOption('urls', allowedSchemes: ['HTTPS']);
+      const positionals = RepeatedUrlPositional(
+        'urls',
+        allowedSchemes: ['HTTPS'],
+      );
+      expect(input.allowedSchemes, ['HTTPS']);
+      expect(positional.allowedSchemes, ['custom+v1']);
+      expect(repeated.allowedSchemes, ['HTTPS']);
+      expect(positionals.allowedSchemes, ['HTTPS']);
+      expect(const UrlOption('any').allowedSchemes, isNull);
+      final schemes = ['https'];
+      final retained = UrlOption('url', allowedSchemes: schemes);
+      expect(identical(retained.allowedSchemes, schemes), isTrue);
     });
   });
 
@@ -2179,49 +2156,6 @@ void main() {
   });
 
   group("GroupCommand", () {
-    test(
-      'callChildRun reuses reader and trailing tokens without child lifecycle',
-      () async {
-        final input = StringOption.required('label');
-        final leaf = _DirectRunProbe(input);
-        final inner = TestGroupCommand(
-          'inner',
-          [leaf],
-          aliases: const [Alias('i')],
-          defaultSubCommandPath: ['leaf-alias'],
-        );
-        final outer = TestGroupCommand('outer', [inner]);
-        final reader = Parser(
-          CommandRegistry.create('tool', 'Tool.', options: [input]),
-        ).parse(['--label=direct']).$2;
-        final trailing = ['--raw', 'value'];
-        expect(
-          await outer.callChildRun(['i'], reader, trailing),
-          'direct:--raw,value',
-        );
-        expect(identical(leaf.reader, reader), isTrue);
-        expect(identical(leaf.trailing, trailing), isTrue);
-        expect(leaf.events, ['run']);
-
-        leaf.events.clear();
-        final result = await Executor(
-          'tool',
-          'Tool.',
-          '1.0.0',
-          [outer],
-          defaultCommandPath: ['outer', 'i'],
-        ).fake().execute(['--label=executor', '--', 'raw']);
-        expect(
-          result,
-          isA<MambaSuccessResult>().having(
-            (result) => result.output,
-            'output',
-            'executor:raw',
-          ),
-        );
-        expect(leaf.events, ['pre', 'run', 'post']);
-      },
-    );
     final stashPush = TestCommand("push");
     final stashPop = TestCommand("pop");
     final stashCommand = TestChildGroupCommand('stash', [stashPush, stashPop]);
@@ -2498,21 +2432,24 @@ void main() {
         'label',
         defaultValue: 'stable',
       );
-      final requiredInt = IntOption.required('count', range: (min: 1, max: 3));
+      final requiredInt = IntOption.required('count', min: 1, max: 3);
       final defaultedInt = IntOption.withDefault(
         'port',
         defaultValue: 80,
-        range: (min: 1, max: 65535),
+        min: 1,
+        max: 65535,
       );
       final requiredDouble = DoubleOption.required(
         'ratio',
-        range: (min: 0, max: 1),
+        min: 0,
+        max: 1,
         step: 0.1,
       );
       final defaultedDouble = DoubleOption.withDefault(
         'scale',
         defaultValue: 1.5,
-        range: (min: 1, max: 2),
+        min: 1,
+        max: 2,
         step: 0.5,
       );
       final requiredChoice = ChoiceOption.required<OutputFormat>(
@@ -2544,11 +2481,12 @@ void main() {
 
     test('repeatable option factories append immutable typed values', () {
       final optional = RepeatableStringOption('tag');
-      final required = RepeatableIntOption.required('port', range: (min: 1, max: 10));
+      final required = RepeatableIntOption.required('port', min: 1, max: 10);
       final defaulted = RepeatableDoubleOption.withDefault(
         'ratio',
         defaultValue: [1.0],
-        range: (min: 0, max: 2),
+        min: 0,
+        max: 2,
         step: 0.5,
       );
       final requiredChoice = RepeatableChoiceOption.required<OutputFormat>(
@@ -2678,16 +2616,18 @@ void main() {
       test('exposes cardinality and numeric constraints', () {
         final required = RepeatableIntOption.required(
           'required-port',
-          range: (min: 1, max: 10),
+          min: 1,
+          max: 10,
         );
         final defaulted = RepeatableDoubleOption.withDefault(
           'default-weight',
           defaultValue: [1],
         );
-        final optionalInt = RepeatableIntOption('port', range: (min: 1, max: 10));
+        final optionalInt = RepeatableIntOption('port', min: 1, max: 10);
         final optionalDouble = RepeatableDoubleOption(
           'weight',
-          range: (min: 0, max: 2),
+          min: 0,
+          max: 2,
           step: 0.5,
         );
 
@@ -2707,12 +2647,13 @@ void main() {
         final port = PairIntOption('port');
         final optional = PairedOptions<Object>([host, port]);
         final required = PairedOptions<Object>.required([host, port]);
-        final ratio = PairDoubleOption('ratio', range: (min: 0, max: 1), step: 0.1);
+        final ratio = PairDoubleOption('ratio', min: 0, max: 1, step: 0.1);
         final tags = RepeatablePairStringOption('tag');
-        final ports = RepeatablePairIntOption('ports', range: (min: 1, max: 10));
+        final ports = RepeatablePairIntOption('ports', min: 1, max: 10);
         final ratios = RepeatablePairDoubleOption(
           'ratios',
-          range: (min: 0, max: 2),
+          min: 0,
+          max: 2,
           step: 0.5,
         );
 

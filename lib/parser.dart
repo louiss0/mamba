@@ -473,7 +473,14 @@ final class Parser {
 
   UrlValue _url(InputDefinition input, String value) {
     try {
-      return UrlValue.parse(value);
+      final parsed = UrlValue.parse(value);
+      if (!validation.acceptsUrlScheme(
+        (input as UrlValidated).allowedSchemes,
+        parsed.uri.scheme,
+      )) {
+        throw const FormatException('Disallowed URL scheme.');
+      }
+      return parsed;
     } on FormatException {
       final name = input is Positional ? input.name : '--${input.name}';
       throw MambaParseException('Invalid URL for $name.');

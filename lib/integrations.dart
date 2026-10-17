@@ -40,6 +40,7 @@ RegistryOption _accessorOption(RegistryAccessorValue accessor, String name) => (
   max: accessor.max,
   step: accessor.step,
   pairedOptions: null,
+  allowedSchemes: null,
   suffixes: null,
 );
 

@@ -22,6 +22,18 @@ bool isValidFileSuffix(String suffix) =>
 bool acceptsFileSuffix(List<String> suffixes, String value) =>
     suffixes.isEmpty || suffixes.any(value.endsWith);
 
+final _urlScheme = RegExp(r'[A-Za-z][A-Za-z0-9+.-]*');
+
+/// An allowlist contains bare RFC scheme names, never full URLs.
+bool isValidUrlScheme(String scheme) => matchesEntireValue(_urlScheme, scheme);
+
+/// Scheme names, not full URLs. Matching is ASCII case-insensitive.
+bool acceptsUrlScheme(List<String>? allowedSchemes, String scheme) =>
+    allowedSchemes == null ||
+    allowedSchemes.any(
+      (allowed) => allowed.toLowerCase() == scheme.toLowerCase(),
+    );
+
 bool followsNumericStep(num value, num origin, num step) {
   final increments = (value.toDouble() - origin.toDouble()) / step;
   return increments.isFinite &&
