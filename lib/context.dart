@@ -2,9 +2,10 @@
 ///
 /// Create and share the same key instance between the code that writes a value
 /// and the code that reads it. Keys are typed by the primitive returned from
-/// [MambaContext.get].
+/// [MambaContext.get]. Each construction creates a distinct state slot; retain
+/// a non-const key (for example, in a top-level `final`) to share that slot.
 class MambaContextKey<T extends Object> {
-  const new();
+  new();
 
   bool _accepts(MambaContextValue<Object> value) {
     if (T == String) return value is MambaContextString;

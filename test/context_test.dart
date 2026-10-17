@@ -60,6 +60,21 @@ void main() {
       expect(context.get(MambaContextKey<String>()), isNull);
     });
 
+    test('independently declared keys never share a state slot', () {
+      final firstKey = MambaContextKey<String>();
+      final secondKey = MambaContextKey<String>();
+      final retainedKey = firstKey;
+      final context = MambaContext();
+
+      expect(identical(firstKey, secondKey), isFalse);
+      context.set(firstKey, const MambaContextString('first'));
+      context.set(secondKey, const MambaContextString('second'));
+      context.set(retainedKey, const MambaContextString('updated'));
+
+      expect(context.get(firstKey), 'updated');
+      expect(MambaReadContext(context).get(secondKey), 'second');
+    });
+
     test('returns null for an unset supported key', () {
       expect(MambaContext().get(MambaContextKey<String>()), isNull);
     });
@@ -93,6 +108,22 @@ void main() {
   });
 
   group('Analyzer contracts', () {
+    test(
+      'rejects const keys that could canonicalize independent slots',
+      () async {
+        await expectAnalysis(
+          r'''
+import 'package:mamba/mamba.dart';
+
+const firstKey = MambaContextKey<String>();
+const secondKey = MambaContextKey<String>();
+''',
+          expectedDiagnostics: const ['const_with_non_const'],
+          fileName: 'context_const_keys_invalid_temp.dart',
+        );
+      },
+    );
+
     test('accepts all supported context value bindings', () async {
       await expectAnalysis(r'''
 import 'package:mamba/context.dart';
