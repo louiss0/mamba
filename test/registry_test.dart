@@ -352,7 +352,7 @@ void main() {
     test('invalid regex-backed defaults still fail before parsing', () {
       for (final input in <InputDefinition>[
         PathOption.withDefault('input', defaultValue: r'C:\NUL'),
-        FilePathOption.withDefault('input', defaultValue: 'missing-extension'),
+        FilePathOption.withDefault('input', defaultValue: 'folder/'),
         FolderPathOption.withDefault(
           'input',
           defaultValue: 'missing-separator',
@@ -428,6 +428,71 @@ void main() {
         );
       }
     });
+  });
+
+  group('File default acceptance', () {
+    test('suffix restrictions validate every defaulted file family', () {
+      for (final input in <InputDefinition>[
+        FilePathOption.withDefault(
+          'input',
+          defaultValue: 'a.TXT',
+          suffixes: ['.txt'],
+        ),
+        RepeatableFilePathOption.withDefault(
+          'input',
+          defaultValue: ['a.txt', 'b.md'],
+          suffixes: ['.txt'],
+        ),
+        FilePathPositional.withDefault(
+          'input',
+          defaultValue: 'README',
+          suffixes: ['.txt'],
+        ),
+        RepeatedFilePathPositional.withDefault(
+          'input',
+          defaultValue: ['a.txt', 'b.md'],
+          suffixes: ['.txt'],
+        ),
+      ]) {
+        expect(
+          () => CommandRegistry.create(
+            'app',
+            'App.',
+            options: [if (input is Option<Object?>) input],
+            discretionaryPositionals: [
+              if (input is DiscretionaryPositional<Object?>) input,
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+    test(
+      'unconstrained extensionless defaults register in every file family',
+      () {
+        expect(
+          () => CommandRegistry.create(
+            'app',
+            'App.',
+            options: [
+              FilePathOption.withDefault('file', defaultValue: 'README'),
+              RepeatableFilePathOption.withDefault(
+                'files',
+                defaultValue: ['.env'],
+              ),
+            ],
+            discretionaryPositionals: [
+              FilePathPositional.withDefault('input', defaultValue: 'README'),
+              RepeatedFilePathPositional.withDefault(
+                'inputs',
+                defaultValue: ['.env'],
+              ),
+            ],
+          ),
+          returnsNormally,
+        );
+      },
+    );
   });
 
   group('Typed positional and suffix metadata', () {

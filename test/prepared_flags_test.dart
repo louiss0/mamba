@@ -24,6 +24,27 @@ void main() {
     });
   });
   group('Prepared options', () {
+    test(
+      'prepared files restrict explicit suffixes and allow unconstrained names',
+      () {
+        final restricted = MambaPreparedOptions.file(suffixes: ['.txt']);
+        final parser = Parser(
+          CommandRegistry.create('app', 'App.', options: [restricted]),
+        );
+        expect(parser.parse(['-f=README.txt']).$2(restricted), 'README.txt');
+        expect(
+          () => parser.parse(['-f=README.TXT']),
+          throwsA(isA<MambaParseException>()),
+        );
+        final any = MambaPreparedOptions.file();
+        expect(
+          Parser(CommandRegistry.create('app', 'App.', options: [any]))
+              .parse(['-f=README'])
+              .$2(any),
+          'README',
+        );
+      },
+    );
     test('file suffixes require leading dots at registration', () {
       final file = MambaPreparedOptions.file(suffixes: ['txt']);
       expect(

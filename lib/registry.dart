@@ -65,8 +65,8 @@ typedef RegistryFlag = ({
 /// `repeatable` and `unique` describe accumulation and duplicate rejection.
 /// `pairedOptions` lists paired members, is empty for selected members, and is
 /// null for ordinary options. Group-level requiredness lives in option groups.
-/// `suffixes` is an immutable file-completion filter list, empty for unfiltered
-/// files and null for other kinds; it does not constrain parsing.
+/// `suffixes` is an immutable literal case-sensitive file acceptance restriction
+/// and completion filter, empty for unrestricted files and null for other kinds.
 typedef RegistryOption = ({
   String name,
   String? short,
@@ -93,7 +93,7 @@ typedef RegistryOption = ({
 /// `pattern` applies to the entire assigned token. Choices and defaults use
 /// CLI spelling text; default lists are comma-joined for display, with URL values
 /// redacted as `[URL]`. `valueType` uses the same kinds as [RegistryOption].
-/// `suffixes` is a file-completion-only list and `unique` marks exact-text
+/// `suffixes` restricts file acceptance and completion; `unique` marks exact-text
 /// duplicate rejection for repeated typed paths/URLs.
 typedef RegistryPositional = ({
   String name,
@@ -1572,6 +1572,16 @@ final class CommandRegistry {
               input is PathValidated
                   ? 'Default path is invalid for ${input.name}.'
                   : 'Default value is invalid for ${input.name}.',
+            );
+          }
+          if (input is FilePathValidated &&
+              value is String &&
+              !validation.acceptsFileSuffix(
+                (input as FilePathValidated).suffixes,
+                value,
+              )) {
+            throw MambaRegistryError(
+              'Default path does not match the suffixes for ${input.name}.',
             );
           }
           if (input is NumericStepValidated &&

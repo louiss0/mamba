@@ -536,7 +536,9 @@ final class Parser {
   }
 
   bool _acceptsRegex(Object input, String value) =>
-      input is! RegExpValidated || _matches(input.regex, value);
+      (input is! RegExpValidated || _matches(input.regex, value)) &&
+      (input is! FilePathValidated ||
+          validation.acceptsFileSuffix(input.suffixes, value));
 
   int _integer(InputDefinition input, String value) {
     final parsed = int.tryParse(value);
