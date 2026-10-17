@@ -96,6 +96,61 @@ check as named, accessor, and grouped options. Declarations hold regex metadata,
 not validation callbacks. Built-in file/folder patterns follow this same path;
 configured defaults are still checked at registry creation.
 
+## Integer and decimal positionals
+
+`IntPositional` returns `int`; `DoublePositional` returns a finite `double`.
+Both constructors (or `.required`) declare mandatory inputs. `.optional`
+returns a nullable value on omission; `.withDefault` returns its validated
+fallback. Retain the declaration to read it with `valueOf`:
+
+```dart
+final count = IntPositional('count', range: (min: -10, max: 10));
+final ratio = DoublePositional.optional('ratio');
+final scale = DoublePositional.withDefault(
+  'scale', defaultValue: 0.5, range: (min: 0, max: 1), step: 0.25,
+);
+// Register count in mandatoryPositionals; ratio and scale in
+// discretionaryPositionals. In run:
+final int countValue = valueOf(count);
+final double? ratioValue = valueOf(ratio);
+final double scaleValue = valueOf(scale);
+```
+
+Ranges are inclusive records; omitted ranges or null bounds are unbounded.
+Decimals accept signed integer or decimal spellings such as `-2` and `-0.5`,
+not exponent notation, hexadecimal, `.5`, `2.`, NaN or infinity. Integers accept
+only signed decimal integers. Decimal `step` must be finite and positive,
+requires both finite ordered bounds, and is anchored at `range.min`.
+Defaults must satisfy the same finite, range and step rules at registration.
+
+`RepeatedIntPositional` and `RepeatedDoublePositional` offer required, optional
+and defaulted forms. They produce immutable typed lists, with `unique: true`
+rejecting duplicate converted values (`1` and `1.0` are the same decimal).
+`max` limits **token count**; `range.max` limits **each numeric value**:
+
+```dart
+final samples = RepeatedDoublePositional(
+  'samples', max: 3, range: (min: -1, max: 1), step: 0.5, unique: true,
+);
+final counts = RepeatedIntPositional.withDefault(
+  'counts', max: 2, range: (min: 0, max: 10), defaultValue: [1, 2],
+);
+```
+
+Allocation is structural: repeated inputs reserve tokens for later mandatory
+positionals, and an invalid assigned number fails rather than moving to a later
+input. Explicit repeated values replace defaults. Bare negative numeric syntax
+is recognized without consulting ranges or steps; arbitrary dash-leading
+filenames do not become numeric. Digit short aliases are rejected only where
+applicable named inputs share a scope with numeric positionals. Letter aliases
+and digit aliases in other scopes remain valid.
+
+The first `--` always starts raw trailing arguments, so `read -- -2` cannot
+satisfy a required numeric positional. Registry positional snapshots preserve
+`valueType`, numeric `range` and `step`, and separate token-count `max` metadata.
+Bounded integer and stepped decimal completions offer only accepted values;
+large finite ranges are materialized without an enumeration cap.
+
 ## File, folder, and URL positionals
 
 `FilePathPositional` returns an unchanged filename `String`, including

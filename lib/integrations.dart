@@ -71,6 +71,28 @@ List<String> _steppedDoubleValuesFor(RegistryOption value) {
   return _steppedDoubleValues(min.toDouble(), max.toDouble(), step.toDouble());
 }
 
+// Use the same finite decimal producer as named inputs. Negative candidates
+// are valid positional syntax only for numeric declarations, not string choices.
+List<String> _positionalValues(RegistryPositional positional) {
+  final range = positional.range;
+  final min = range?.min;
+  final max = range?.max;
+  if (positional.valueType == 'int' && min is int && max is int) {
+    // BigInt iteration also terminates when max is the largest machine int.
+    return [
+      for (var value = BigInt.from(min);
+          value <= BigInt.from(max);
+          value += BigInt.one)
+        '$value',
+    ];
+  }
+  final step = positional.step;
+  if (positional.valueType == 'double' && min != null && max != null && step != null) {
+    return _steppedDoubleValues(min.toDouble(), max.toDouble(), step);
+  }
+  return _separateStringChoices(_stringList(positional.choices)).toList();
+}
+
 bool _accessorPathReplaced(String path, List<RegistryAccessor>? roots) =>
     (roots ?? const <RegistryAccessor>[]).any(
       (root) => path.startsWith('${root.name}.'),
@@ -641,7 +663,7 @@ _mamba_filter_option() {
       ]);
       var index = 0;
       for (final positional in positionals) {
-        final choices = _stringList(positional.choices);
+        final choices = _positionalValues(positional);
         final slots = positional.slots;
         if (choices.isNotEmpty) {
           final indexes = [
@@ -649,7 +671,7 @@ _mamba_filter_option() {
           ].join('|');
           lines.addAll([
             '    $indexes)',
-            '      _mamba_filter "\$current" ${_separateStringChoices(choices).map(_quote).join(' ')}',
+            '      _mamba_filter "\$current" ${choices.map(_quote).join(' ')}',
             '      ;;',
           ]);
         }
@@ -856,11 +878,11 @@ final class ToZshCompletionConverter extends RegistryRecordConverter {
     }
     for (final positional
         in command.positionals ?? const <RegistryPositional>[]) {
-      if (_stringList(positional.choices).isEmpty) continue;
+      final choices = _positionalValues(positional);
+      if (choices.isEmpty) continue;
       lines.addAll([
         '    mamba_positional_${_generatedIdentifier(positional.name)})',
-        if (_separateStringChoices(positional.choices!).isNotEmpty)
-          '      compadd -- ${_separateStringChoices(positional.choices!).map(_quote).join(' ')}',
+        '      compadd -- ${choices.map(_quote).join(' ')}',
         '      ;;',
       ]);
     }
@@ -916,7 +938,7 @@ final class ToZshCompletionConverter extends RegistryRecordConverter {
       for (var count = 0; count < positional.slots; count++) {
         final optional = positional.required == true && count == 0 ? ':' : '::';
         specs.add(
-          "'$index$optional${_escape(entry.name)}:${_stringList(positional.choices).isEmpty ? '' : '->mamba_positional_${_generatedIdentifier(positional.name)}'}'",
+          "'$index$optional${_escape(entry.name)}:${_positionalValues(positional).isEmpty ? '' : '->mamba_positional_${_generatedIdentifier(positional.name)}'}'",
         );
         index++;
       }
@@ -1452,20 +1474,20 @@ end''';
     var slot = 0;
     for (final value in positionals) {
       final positional = value;
-      final choices = _fishChoices(positional.choices);
+      final choices = _fishChoices(_positionalValues(positional));
       for (
         var occurrence = 0;
         occurrence < positional.slots;
         occurrence++, slot++
       ) {
-        if (_stringList(positional.choices).isEmpty) continue;
+        if (choices.isEmpty) continue;
         final positionalCondition = _joinConditions([
           condition,
           'not __mamba_after_double_dash',
           _helperCondition('__mamba_positional_slot $slot', specs),
         ]);
         lines.add(
-          "complete -c ${_quoteBare(executable)} -n ${_quote(positionalCondition)} -f -a ${_quote(_separateStringChoices(choices).map(_candidateArgument).join(' '))}${_description(positional.description)}",
+          "complete -c ${_quoteBare(executable)} -n ${_quote(positionalCondition)} -f -a ${_quote(choices.map(_candidateArgument).join(' '))}${_description(positional.description)}",
         );
       }
     }
@@ -1817,7 +1839,7 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
           positional.suffixes,
         );
         final values = action == null
-            ? _stringList(positional.choices)
+            ? _positionalValues(positional)
             : [action];
         for (var slot = 0; slot < positional.slots; slot++) {
           positionalChoices.add(values);
@@ -2234,7 +2256,7 @@ final class ToPowerShellCompletionConverter extends RegistryRecordConverter {
     var slot = 0;
     for (final entry in positionals) {
       final positional = entry;
-      final choices = _stringList(positional.choices);
+      final choices = _positionalValues(positional);
       for (
         var occurrence = 0;
         occurrence < positional.slots;
@@ -2243,7 +2265,7 @@ final class ToPowerShellCompletionConverter extends RegistryRecordConverter {
         if (choices.isEmpty) continue;
         lines.add(
           '    $slot = [PSCustomObject]@{'
-          ' Choices = @(${_separateStringChoices(choices).map(_psQuote).join(', ')});'
+          ' Choices = @(${choices.map(_psQuote).join(', ')});'
           ' Description = ${_psQuoteOrNull(positional.description)}'
           ' }',
         );

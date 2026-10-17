@@ -7,6 +7,24 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
+  group('Numeric positional help', () {
+    test('preserves scalar presence and repeated token maxima in usage', () {
+      final registry = CommandRegistry.create('tool', 'Tool.', commands: [
+        TestCommand('read', 'Read numbers.', mandatoryPositionals: [
+          const IntPositional('count', range: (min: -5, max: 5)),
+          const RepeatedDoublePositional('ratios', max: 3,
+            range: (min: 0, max: 1), step: 0.25),
+        ], discretionaryPositionals: [DoublePositional.optional('threshold')]),
+      ]).commandRegistries.single;
+      final output = MambaHelpFormatter(
+        presentation: HelpPresentation(color: false)).format(registry);
+      expect(output, contains('< count >'));
+      expect(output, contains('< ratios{1,3} >'));
+      expect(output, contains('[ threshold ]'));
+      expect(output, isNot(contains('\x1b')));
+    });
+  });
+
   group('help presentation', () {
     test('preserves indented examples and authored blank lines', () {
       final output =

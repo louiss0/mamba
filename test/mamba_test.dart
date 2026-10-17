@@ -58,6 +58,22 @@ final class _HookGroup(final List<String> events)
 }
 
 void main() {
+  group('Numeric positional exports', () {
+    test('public barrel exposes both scalar and repeated families', () {
+      const count = IntPositional('count');
+      const ratio = DoublePositional('ratio');
+      const counts = RepeatedIntPositional('counts', max: 2);
+      const ratios = RepeatedDoublePositional('ratios', max: 2);
+      final registry = CommandRegistry.create('tool', 'Tool.',
+        mandatoryPositionals: [count, ratio, counts, ratios]);
+      final result = Parser(registry).parse(['1', '0.5', '2', '0.75']);
+      expect(result.$2(count), 1);
+      expect(result.$2(ratio), 0.5);
+      expect(result.$2(counts), [2]);
+      expect(result.$2(ratios), [0.75]);
+    });
+  });
+
   group('Help presentation exports', () {
     test('the public barrel configures deterministic help', () async {
       final result = await Executor(

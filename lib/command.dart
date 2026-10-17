@@ -307,9 +307,19 @@ mixin ChoiceValidated<T extends Enum> {
   List<T> get choices;
 }
 
-/// Internal metadata for inclusive numeric bounds.
-mixin NumericRangeValidated<T extends num> {
+/// Shared value-bound metadata, independent of repeated token cardinality.
+///
+/// Repeated positionals reserve `max` for token count, so numeric consumers
+/// read [range] rather than inferring value bounds from a `max` getter.
+mixin NumericValueRangeValidated<T extends num> {
   /// Inclusive bounds; omitted ranges and null bounds are unbounded.
+  ({T? min, T? max})? get range;
+}
+
+/// Internal metadata for inclusive numeric bounds on single-valued inputs.
+mixin NumericRangeValidated<T extends num>
+    implements NumericValueRangeValidated<T> {
+  @override
   ({T? min, T? max})? get range;
 
   /// The inclusive lower bound, or `null` for no lower bound.
@@ -699,6 +709,259 @@ final class _DefaultedRepeatedChoicePositional<T extends Enum>
   @override
   List<T> freezeValues(List<Object> values) =>
       List.unmodifiable(values.cast<T>());
+}
+
+/// A required signed decimal integer, with inclusive [range] bounds.
+///
+/// Retain this handle and read it with [ValueOf]. Use [optional] for nullable
+/// omission or [withDefault] for a validated fallback. Bare negative numbers
+/// are accepted before `--`; raw trailing arguments never fill positionals.
+final class IntPositional extends MandatoryPositional<int>
+    with NumericRangeValidated<int> {
+  const new(super.name, {super.description, this.range});
+
+  /// Declares an explicitly required integer positional.
+  static MandatoryPositional<int> required(String name, {
+    String? description,
+    ({int? min, int? max})? range,
+  }) => IntPositional(name, description: description, range: range);
+
+  /// Declares an integer that reads as null when omitted.
+  static OptionalPositional<int> optional(String name, {
+    String? description,
+    ({int? min, int? max})? range,
+  }) => _OptionalIntPositional(name, description: description, range: range);
+
+  /// Declares an integer fallback, checked against [range] at registration.
+  static DefaultedPositional<int> withDefault(String name, {
+    String? description,
+    ({int? min, int? max})? range,
+    required int defaultValue,
+  }) => _DefaultedIntPositional(name, description: description, range: range,
+      defaultValue: defaultValue);
+
+  @override
+  final ({int? min, int? max})? range;
+}
+
+final class _OptionalIntPositional extends OptionalPositional<int>
+    with NumericRangeValidated<int> {
+  const new(super.name, {super.description, this.range});
+  @override
+  final ({int? min, int? max})? range;
+}
+
+final class _DefaultedIntPositional extends DefaultedPositional<int>
+    with NumericRangeValidated<int> implements DefaultValue<int> {
+  const new(super.name, {super.description, this.range, required this.defaultValue});
+  @override
+  final ({int? min, int? max})? range;
+  @override
+  final int defaultValue;
+}
+
+/// A required finite decimal positional using [DoubleOption]'s numeric rules.
+///
+/// Accepts signed integer or decimal syntax, not exponent notation, NaN or
+/// infinity. [range] bounds are inclusive. A finite positive [step] requires
+/// both finite bounds and is anchored at the minimum. Defaults obey these same
+/// rules. Use [optional] or [withDefault] for discretionary declarations.
+final class DoublePositional extends MandatoryPositional<double>
+    with NumericRangeValidated<double>, NumericStepValidated {
+  const new(super.name, {super.description, this.range, this.step});
+
+  /// Declares an explicitly required decimal positional.
+  static MandatoryPositional<double> required(String name, {
+    String? description,
+    ({double? min, double? max})? range,
+    double? step,
+  }) => DoublePositional(name, description: description, range: range, step: step);
+
+  /// Declares a decimal that reads as null when omitted.
+  static OptionalPositional<double> optional(String name, {
+    String? description,
+    ({double? min, double? max})? range,
+    double? step,
+  }) => _OptionalDoublePositional(name, description: description, range: range, step: step);
+
+  /// Declares a finite fallback checked against the bounds and step.
+  static DefaultedPositional<double> withDefault(String name, {
+    String? description,
+    ({double? min, double? max})? range,
+    double? step,
+    required double defaultValue,
+  }) => _DefaultedDoublePositional(name, description: description, range: range,
+      step: step, defaultValue: defaultValue);
+
+  @override
+  final ({double? min, double? max})? range;
+  @override
+  final double? step;
+}
+
+final class _OptionalDoublePositional extends OptionalPositional<double>
+    with NumericRangeValidated<double>, NumericStepValidated {
+  const new(super.name, {super.description, this.range, this.step});
+  @override
+  final ({double? min, double? max})? range;
+  @override
+  final double? step;
+}
+
+final class _DefaultedDoublePositional extends DefaultedPositional<double>
+    with NumericRangeValidated<double>, NumericStepValidated
+    implements DefaultValue<double> {
+  const new(super.name, {super.description, this.range, this.step, required this.defaultValue});
+  @override
+  final ({double? min, double? max})? range;
+  @override
+  final double? step;
+  @override
+  final double defaultValue;
+}
+
+/// A finite immutable list of signed integers using [IntPositional]'s rules.
+///
+/// [max] is the positive token maximum, not a numeric bound; [range] constrains
+/// each value. Allocation reserves tokens for later required positionals and
+/// never reallocates an invalid assigned value. Set [unique] to reject duplicates.
+final class RepeatedIntPositional extends RepeatedPositional<int>
+    with NumericValueRangeValidated<int>, PositionalUniqueness {
+  const new(super.name, {super.description, super.max = 1, this.range,
+    this.unique = false});
+
+  /// Declares an explicitly required integer list.
+  static RepeatedPositional<int> required(String name, {String? description,
+    int max = 1, ({int? min, int? max})? range, bool unique = false,
+  }) => RepeatedIntPositional(name, description: description, max: max,
+      range: range, unique: unique);
+
+  /// Declares an integer list that reads as null when omitted.
+  static OptionalPositional<List<int>> optional(String name, {String? description,
+    int max = 1, ({int? min, int? max})? range, bool unique = false,
+  }) => _OptionalRepeatedIntPositional(name, description: description, max: max,
+      range: range, unique: unique);
+
+  /// Declares an immutable fallback; explicit values replace the entire list.
+  ///
+  /// Defaults must fit [max] and obey [range] and [unique].
+  static DefaultedPositional<List<int>> withDefault(String name, {String? description,
+    int max = 1, ({int? min, int? max})? range, bool unique = false,
+    required List<int> defaultValue,
+  }) => _DefaultedRepeatedIntPositional(name, description: description, max: max,
+      range: range, unique: unique, defaultValue: defaultValue);
+
+  @override
+  final ({int? min, int? max})? range;
+  @override
+  final bool unique;
+}
+
+final class _OptionalRepeatedIntPositional extends OptionalPositional<List<int>>
+    with NumericValueRangeValidated<int>, PositionalUniqueness
+    implements RepeatedPositionalDefinition {
+  const new(super.name, {super.description, this.max = 1, this.range,
+    this.unique = false});
+  @override
+  final int max;
+  @override
+  final ({int? min, int? max})? range;
+  @override
+  final bool unique;
+  @override
+  List<int> freezeValues(List<Object> values) => List.unmodifiable(values.cast<int>());
+}
+
+final class _DefaultedRepeatedIntPositional extends DefaultedPositional<List<int>>
+    with NumericValueRangeValidated<int>, PositionalUniqueness
+    implements RepeatedPositionalDefinition, DefaultValue<List<int>> {
+  const new(super.name, {super.description, this.max = 1, this.range,
+    this.unique = false, required this.defaultValue});
+  @override
+  final int max;
+  @override
+  final ({int? min, int? max})? range;
+  @override
+  final bool unique;
+  @override
+  final List<int> defaultValue;
+  @override
+  List<int> freezeValues(List<Object> values) => List.unmodifiable(values.cast<int>());
+}
+
+/// A finite immutable decimal list using [DoublePositional]'s validation rules.
+///
+/// [max] limits token count; [range] and [step] constrain each assigned value.
+/// Defaults and supplied values follow the same finite, range, step and
+/// [unique] rules. See [RepeatedPositional] for structural allocation.
+final class RepeatedDoublePositional extends RepeatedPositional<double>
+    with NumericValueRangeValidated<double>, NumericStepValidated, PositionalUniqueness {
+  const new(super.name, {super.description, super.max = 1, this.range,
+    this.step, this.unique = false});
+
+  /// Declares an explicitly required decimal list.
+  static RepeatedPositional<double> required(String name, {String? description,
+    int max = 1, ({double? min, double? max})? range, double? step, bool unique = false,
+  }) => RepeatedDoublePositional(name, description: description, max: max,
+      range: range, step: step, unique: unique);
+
+  /// Declares a decimal list that reads as null when omitted.
+  static OptionalPositional<List<double>> optional(String name, {String? description,
+    int max = 1, ({double? min, double? max})? range, double? step, bool unique = false,
+  }) => _OptionalRepeatedDoublePositional(name, description: description, max: max,
+      range: range, step: step, unique: unique);
+
+  /// Declares an immutable fallback; explicit values replace the entire list.
+  ///
+  /// Defaults must fit [max] and obey [range], [step] and [unique].
+  static DefaultedPositional<List<double>> withDefault(String name, {String? description,
+    int max = 1, ({double? min, double? max})? range, double? step, bool unique = false,
+    required List<double> defaultValue,
+  }) => _DefaultedRepeatedDoublePositional(name, description: description, max: max,
+      range: range, step: step, unique: unique, defaultValue: defaultValue);
+
+  @override
+  final ({double? min, double? max})? range;
+  @override
+  final double? step;
+  @override
+  final bool unique;
+}
+
+final class _OptionalRepeatedDoublePositional extends OptionalPositional<List<double>>
+    with NumericValueRangeValidated<double>, NumericStepValidated, PositionalUniqueness
+    implements RepeatedPositionalDefinition {
+  const new(super.name, {super.description, this.max = 1, this.range,
+    this.step, this.unique = false});
+  @override
+  final int max;
+  @override
+  final ({double? min, double? max})? range;
+  @override
+  final double? step;
+  @override
+  final bool unique;
+  @override
+  List<double> freezeValues(List<Object> values) => List.unmodifiable(values.cast<double>());
+}
+
+final class _DefaultedRepeatedDoublePositional extends DefaultedPositional<List<double>>
+    with NumericValueRangeValidated<double>, NumericStepValidated, PositionalUniqueness
+    implements RepeatedPositionalDefinition, DefaultValue<List<double>> {
+  const new(super.name, {super.description, this.max = 1, this.range,
+    this.step, this.unique = false, required this.defaultValue});
+  @override
+  final int max;
+  @override
+  final ({double? min, double? max})? range;
+  @override
+  final double? step;
+  @override
+  final bool unique;
+  @override
+  final List<double> defaultValue;
+  @override
+  List<double> freezeValues(List<Object> values) => List.unmodifiable(values.cast<double>());
 }
 
 /// A required file path, preserved exactly like [FilePathOption].

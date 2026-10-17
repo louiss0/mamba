@@ -99,7 +99,9 @@ typedef RegistryOption = ({
 /// redacted as `[URL]`. `valueType` uses the same kinds as [RegistryOption].
 /// `suffixes` restricts file acceptance and completion; `unique` marks exact-text
 /// duplicate rejection for repeated typed paths/URLs. `allowedSchemes` has the
-/// same immutable optional URL restriction as [RegistryOption].
+/// same immutable optional URL restriction as [RegistryOption]. Numeric `range`
+/// holds inclusive value bounds independently of token-count `max`; `step` is
+/// the finite decimal increment anchored at the range minimum.
 typedef RegistryPositional = ({
   String name,
   bool required,
@@ -108,6 +110,8 @@ typedef RegistryPositional = ({
   String? defaultValue,
   bool? repeatable,
   int? max,
+  ({num? min, num? max})? range,
+  double? step,
   String? pattern,
   String valueType,
   List<String>? allowedSchemes,
@@ -224,10 +228,10 @@ RegistryValueKind valueKindOf(InputDefinition input) {
   if (input is PathValidated) return RegistryValueKind.path;
   if (input is UrlValidated) return RegistryValueKind.url;
   if (input is ChoiceValidated) return RegistryValueKind.choice;
-  if (input is AccessorIntOption || input is NumericRangeValidated<int>) {
+  if (input is AccessorIntOption || input is NumericValueRangeValidated<int>) {
     return RegistryValueKind.integer;
   }
-  if (input is AccessorDoubleOption || input is NumericRangeValidated<double>) {
+  if (input is AccessorDoubleOption || input is NumericValueRangeValidated<double>) {
     return RegistryValueKind.decimal;
   }
   return RegistryValueKind.string;
@@ -998,6 +1002,13 @@ final class CommandRegistry {
       _rejectReservedSpelling(input);
       final short = _shortOf(input);
       if (short == null) continue;
+      if (RegExp(r'^[0-9]$').hasMatch(short) &&
+          [...mandatoryPositionals, ...discretionaryPositionals]
+              .any((positional) => positional is NumericValueRangeValidated)) {
+        throw MambaRegistryError(
+          'Digit short alias -$short conflicts with numeric positionals in $name.',
+        );
+      }
       final previous = shorts[short];
       if (previous != null) {
         throw MambaRegistryError(
@@ -1213,8 +1224,8 @@ final class CommandRegistry {
     final choice = input is ChoiceValidated
         ? (input as ChoiceValidated).choices.cast<Enum>()
         : null;
-    final range = input is NumericRangeValidated
-        ? input as NumericRangeValidated
+    final range = input is NumericValueRangeValidated
+        ? (input as NumericValueRangeValidated).range
         : null;
     return (
       name: input.name,
@@ -1301,6 +1312,12 @@ final class CommandRegistry {
       max: input is RepeatedPositionalDefinition
           ? (input as RepeatedPositionalDefinition).max
           : null,
+      range: input is NumericValueRangeValidated
+          ? (input as NumericValueRangeValidated).range
+          : null,
+      step: input is NumericStepValidated
+          ? (input as NumericStepValidated).step
+          : null,
       pattern: input.regex.pattern,
     );
   }
@@ -1343,11 +1360,11 @@ final class CommandRegistry {
           pattern: input is RegExpValidated
               ? (input as RegExpValidated).regex.pattern
               : null,
-          min: input is NumericRangeValidated
-              ? (input as NumericRangeValidated).min
+          min: input is NumericValueRangeValidated
+              ? (input as NumericValueRangeValidated).range?.min
               : null,
-          max: input is NumericRangeValidated
-              ? (input as NumericRangeValidated).max
+          max: input is NumericValueRangeValidated
+              ? (input as NumericValueRangeValidated).range?.max
               : null,
           step: input is NumericStepValidated
               ? (input as NumericStepValidated).step
@@ -1583,13 +1600,13 @@ final class CommandRegistry {
           'Suffix filters for ${input.name} must start with a leading dot followed by a nonempty literal suffix using letters, digits, dots, underscores, plus or minus.',
         );
       }
-      if (input is NumericRangeValidated) {
-        final range = input as NumericRangeValidated;
-        if ((range.min != null && !range.min!.isFinite) ||
-            (range.max != null && !range.max!.isFinite)) {
+      if (input is NumericValueRangeValidated) {
+        final range = (input as NumericValueRangeValidated).range;
+        if ((range?.min != null && !range!.min!.isFinite) ||
+            (range?.max != null && !range!.max!.isFinite)) {
           throw MambaRegistryError('Bounds must be finite for ${input.name}.');
         }
-        if (range.min != null && range.max != null && range.min! > range.max!) {
+        if (range?.min != null && range?.max != null && range!.min! > range.max!) {
           throw MambaRegistryError(
             'Minimum must not exceed maximum for ${input.name}.',
           );
@@ -1604,8 +1621,8 @@ final class CommandRegistry {
               'Step must be finite and positive for ${input.name}.',
             );
           }
-          final range = input as NumericRangeValidated;
-          if (range.min == null || range.max == null) {
+          final range = (input as NumericValueRangeValidated).range;
+          if (range?.min == null || range?.max == null) {
             throw MambaRegistryError(
               'Stepped doubles require both finite bounds for ${input.name}.',
             );
@@ -1617,7 +1634,8 @@ final class CommandRegistry {
         final defaults = defaulted.defaultValue is List
             ? defaulted.defaultValue as List
             : [defaulted.defaultValue];
-        if ((input is PathValidated || input is UrlValidated) &&
+        if ((input is PathValidated || input is UrlValidated ||
+                input is NumericValueRangeValidated) &&
             ((input is RepeatableOptionDefinition && input.unique) ||
                 (input is PositionalUniqueness &&
                     (input as PositionalUniqueness).unique)) &&
@@ -1644,6 +1662,7 @@ final class CommandRegistry {
           }
           if (input is RegExpValidated &&
               input is! ChoiceValidated &&
+              input is! NumericValueRangeValidated &&
               input is! UrlValidated &&
               (value is! String ||
                   !validation.matchesEntireValue(
@@ -1667,15 +1686,15 @@ final class CommandRegistry {
             );
           }
           if (input is NumericStepValidated &&
-              input is NumericRangeValidated &&
+              input is NumericValueRangeValidated &&
               value is num) {
             final stepped = input as NumericStepValidated;
-            final range = input as NumericRangeValidated;
+            final range = (input as NumericValueRangeValidated).range;
             if (stepped.step != null &&
-                range.min != null &&
+                range?.min != null &&
                 !validation.followsNumericStep(
                   value,
-                  range.min!,
+                  range!.min!,
                   stepped.step!,
                 )) {
               throw MambaRegistryError(
@@ -1683,10 +1702,10 @@ final class CommandRegistry {
               );
             }
           }
-          if (input is NumericRangeValidated && value is num) {
-            final range = input as NumericRangeValidated;
-            final min = range.min;
-            final max = range.max;
+          if (input is NumericValueRangeValidated && value is num) {
+            final range = (input as NumericValueRangeValidated).range;
+            final min = range?.min;
+            final max = range?.max;
             if ((min != null && value < min) || (max != null && value > max)) {
               throw MambaRegistryError(
                 'Default value is outside the range for ${input.name}.',

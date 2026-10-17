@@ -127,6 +127,76 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('Numeric positional allocation', () {
+    test('assigned numeric values fail without content-driven reallocation', () {
+      const values = RepeatedDoublePositional('values', max: 3,
+        range: (min: -1, max: 1), step: 0.5);
+      const tail = NormalPositional('tail');
+      final subject = parser(mandatory: [values, tail]);
+      final result = subject.parse(['-0.5', '0.5', 'end']);
+      expect(result.$2(values), [-0.5, 0.5]);
+      expect(result.$2(tail), 'end');
+      for (final argv in [
+        ['-2', 'end'], ['0.25', 'end'], ['text', '0.5', 'end'],
+        ['NaN', 'end'], ['Infinity', 'end'], ['1e2', 'end'], ['.5', 'end'],
+      ]) {
+        expect(() => subject.parse(argv), throwsA(isA<MambaParseException>()), reason: '$argv');
+      }
+      expect(() => subject.parse(['end']), throwsA(isA<MambaParseException>()));
+    });
+
+    test('negative tokens obey declaration order even before a string slot', () {
+      const first = NormalPositional('first');
+      const count = IntPositional('count');
+      final result = parser(mandatory: [first, count]).parse(['-7', '2']);
+      expect(result.$2(first), '-7');
+      expect(result.$2(count), 2);
+    });
+
+    test('repeated maxima, uniqueness and malformed integer syntax are enforced', () {
+      const counts = RepeatedIntPositional('counts', max: 2, unique: true);
+      final subject = parser(mandatory: [counts]);
+      for (final argv in [
+        <String>[], ['1', '1'], ['1', '2', '3'], ['0x10'], ['1.0'],
+        ['1e2'], ['--2'], [' 2'], ['2x'],
+      ]) {
+        expect(() => subject.parse(argv), throwsA(isA<MambaParseException>()), reason: '$argv');
+      }
+      const ratios = RepeatedDoublePositional('ratios', max: 2, unique: true);
+      expect(() => parser(mandatory: [ratios]).parse(['1', '1.0']),
+        throwsA(isA<MambaParseException>()));
+      final overflow = '${'9' * 400}.0';
+      expect(() => parser(mandatory: [ratios]).parse([overflow]),
+        throwsA(isA<MambaParseException>()));
+    });
+
+    test('raw trailing numbers never fill required, optional or defaulted slots', () {
+      const required = IntPositional('required');
+      final optional = DoublePositional.optional('optional');
+      final defaulted = RepeatedIntPositional.withDefault('counts',
+        max: 2, defaultValue: [3]);
+      expect(() => parser(mandatory: [required]).parse(['--', '-2']),
+        throwsA(isA<MambaParseException>()));
+      final result = parser(discretionary: [optional, defaulted])
+        .parse(['--', '-2', '0.5']);
+      expect(result.$2(optional), isNull);
+      expect(result.$2(defaulted), [3]);
+      expect(result.$3, ['-2', '0.5']);
+    });
+    test('bare negative spellings are lexical candidates, not short bundles', () {
+      const count = IntPositional('count');
+      const ratio = DoublePositional('ratio');
+      final subject = parser(mandatory: [count, ratio]);
+      final result = subject.parse(['-12', '-0.25']);
+      expect(result.$2(count), -12);
+      expect(result.$2(ratio), -0.25);
+      for (final malformed in ['-file.txt', '-1e2', '-0x10', '-.5', '-2.']) {
+        expect(() => subject.parse([malformed, '1']),
+          throwsA(isA<MambaParseException>()));
+      }
+    });
+  });
+
   group('command-first local inputs', () {
     test('ancestor locals never apply to descendants but root and propagated inputs do', () {
       final local = BooleanFlag('local');

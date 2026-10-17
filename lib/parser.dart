@@ -284,6 +284,11 @@ final class Parser {
         }
         continue;
       }
+      if (token.startsWith('-') &&
+          _isNumericPositionalCandidate(registry, token)) {
+        positionals.add(token);
+        continue;
+      }
       if (token.startsWith('-') && token.length > 1) {
         final (short, inline) = InvocationSyntax.split(token.substring(1));
         if (short.isEmpty) {
@@ -383,6 +388,20 @@ final class Parser {
       help: help,
       version: version,
     );
+  }
+
+  // Ownership is lexical, independent of range, step and content validation.
+  // Once collected, a token is allocated structurally like every positional.
+  bool _isNumericPositionalCandidate(CommandRegistry registry, String token) {
+    final declarations = [
+      ...registry.mandatoryPositionals,
+      ...registry.discretionaryPositionals,
+    ];
+    return declarations.any((input) => switch (valueKindOf(input)) {
+      RegistryValueKind.integer => _matches(AccessorIntOption.syntax, token),
+      RegistryValueKind.decimal => _matches(AccessorDoubleOption.syntax, token),
+      _ => false,
+    });
   }
 
   ValueOf _valueReader(Map<Object, Object?> values, Iterable<Object> known) {
@@ -527,17 +546,17 @@ final class Parser {
       );
     }
     _range(input, parsed);
-    if (input is NumericStepValidated && input is NumericRangeValidated) {
+    if (input is NumericStepValidated && input is NumericValueRangeValidated) {
       final stepped = input as NumericStepValidated;
-      final range = input as NumericRangeValidated;
-      if (stepped.step != null && range.min != null) {
+      final range = (input as NumericValueRangeValidated).range;
+      if (stepped.step != null && range?.min != null) {
         if (!validation.followsNumericStep(
           parsed,
-          range.min as num,
+          range!.min as num,
           stepped.step!,
         )) {
           throw MambaParseException(
-            'Option --${input.name} must increment by ${stepped.step} from ${range.min} to ${range.max} (received $parsed).',
+            '${input is Positional ? 'Positional ${input.name}' : 'Option --${input.name}'} must increment by ${stepped.step} from ${range.min} to ${range.max} (received $parsed).',
           );
         }
       }
@@ -546,13 +565,13 @@ final class Parser {
   }
 
   void _range(InputDefinition input, num value) {
-    if (input is NumericRangeValidated) {
-      final range = input as NumericRangeValidated;
-      final min = range.min;
-      final max = range.max;
+    if (input is NumericValueRangeValidated) {
+      final range = (input as NumericValueRangeValidated).range;
+      final min = range?.min;
+      final max = range?.max;
       if ((min != null && value < min) || (max != null && value > max)) {
         throw MambaParseException(
-          'Option --${input.name} is outside its accepted range.',
+          '${input is Positional ? 'Positional ${input.name}' : 'Option --${input.name}'} is outside its accepted range.',
         );
       }
     }

@@ -84,6 +84,21 @@ final class Persistent extends GroupCommand with PersistentHookRunner {
   }
 }
 
+final class NumericReadCommand extends Command {
+  new() : super(mandatoryPositionals: [counts, ratio],
+    discretionaryPositionals: [scale]);
+  static const counts = RepeatedIntPositional('counts', max: 3);
+  static const ratio = DoublePositional('ratio', range: (min: -1, max: 1), step: 0.5);
+  static final scale = IntPositional.withDefault('scale', defaultValue: 2);
+  @override
+  String get name => 'numbers';
+  @override
+  String get shortDescription => 'Read numeric positionals.';
+  @override
+  String run(ValueOf valueOf, List<String> args) =>
+    '${valueOf(counts)}:${valueOf(ratio)}:${valueOf(scale)}:$args';
+}
+
 final _contextValue = MambaContextKey<String>();
 
 final class ContextReader extends Command with HookRunner {
@@ -459,6 +474,18 @@ Future<String> _productionHelp(
 }
 
 void main() {
+  group('Numeric positional execution', () {
+    test('fake execution preserves default routing, reservation and raw trailing args', () async {
+      final fake = Executor('tool', 'Tool.', '1.0.0', [NumericReadCommand()],
+        defaultCommandPath: ['numbers']).fake();
+      final result = await fake.execute(['-2', '3', '-0.5', '--', '99']);
+      expect(result, isA<MambaSuccessResult>().having((value) => value.output,
+        'typed output', '[-2, 3]:-0.5:2:[99]'));
+      final rejected = await fake.execute(['numbers', '1', '0.25']);
+      expect(rejected, isA<MambaFailureResult>());
+    });
+  });
+
   group('help presentation boundary', () {
     test(
       'system detection falls back when terminal dimensions are unavailable',
