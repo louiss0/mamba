@@ -127,6 +127,72 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('shared supply characterization', () {
+    test(
+      'resolution and parsing preserve command-shaped values and first equals',
+      () {
+        final label = StringOption('label', short: 's');
+        final subject = parser(
+          options: [label],
+          commands: [TestCommand('command', 'A command.')],
+        );
+        final separate = subject.parse(['--label', 'command']);
+        expect(separate.$1, isEmpty);
+        expect(separate.$2(label), 'command');
+        expect(subject.parse(['-s=a=b']).$2(label), 'a=b');
+        expect(subject.parse(['--label=']).$2(label), '');
+      },
+    );
+
+    test(
+      'flags counts accessors negatives controls and delimiter keep ownership',
+      () {
+        final count = CountFlag('count', short: 'c');
+        final cache = BooleanFlag('cache', short: 'C', negatable: true);
+        final number = IntOption('number', short: 'n');
+        final leaf = AccessorStringOption('leaf');
+        final subject = parser(
+          flags: [count, cache],
+          options: [number],
+          accessors: [
+            AccessorListOption('config', [leaf]),
+          ],
+        );
+        final result = subject.parse([
+          '-ccC',
+          '--no-cache',
+          '-n',
+          '-12',
+          '--config.leaf=a=b',
+          '--',
+          '--help',
+        ]);
+        expect(result.$2(count), 2);
+        expect(result.$2(cache), isFalse);
+        expect(result.$2(number), -12);
+        expect(result.$2(leaf), 'a=b');
+        expect(result.$3, ['--help']);
+        expect(result.help, isFalse);
+        expect(subject.parse(['-ch']).help, isTrue);
+      },
+    );
+
+    test(
+      'unsupported bundle separate and dash-leading text remain rejected',
+      () {
+        final subject = parser(flags: [_trace], options: [_output]);
+        expect(
+          () => subject.parse(['-to', 'value']),
+          throwsA(isA<MambaParseException>()),
+        );
+        expect(
+          () => subject.parse(['--output', '-literal']),
+          throwsA(isA<MambaParseException>()),
+        );
+        expect(subject.parse(['-to=value']).$2(_output), 'value');
+      },
+    );
+  });
   group('whole-value regex validation', () {
     test(
       'whole-value alternatives apply to every regex-bearing input seam',

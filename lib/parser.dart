@@ -2,6 +2,7 @@ import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
+import 'package:mamba/src/invocation_syntax.dart';
 import 'package:mamba/src/suggestion.dart' as suggestion;
 import 'package:mamba/src/choice_spelling.dart';
 
@@ -67,27 +68,16 @@ final class Parser {
   ];
 
   /// Whether [token] is exactly `--help` or `-h`.
-  static bool isHelp(String token) =>
-      token == '--$_helpName' || token == '-$_helpShort';
+  static bool isHelp(String token) => InvocationSyntax.isHelp(token);
 
   /// Whether [token] is exactly `--version` or `-v`.
-  static bool isVersion(String token) =>
-      token == '--$_versionName' || token == '-$_versionShort';
+  static bool isVersion(String token) => InvocationSyntax.isVersion(token);
 
   /// Whether [token] names or contains a help/version control spelling.
   ///
   /// This lexical check does not validate a short bundle or establish whether
   /// another input owns the token as a value. Use [parse] for actual validation.
-  static bool isControl(String token) =>
-      isHelp(token) || isVersion(token) || _clusteredControl(token);
-
-  static bool _clusteredControl(String token) {
-    if (!token.startsWith('-') || token.startsWith('--') || token == '-') {
-      return false;
-    }
-    final letters = token.substring(1).split('=').first;
-    return letters.contains(_helpShort) || letters.contains(_versionShort);
-  }
+  static bool isControl(String token) => InvocationSyntax.isControl(token);
 
   /// Resolves command tokens while skipping values owned by applicable inputs.
   ///
@@ -157,61 +147,7 @@ final class Parser {
     CommandRegistry registry,
     String token, {
     String? next,
-  }) {
-    if (isControl(token)) return 1;
-    final inputs = <InputDefinition>[
-      ...registry.applicableOptions,
-      for (final group in registry.pairedOptionGroups) ...group.options,
-      for (final group in registry.selectedOptions) ...group.options,
-    ];
-    int width(InputDefinition input) {
-      if (next == null) return 2;
-      final numeric =
-          input is NumericRangeValidated ||
-          input is AccessorIntOption ||
-          input is AccessorDoubleOption;
-      final belongsToInput =
-          next != '--' &&
-          (!next.startsWith('-') ||
-              next == '-' ||
-              (numeric && RegExp(r'^-[0-9]').hasMatch(next)));
-      return belongsToInput ? 2 : 1;
-    }
-
-    if (token.startsWith('--')) {
-      final name = token.substring(2).split('=').first;
-      final input =
-          inputs.where((input) => input.name == name).firstOrNull ??
-          _accessorFor(name, registry.applicableAccessors);
-      if (input != null) return token.contains('=') ? 1 : width(input);
-      if (registry.applicableFlags.any(
-        (flag) =>
-            flag.name == name ||
-            (flag is BooleanFlag &&
-                flag.negatable &&
-                name == 'no-${flag.name}'),
-      )) {
-        return 1;
-      }
-    }
-    if (token.startsWith('-') && token.length > 1) {
-      final short = token.substring(1).split('=').first;
-      if (token.contains('=')) return 1;
-      final input = inputs
-          .where((input) => _shortOf(input) == short)
-          .firstOrNull;
-      if (input != null) return width(input);
-      if (short
-          .split('')
-          .every(
-            (letter) =>
-                registry.applicableFlags.any((flag) => flag.short == letter),
-          )) {
-        return 1;
-      }
-    }
-    return null;
-  }
+  }) => InvocationSyntax.tokenLength(registry, token, next: next);
 
   /// Reads [tokens] against the resolved registry and returns typed values.
   ///
@@ -251,11 +187,7 @@ final class Parser {
     var help = false;
     var version = false;
     final consumed = <int>{};
-    final optionInputs = [
-      ...registry.applicableOptions,
-      for (final group in registry.pairedOptionGroups) ...group.options,
-      for (final group in registry.selectedOptions) ...group.options,
-    ];
+    final optionInputs = InvocationSyntax.options(registry);
     for (var index = 0; index < tokens.length; index++) {
       if (consumed.contains(index) || resolution.tokenIndices.contains(index)) {
         continue;
@@ -275,11 +207,14 @@ final class Parser {
       }
       if ((help || version) && !isControl(token)) continue;
       if (token.startsWith('--') && token.length > 2) {
-        final (name, inline) = _split(token.substring(2));
+        final (name, inline) = InvocationSyntax.split(token.substring(2));
         if (name == _helpName || name == _versionName) {
           throw MambaParseException('Flag --$name does not accept a value');
         }
-        final accessor = _accessorFor(name, registry.applicableAccessors);
+        final accessor = InvocationSyntax.accessorFor(
+          name,
+          registry.applicableAccessors,
+        );
         if (accessor != null) {
           values[accessor] = _parseValue(
             accessor,
@@ -327,7 +262,7 @@ final class Parser {
         continue;
       }
       if (token.startsWith('-') && token.length > 1) {
-        final (short, inline) = _split(token.substring(1));
+        final (short, inline) = InvocationSyntax.split(token.substring(1));
         if (short.isEmpty) {
           throw MambaParseException(
             'An attached value requires a short option name.',
@@ -336,11 +271,14 @@ final class Parser {
         final letters = short.split('');
         for (final (letterIndex, letter) in letters.indexed) {
           final input = optionInputs
-              .where((item) => _shortOf(item) == letter)
+              .where((item) => InvocationSyntax.shortOf(item) == letter)
               .firstOrNull;
           if (input != null) {
-            if (letterIndex != letters.length - 1 ||
-                (letters.length > 1 && inline == null)) {
+            if (!InvocationSyntax.supportsBundleValue(
+              letterIndex,
+              letters.length,
+              inline,
+            )) {
               throw MambaParseException(
                 'A bundled value option must be final and use equals-attached supply.',
               );
@@ -431,13 +369,6 @@ final class Parser {
     return valueOf;
   }
 
-  (String, String?) _split(String token) {
-    final index = token.indexOf('=');
-    return index < 0
-        ? (token, null)
-        : (token.substring(0, index), token.substring(index + 1));
-  }
-
   String _takeValue(
     List<String> tokens,
     int index,
@@ -451,14 +382,7 @@ final class Parser {
       throw MambaParseException('Option --$name requires a value');
     }
     final value = tokens[index + 1];
-    final numeric =
-        input is NumericRangeValidated ||
-        input is AccessorIntOption ||
-        input is AccessorDoubleOption;
-    if (value == '--' ||
-        (value.startsWith('-') &&
-            value != '-' &&
-            !(numeric && RegExp(r'^-[0-9]').hasMatch(value)))) {
+    if (!InvocationSyntax.ownsSeparateValue(input, value)) {
       throw MambaParseException('Option --$name requires a value');
     }
     consumed.add(index + 1);
@@ -948,20 +872,6 @@ final class Parser {
     }
   }
 
-  static AccessorPrimitiveOption<Object?>? _accessorFor(
-    String path,
-    List<AccessorListOption> roots,
-  ) {
-    AccessorOption? current = roots
-        .where((item) => item.name == path.split('.').first)
-        .firstOrNull;
-    for (final part in path.split('.').skip(1)) {
-      if (current is! AccessorListOption) return null;
-      current = current.options.where((item) => item.name == part).firstOrNull;
-    }
-    return current is AccessorPrimitiveOption ? current : null;
-  }
-
   Iterable<Object> _knownInputs(CommandRegistry registry) sync* {
     final known = <InputDefinition>[];
     yield* registry.inputLineage.keys;
@@ -989,7 +899,4 @@ final class Parser {
     }
     yield* known;
   }
-
-  static String? _shortOf(InputDefinition input) =>
-      input is Option ? input.short : (input as PairOption).short;
 }
