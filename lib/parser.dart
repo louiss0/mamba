@@ -182,6 +182,7 @@ final class Parser {
         ? resolution.registry
         : _registry.descendant(defaultPath);
     final values = <Object, Object?>{};
+    final flagPolarities = <BooleanFlag, Set<bool>>{};
     final positionals = <String>[];
     final trailing = <String>[];
     var help = false;
@@ -255,7 +256,9 @@ final class Parser {
           throw MambaParseException('Flag --$name does not accept a value');
         }
         if (flag is BooleanFlag) {
-          values[flag] = name == 'no-${flag.name}' ? false : true;
+          final positive = name != 'no-${flag.name}';
+          (flagPolarities[flag] ??= {}).add(positive);
+          values[flag] = positive;
         } else if (flag is CountFlag) {
           values[flag] = ((values[flag] as int?) ?? 0) + 1;
         }
@@ -313,7 +316,10 @@ final class Parser {
               '${_shortInventory(registry)}',
             );
           }
-          if (flag is BooleanFlag) values[flag] = true;
+          if (flag is BooleanFlag) {
+            (flagPolarities[flag] ??= {}).add(true);
+            values[flag] = true;
+          }
           if (flag is CountFlag) {
             values[flag] = ((values[flag] as int?) ?? 0) + 1;
           }
@@ -326,7 +332,7 @@ final class Parser {
       final occurrences = values.keys.toSet();
       _addDefaults(registry, values);
       _validateRequired(registry, values);
-      _validateConflicts(registry, occurrences);
+      _validateConflicts(registry, occurrences, flagPolarities);
       _validateGroups(registry, values);
       _parsePositionals(registry, positionals, values);
       _validateVariadic(registry.variadic, trailing);
@@ -620,7 +626,18 @@ final class Parser {
     }
   }
 
-  void _validateConflicts(CommandRegistry registry, Set<Object> occurrences) {
+  void _validateConflicts(
+    CommandRegistry registry,
+    Set<Object> occurrences,
+    Map<BooleanFlag, Set<bool>> flagPolarities,
+  ) {
+    for (final entry in flagPolarities.entries) {
+      if (entry.key.negatable && entry.value.length > 1) {
+        throw MambaParseException(
+          'Input --${entry.key.name} conflicts with --no-${entry.key.name}.',
+        );
+      }
+    }
     for (final entry in registry.conflicts.entries) {
       final key = registry.conflictInput(entry.key)!;
       if (!occurrences.contains(key)) continue;
