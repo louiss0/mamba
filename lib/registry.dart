@@ -560,6 +560,16 @@ final class CommandRegistry {
     InputDefinition endpoint(String name, String role) {
       final input = conflictInput(name);
       if (input == null) {
+        if (applicableFlags.any(
+          (flag) =>
+              flag is BooleanFlag &&
+              flag.negatable &&
+              name == 'no-${flag.name}',
+        )) {
+          throw MambaRegistryError(
+            'Conflict $role $name names a generated negative spelling; positive/negative exclusion is automatic. Declare ordinary conflicts against the positive flag name.',
+          );
+        }
         throw MambaRegistryError(
           'Conflict $role $name is not a registered ordinary input.',
         );
@@ -906,6 +916,13 @@ final class CommandRegistry {
   void _validateEffectiveSpellings() {
     // Computing lineage also checks that every override preserves retained types.
     inputLineage;
+    for (final flag in applicableFlags) {
+      if (applicableFlags.any((other) => other.name == 'no-${flag.name}')) {
+        throw MambaRegistryError(
+          'Flags --${flag.name} and --no-${flag.name} cannot be separately declared; use a single positive boolean declaration with negation enabled.',
+        );
+      }
+    }
     final shorts = <String, String>{};
     final longs = <String, String>{};
     void claim(String spelling, String owner) {

@@ -127,6 +127,113 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('negatable flag occurrences', () {
+    test(
+      'literal negative flag is true and generates no additional spelling',
+      () {
+        final literal = BooleanFlag('no-cache');
+        final p = parser(flags: [literal]);
+        expect(p.parse(['--no-cache']).$2(literal), isTrue);
+        expect(
+          () => p.parse(['--no-no-cache']),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+
+    test('repeated polarities and defaults do not conflict', () {
+      final cache = BooleanFlag(
+        'cache',
+        short: 'c',
+        negatable: true,
+        defaultValue: true,
+      );
+      final p = parser(flags: [cache]);
+      expect(p.parse([]).$2(cache), isTrue);
+      expect(p.parse(['--no-cache', '--no-cache']).$2(cache), isFalse);
+      expect(p.parse(['--cache', '-cc']).$2(cache), isTrue);
+    });
+
+    test(
+      'ordinary conflicts apply to either explicit polarity, not defaults',
+      () {
+        final cache = BooleanFlag('cache', negatable: true, defaultValue: true);
+        final quiet = BooleanFlag('quiet');
+        final graph = {
+          'cache': ['quiet'],
+        };
+        final p = parser(flags: [cache, quiet], conflicts: graph);
+        expect(p.parse(['--quiet']).$2(cache), isTrue);
+        for (final polarity in ['--cache', '--no-cache']) {
+          expect(
+            () => p.parse([polarity, '--quiet']),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+        expect(graph, {
+          'cache': ['quiet'],
+        });
+      },
+    );
+
+    test('propagated overrides enforce polarity and retain handle values', () {
+      final parent = BooleanFlag('cache', short: 'c', negatable: true);
+      final child = BooleanFlag('cache', short: 'k', negatable: true);
+      final p = parser(
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand('run', 'Run.', flags: [child]),
+            ],
+            'Group.',
+            propagatedFlags: [parent],
+          ),
+        ],
+      );
+      final result = p.parse(['group', 'run', '--no-cache']);
+      expect(result.$2(parent), isFalse);
+      expect(result.$2(child), isFalse);
+      expect(
+        () => p.parse(['group', '--cache', 'run', '--no-cache']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(
+        () => p.parse(['group', 'run', '--no-cache', '-k']),
+        throwsA(isA<MambaParseException>()),
+      );
+    });
+    test(
+      'opposite explicit polarities conflict including aliases and bundles',
+      () {
+        final cache = BooleanFlag('cache', short: 'c', negatable: true);
+        final p = parser(
+          flags: [
+            cache,
+            BooleanFlag('quiet', short: 'q'),
+          ],
+        );
+        for (final args in [
+          ['--cache', '--no-cache'],
+          ['--no-cache', '--cache'],
+          ['-c', '--no-cache'],
+          ['--no-cache', '-qc'],
+        ]) {
+          expect(
+            () => p.parse(args),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.message,
+                'polarity conflict',
+                contains('conflicts'),
+              ),
+            ),
+            reason: '$args',
+          );
+        }
+      },
+    );
+  });
   group('whole-value regex validation', () {
     test(
       'whole-value alternatives apply to every regex-bearing input seam',
