@@ -9,8 +9,15 @@ import 'package:yaml_writer/yaml_writer.dart';
 
 List<String> _stringList(List<String>? values) => values ?? const [];
 
+// Accepted spellings remain available to routing and registry metadata.
 List<String> _aliasNames(List<Alias>? aliases) => [
   for (final alias in aliases ?? const <Alias>[]) alias.name,
+];
+
+// Candidates teach new invocations only the spellings still recommended.
+List<String> _offeredAliasNames(List<Alias>? aliases) => [
+  for (final alias in aliases ?? const <Alias>[])
+    if (!alias.deprecated) alias.name,
 ];
 
 List<T> _mergeNamed<T>(List<T> inputs, String Function(T) getName) => [
@@ -621,7 +628,7 @@ _mamba_filter_option() {
     if (commands == null) return const [];
     return [
       '${indent}_mamba_filter "\$current" ${[
-        for (final child in commands) ...[_quote(child.name), for (final alias in _aliasNames(child.aliases)) _quote(alias)],
+        for (final child in commands) ...[_quote(child.name), for (final alias in _offeredAliasNames(child.aliases)) _quote(alias)],
       ].join(' ')}',
     ];
   }
@@ -959,7 +966,7 @@ final class ToZshCompletionConverter extends RegistryRecordConverter {
     final description = _escape((command.description).split('\n').first);
     return [
       "        '${_escape(command.name)}:$description'",
-      for (final alias in _aliasNames(command.aliases))
+      for (final alias in _offeredAliasNames(command.aliases))
         "        '${_escape(alias)}:Alias for ${_escape(command.name)}'",
     ];
   }
@@ -1341,7 +1348,7 @@ end''';
     if (children == null) return;
     final childCondition = _helperCondition('__mamba_selecting_child', specs);
     for (final child in children) {
-      final names = [child.name, ..._aliasNames(child.aliases)];
+      final names = [child.name, ..._offeredAliasNames(child.aliases)];
       lines.add(
         "complete -c ${_quoteBare(path.first)}${_conditionArgument(childCondition)} -f -a ${_quote(names.join(' '))} -d ${_quote(_summary(child.description))}",
       );
@@ -1601,6 +1608,7 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
   Map<String, Object> _commandBody(
     RegistryCommand command, {
     required bool isRoot,
+    bool includeAliases = true,
   }) {
     final flagEntries = <String, Object>{};
     final persistentEntries = <String, Object>{};
@@ -1784,7 +1792,9 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
 
     final body = <String, Object>{'description': command.description};
     final aliases = command.aliases;
-    if (aliases != null) body['aliases'] = _aliasNames(aliases);
+    if (includeAliases && aliases != null) {
+      body['aliases'] = _offeredAliasNames(aliases);
+    }
     if (flagEntries.isNotEmpty) body['flags'] = flagEntries;
     if (persistentEntries.isNotEmpty) {
       body['persistentflags'] = persistentEntries;
@@ -1796,8 +1806,18 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
     final commands = command.commands;
     if (commands != null) {
       body['commands'] = [
-        for (final child in commands)
+        for (final child in commands) ...[
           {'name': _commandName(child), ..._commandBody(child, isRoot: false)},
+          // Carapace specs map to Cobra commands: hidden siblings preserve old
+          // paths and their input/child completion without offering the alias.
+          for (final alias in child.aliases ?? const <Alias>[])
+            if (alias.deprecated)
+              {
+                'name': alias.name,
+                ..._commandBody(child, isRoot: false, includeAliases: false),
+                'hidden': true,
+              },
+        ],
       ];
     }
     return body;
@@ -2197,14 +2217,16 @@ final class ToPowerShellCompletionConverter extends RegistryRecordConverter {
           '    [PSCustomObject]@{'
           ' Name = ${_psQuote(entry.name)};'
           ' Canonical = ${_psQuote(entry.name)};'
+          ' Deprecated = \$false;'
           ' Description = ${_psQuoteOrNull(description)}'
           ' }',
         );
-        for (final alias in _aliasNames(child.aliases)) {
+        for (final alias in child.aliases ?? const <Alias>[]) {
           entries.add(
             '    [PSCustomObject]@{'
-            ' Name = ${_psQuote(alias)};'
+            ' Name = ${_psQuote(alias.name)};'
             ' Canonical = ${_psQuote(entry.name)};'
+            ' Deprecated = ${_psBool(alias.deprecated)};'
             ' Description = ${_psQuoteOrNull('Alias for ${entry.name}. ${description ?? ''}')}'
             ' }',
           );
@@ -2605,6 +2627,7 @@ function Write-MambaCompletionResult {
             $commands = $script:MambaChildren[$pathKey]
             if ($null -ne $commands) {
                 foreach ($command in $commands) {
+                    if ($command.Deprecated) { continue }
                     if ($command.Name.StartsWith($wordToComplete, [System.StringComparison]::Ordinal)) {
                         Write-MambaCompletionResult -CompletionText $command.Name -ListItemText $command.Name -ResultType 'Command' -Description $command.Description
                     }

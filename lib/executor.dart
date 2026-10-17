@@ -9,12 +9,38 @@ import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/system_process.dart' as system_process;
 
+/// A non-fatal migration diagnostic for one explicit deprecated command alias.
+///
+/// The canonical [commandPath] includes the application name. A repeated alias
+/// spelling in a nested path produces a separate warning for each occurrence.
+final class MambaAliasWarning(
+  /// The deprecated spelling used by this explicit command token.
+  final String alias,
+  List<String> commandPath,
+  /// The zero-based index of the command token in the original argv list.
+  final int tokenIndex,
+) {
+  /// The immutable canonical replacement path at this command token.
+  final List<String> commandPath = List.unmodifiable(commandPath);
+
+  /// The standard plain-text diagnostic, independent of failure formatting.
+  String get message =>
+      'Warning: command alias "$alias" is deprecated; '
+      'use "${commandPath.join(' ')}" instead.';
+}
+
 /// The success or recoverable failure returned by [Executor.fake].
 ///
 /// A result describes Mamba's output delivery, not captured application effects.
 /// Configuration errors and Dart [Error]s are not converted into these results.
 sealed class MambaExecutionResult {
-  const new();
+  new({List<MambaAliasWarning> warnings = const []})
+    : warnings = List.unmodifiable(warnings);
+
+  /// Immutable non-fatal diagnostics, separate from output and any failure.
+  ///
+  /// Only explicitly selected deprecated command aliases generate warnings.
+  final List<MambaAliasWarning> warnings;
 
   /// The process status: zero on success and nonzero on failure.
   int get exitCode;
@@ -23,7 +49,7 @@ sealed class MambaExecutionResult {
 /// A successful invocation, including help and version requests.
 final class MambaSuccessResult extends MambaExecutionResult {
   /// Records optional output without adding a newline.
-  const new(this.output);
+  new(this.output, {super.warnings});
 
   /// Text returned by the command or controls, or `null` for no output.
   final String? output;
@@ -40,7 +66,12 @@ final class MambaFailureResult extends MambaExecutionResult {
   /// Records a failure; [exitCode] must be nonzero.
   ///
   /// Executor-produced statuses come from [MambaException.exitCode].
-  new({required this.exitCode, required this.error, this.output}) {
+  new({
+    required this.exitCode,
+    required this.error,
+    this.output,
+    super.warnings,
+  }) {
     if (exitCode == 0) {
       throw ArgumentError.value(exitCode, 'exitCode', 'must be non-zero');
     }
@@ -289,8 +320,9 @@ final class Executor {
   /// Creates a process-facing executor.
   ///
   /// Reads piped stdin when the selected command has [HookRunner] setup. Writes
-  /// returned output unchanged to stdout and recoverable failure messages to
-  /// stderr. A failure sets the process exit code; success leaves its existing
+  /// returned output unchanged to stdout, non-fatal alias warnings as plain
+  /// lines to stderr, and recoverable failure messages to stderr. A failure
+  /// sets the process exit code; success leaves its existing
   /// value unchanged. This adapter does not terminate the process.
   ///
   /// Call this at the executable entry point. Application-owned effects still
@@ -352,6 +384,9 @@ final class _CreateExecutor implements MambaExecutor<void> {
       readStandardInput: process.readStandardInput,
       help: help(),
     );
+    for (final warning in result.warnings) {
+      process.writeWarning(warning.message);
+    }
     switch (result) {
       case MambaSuccessResult(:final output):
         if (output != null) process.writeOutput(output);
@@ -406,6 +441,41 @@ final class _Execution {
         _registry.name,
       ]);
     }
+    final warnings = <MambaAliasWarning>[
+      for (final token in explicit.selectedTokens)
+        if (token.alias case Alias(deprecated: true))
+          MambaAliasWarning(token.spelling, token.commandPath, token.index),
+    ];
+    final result = await _executeResolved(
+      args,
+      explicit,
+      readStandardInput: readStandardInput,
+      help: help,
+    );
+    if (warnings.isEmpty) return result;
+    // Attach once at the invocation boundary, preserving every result's output,
+    // failure identity, phase, path, status, and control short-circuit behavior.
+    return switch (result) {
+      MambaSuccessResult(:final output) => MambaSuccessResult(
+        output,
+        warnings: warnings,
+      ),
+      MambaFailureResult(:final exitCode, :final error, :final output) =>
+        MambaFailureResult(
+          exitCode: exitCode,
+          error: error,
+          output: output,
+          warnings: warnings,
+        ),
+    };
+  }
+
+  Future<MambaExecutionResult> _executeResolved(
+    List<String> args,
+    CommandResolution explicit, {
+    required Future<ProcessedStandardInput?> Function() readStandardInput,
+    required HelpFormatter help,
+  }) async {
     final helpOrVersion = _requestsControlFlag(args, explicit);
     final selectedPath = helpOrVersion
         ? explicit.path

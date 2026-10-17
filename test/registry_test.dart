@@ -242,6 +242,45 @@ Matcher matchRegistry(
 }
 
 void main() {
+  group('command resolution metadata', () {
+    test('snapshots selected token paths and resolution collections', () {
+      final registry = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [
+          TestCommand(
+            'run',
+            'Run.',
+            aliases: const [Alias('old', deprecated: true)],
+          ),
+        ],
+      );
+      const alias = Alias('old', deprecated: true);
+      final path = ['tool', 'run'];
+      final token = SelectedCommandToken(0, 'old', path, alias: alias);
+      final tokens = [token];
+      final indices = {0};
+      final relative = ['run'];
+      final resolution = CommandResolution(
+        registry: registry.descendant(['run']),
+        path: relative,
+        tokenIndices: indices,
+        selectedTokens: tokens,
+      );
+      path.clear();
+      tokens.clear();
+      indices.clear();
+      relative.clear();
+      expect(resolution.path, ['run']);
+      expect(resolution.tokenIndices, {0});
+      expect(resolution.selectedTokens.single.commandPath, ['tool', 'run']);
+      expect(resolution.selectedTokens.single.alias, same(alias));
+      expect(() => resolution.path.clear(), throwsUnsupportedError);
+      expect(() => resolution.tokenIndices.clear(), throwsUnsupportedError);
+      expect(() => resolution.selectedTokens.clear(), throwsUnsupportedError);
+      expect(() => token.commandPath.clear(), throwsUnsupportedError);
+    });
+  });
   group('shared short-alias classification', () {
     test('rejects collisions across flags, options, and paired members', () {
       for (final (flagShort, optionShort, pairShort) in [

@@ -1,0 +1,543 @@
+00:00 +0: loading test/parser_test.dart
+00:00 +0: test/parser_test.dart: explicit command-token identity retains alias metadata only for selected command tokens
+00:00 +1: test/parser_test.dart: command-first local inputs ancestor locals never apply to descendants but root and propagated inputs do
+00:00 +2: test/parser_test.dart: command-first local inputs failed numeric validation cannot transfer an owned value to a command
+00:00 +3: test/parser_test.dart: command-first local inputs future leaf inputs cannot precede their explicit command or own it as a value
+00:00 +4: test/parser_test.dart: consistent separate option values final bundled options own separate command-shaped values
+00:00 +5: test/parser_test.dart: consistent separate option values recognized spellings bundles and controls require literal equals supply
+00:00 +6: test/parser_test.dart: consistent separate option values unrecognized dash-leading strings are values, not controls
+00:00 +7: test/parser_test.dart: shared supply characterization resolution and parsing preserve command-shaped values and first equals
+00:00 +8: test/parser_test.dart: shared supply characterization flags counts accessors negatives controls and delimiter keep ownership
+00:00 +9: test/parser_test.dart: shared supply characterization compact supply and options before the final bundle member remain rejected
+00:00 +10: test/parser_test.dart: negatable flag occurrences literal negative flag is true and generates no additional spelling
+00:00 +11: test/parser_test.dart: negatable flag occurrences repeated polarities and defaults do not conflict
+00:00 +12: test/parser_test.dart: negatable flag occurrences ordinary conflicts apply to either explicit polarity, not defaults
+00:02 +13: test/parser_test.dart: negatable flag occurrences propagated overrides enforce polarity and retain handle values
+00:02 +14: test/parser_test.dart: negatable flag occurrences opposite explicit polarities conflict including aliases and bundles
+00:02 +15: test/parser_test.dart: whole-value regex validation whole-value alternatives apply to every regex-bearing input seam
+00:02 +16: test/parser_test.dart: whole-value regex validation preserves all flags without accepting partial newline matches
+00:03 +17: test/parser_test.dart: whole-value regex validation rejects unmatched prefixes and suffixes without reallocating tokens
+00:03 +18: test/parser_test.dart: whole-value regex validation lazy expressions can expand to match the complete value
+00:03 +19: test/parser_test.dart: whole-value regex validation alternatives can match the complete explicitly supplied value
+00:03 +20: test/parser_test.dart: Regex-driven validation all scalar and repeated string option forms match whole values
+00:04 +21: test/parser_test.dart: Regex-driven validation accessor leaves use the same regex check in all three forms
+00:04 +22: test/parser_test.dart: Regex-driven validation paired, repeated-pair, and selected members use regex metadata
+00:04 +23: test/parser_test.dart: Regex-driven validation scalar and repeated positionals check complete regex matches
+00:04 +24: test/parser_test.dart: Regex-driven validation multiline regex flags cannot turn substring matches into whole values
+00:04 +25: test/parser_test.dart: Regex-driven validation path regexes retain dialect, device, UNC-root and separator rules
+00:04 +26: test/parser_test.dart: URL scheme restrictions restriction preserves exact-original uniqueness and frozen URL lists
+00:04 +27: test/executor_test.dart: deprecated alias warnings reports each explicit nested alias without changing success
+00:04 +28: test/executor_test.dart: deprecated alias warnings reports each explicit nested alias without changing success
+00:04 +29: test/executor_test.dart: deprecated alias warnings reports each explicit nested alias without changing success
+00:04 +30: test/executor_test.dart: deprecated alias warnings reports each explicit nested alias without changing success
+00:04 +31: test/executor_test.dart: deprecated alias warnings reports each explicit nested alias without changing success
+00:04 +32: test/executor_test.dart: deprecated alias warnings reports each explicit nested alias without changing success
+00:04 +33: test/parser_test.dart: Typed positional allocation does not use suffixes to discover a repeated positional boundary
+00:04 +34: test/executor_test.dart: deprecated alias warnings canonical, nondeprecated, and default alias use stays quiet
+00:04 +35: test/executor_test.dart: deprecated alias warnings canonical, nondeprecated, and default alias use stays quiet
+00:04 +36: test/parser_test.dart: overflowing numeric step arithmetic reports an ordinary validation failure
+00:04 +37: test/parser_test.dart: overflowing numeric step arithmetic reports an ordinary validation failure
+00:04 +38: test/parser_test.dart: overflowing numeric step arithmetic reports an ordinary validation failure
+00:04 +39: test/parser_test.dart: overflowing numeric step arithmetic reports an ordinary validation failure
+00:04 +40: test/parser_test.dart: overflowing numeric step arithmetic reports an ordinary validation failure
+00:04 +41: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +42: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +43: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +44: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +45: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +46: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +47: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +48: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +49: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +50: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +51: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +52: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +53: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +54: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +55: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +56: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +57: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +58: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +59: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +60: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +61: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +62: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +63: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +64: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +65: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +66: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +67: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +68: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +69: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +70: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +71: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +72: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +73: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +74: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +75: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +76: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +77: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +78: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +79: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +80: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +81: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +82: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +83: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +84: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +85: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +86: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +87: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +88: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +89: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +90: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +91: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +92: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +93: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +94: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +95: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +96: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +97: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +98: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +99: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +100: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +101: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +102: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +103: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +104: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +105: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +106: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +107: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +108: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +109: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +110: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +111: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +112: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +113: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +114: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +115: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +116: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +117: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +118: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +119: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +120: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +121: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +122: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +123: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +124: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +125: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +126: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +127: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +128: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +129: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +130: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +131: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +132: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +133: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +134: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +135: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +136: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +137: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +138: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:04 +139: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +140: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +141: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +142: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +143: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +144: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +145: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +146: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +147: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +148: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +149: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +150: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +151: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +152: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +153: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +154: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +155: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +156: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +157: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +158: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +159: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +160: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +161: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:05 +162: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +163: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +164: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +165: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +166: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +167: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +168: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +169: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +170: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +171: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +172: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +173: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +174: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +175: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +176: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +177: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +178: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +179: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +180: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +181: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +182: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +183: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +184: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +185: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +186: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +187: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:12 +188: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +189: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +190: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +191: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +192: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +193: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +194: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +195: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +196: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +197: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +198: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +199: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +200: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +201: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +202: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +203: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +204: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +205: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +206: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +207: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +208: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +209: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +210: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +211: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +212: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +213: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +214: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +215: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +216: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +217: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +218: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +219: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +220: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +221: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +222: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +223: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +224: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +225: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +226: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +227: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +228: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +229: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +230: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +231: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +232: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +233: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +234: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +235: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +236: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +237: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +238: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +239: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +240: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +241: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +242: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +243: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +244: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +245: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +246: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +247: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +248: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +249: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +250: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +251: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +252: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +253: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +254: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +255: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +256: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +257: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +258: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +259: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +260: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +261: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +262: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +263: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +264: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +265: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +266: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +267: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +268: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +269: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +270: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +271: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +272: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +273: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +274: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +275: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +276: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +277: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +278: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +279: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +280: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +281: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +282: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +283: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +284: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +285: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +286: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +287: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +288: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +289: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +290: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +291: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +292: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +293: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +294: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +295: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +296: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +297: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +298: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +299: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +300: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +301: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +302: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +303: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +304: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +305: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +306: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +307: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +308: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +309: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +310: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +311: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +312: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:13 +313: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +314: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +315: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +316: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +317: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +318: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +319: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +320: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +321: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +322: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +323: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +324: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +325: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +326: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +327: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +328: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +329: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +330: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +331: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +332: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +333: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:31 +334: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+00:34 +334 -1: test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status [E]
+  TimeoutException after 0:00:30.000000: Test timed out after 30 seconds. See https://pub.dev/packages/test#timeouts
+  dart:isolate  _RawReceivePort._handleMessage
+  
+00:34 +334 -1: test/executor_test.dart: deprecated alias warnings production warnings preserve a command failure and retained post-hook output
+01:00 +335 -1: test/executor_test.dart: deprecated alias warnings production preserves help and version short-circuits with stderr warnings
+01:10 +336 -1: test/executor_test.dart: deprecated alias warnings production preserves help and version short-circuits with stderr warnings
+01:10 +337 -1: test/executor_test.dart: deprecated alias warnings production preserves help and version short-circuits with stderr warnings
+01:10 +338 -1: test/executor_test.dart: deprecated alias warnings production preserves help and version short-circuits with stderr warnings
+01:30 +338 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:31 +338 -2: test/executor_test.dart: deprecated alias warnings production preserves help and version short-circuits with stderr warnings [E]
+  TimeoutException after 0:00:30.000000: Test timed out after 30 seconds. See https://pub.dev/packages/test#timeouts
+  dart:isolate  _RawReceivePort._handleMessage
+  
+01:32 +339 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:34 +340 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +341 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +342 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +343 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +344 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +345 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +346 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +347 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +348 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +349 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +350 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:35 +351 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:36 +352 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:36 +353 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:36 +354 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:36 +355 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:36 +356 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:36 +357 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:36 +358 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:36 +359 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +360 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +361 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +362 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +363 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +364 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +365 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +366 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +367 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +368 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +369 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +370 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +371 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +372 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +373 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +374 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:37 +375 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +376 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +377 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +378 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +379 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +380 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +381 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +382 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +383 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +384 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +385 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +386 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +387 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +388 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +389 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:38 +390 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +391 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +392 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +393 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +394 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +395 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +396 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +397 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +398 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +399 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +400 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +401 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +402 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +403 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +404 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +405 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +406 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +407 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +408 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +409 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:39 +410 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:40 +411 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:40 +412 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:40 +413 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:40 +414 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:40 +415 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in powershell.exe
+01:50 +416 -2: test/system_process_test.dart: production execution reads piped standard input
+01:50 +416 -2: test/integrations_test.dart: deprecated command alias candidates PowerShell filters offers and resolves old paths in pwsh
+  Skip: pwsh unavailable; runtime unverified
+01:50 +416 ~1 -2: test/system_process_test.dart: production execution reads piped standard input
+01:54 +417 ~1 -2: test/integrations_test.dart: deprecated command alias candidates Carapace runtime filters offers and resolves deprecated nested paths
+02:07 +418 ~1 -2: test/integrations_test.dart: deprecated command alias candidates Carapace runtime filters offers and resolves deprecated nested paths
+02:14 +419 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:15 +420 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:16 +421 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:16 +422 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:16 +423 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:17 +424 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:17 +425 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:17 +426 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:17 +427 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:18 +428 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:18 +429 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:18 +430 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:18 +431 ~1 -2: test/system_process_test.dart: production diagnostics stay plain when Chalk color is disabled
+02:18 +432 ~1 -2: test/integrations_test.dart: completion converters PowerShell trailing choices execute safely in powershell.exe
+02:24 +433 ~1 -2: test/integrations_test.dart: completion converters PowerShell trailing choices execute safely in powershell.exe
+02:29 +434 ~1 -2: test/integrations_test.dart: completion converters PowerShell trailing choices execute safely in powershell.exe
+02:35 +435 ~1 -2: test/integrations_test.dart: completion converters PowerShell trailing choices execute safely in powershell.exe
+02:41 +436 ~1 -2: test/integrations_test.dart: completion converters PowerShell trailing choices execute safely in powershell.exe
+02:46 +437 ~1 -2: test/system_process_test.dart: production execution writes every byte of UTF-8 output
+02:46 +437 ~1 -2: test/integrations_test.dart: completion converters PowerShell trailing choices execute safely in pwsh
+  Skip: pwsh unavailable; runtime unverified
+02:46 +437 ~2 -2: test/system_process_test.dart: production execution writes every byte of UTF-8 output
+02:47 +438 ~2 -2: test/integrations_test.dart: completion converters give every generated PowerShell script a parsable syntax
+02:54 +439 ~2 -2: test/system_process_test.dart: production execution skips post-hooks after a run failure
+02:54 +440 ~2 -2: test/system_process_test.dart: production execution skips post-hooks after a run failure
+02:54 +441 ~2 -2: test/system_process_test.dart: production execution skips post-hooks after a run failure
+02:54 +442 ~2 -2: test/system_process_test.dart: production execution skips post-hooks after a run failure
+02:54 +443 ~2 -2: test/system_process_test.dart: production execution skips post-hooks after a run failure
+02:54 +444 ~2 -2: test/system_process_test.dart: production execution skips post-hooks after a run failure
+02:54 +445 ~2 -2: test/system_process_test.dart: production execution skips post-hooks after a run failure
+02:55 +446 ~2 -2: test/integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+02:59 +447 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +448 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +449 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +450 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +451 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +452 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +453 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +454 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +455 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +456 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +457 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +458 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +459 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+02:59 +460 ~2 -2: test/system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+03:00 +461 ~2 -2: test/integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+03:02 +462 ~2 -2: test/integrations_test.dart: completion fixtures checked-in rig completions match generated artifacts
+03:03 +463 ~2 -2: test/executor_hooks_test.dart: (setUpAll)
+03:03 +463 ~2 -2: test/executor_hooks_test.dart: Nested hook lifecycle persistent post-hooks receive the shared read-only view of pre-hook state
+03:04 +464 ~2 -2: test/executor_hooks_test.dart: Nested hook lifecycle 1 groups run every eligible hook
+03:05 +465 ~2 -2: test/executor_hooks_test.dart: Nested hook lifecycle 2 groups run every eligible hook
+03:05 +466 ~2 -2: test/executor_hooks_test.dart: Nested hook lifecycle 3 groups run every eligible hook
+03:05 +467 ~2 -2: test/executor_hooks_test.dart: Persistent pre-hook failures awaits a paused outer pre-hook then skips every post-hook after inner setup fails
+03:05 +468 ~2 -2: test/executor_hooks_test.dart: Persistent pre-hook failures outer setup failure with 1 groups stops setup and skips all post-hooks
+03:05 +469 ~2 -2: test/executor_hooks_test.dart: Persistent pre-hook failures outer setup failure with 2 groups stops setup and skips all post-hooks
+03:05 +470 ~2 -2: test/executor_hooks_test.dart: Persistent pre-hook failures middle setup failure with 2 groups stops setup and skips all post-hooks
+03:05 +471 ~2 -2: test/executor_hooks_test.dart: Persistent pre-hook failures outer setup failure with 3 groups stops setup and skips all post-hooks
+03:05 +472 ~2 -2: test/executor_hooks_test.dart: Persistent pre-hook failures middle setup failure with 3 groups stops setup and skips all post-hooks
+03:05 +473 ~2 -2: test/executor_hooks_test.dart: Persistent pre-hook failures inner setup failure with 3 groups stops setup and skips all post-hooks
+03:05 +474 ~2 -2: test/executor_hooks_test.dart: Command pre-hook failures preRun failure with 1 groups skips run and all post-hooks
+03:05 +475 ~2 -2: test/executor_hooks_test.dart: Command pre-hook failures preRun failure with 2 groups skips run and all post-hooks
+03:05 +476 ~2 -2: test/executor_hooks_test.dart: Command pre-hook failures preRun failure with 3 groups skips run and all post-hooks
+03:05 +477 ~2 -2: test/executor_hooks_test.dart: Command run failures run failure with 1 groups skips every post-hook (sync)
+03:05 +478 ~2 -2: test/executor_hooks_test.dart: Command run failures run failure with 1 groups skips every post-hook (async)
+03:05 +479 ~2 -2: test/executor_hooks_test.dart: Command run failures run failure with 2 groups skips every post-hook (sync)
+03:05 +480 ~2 -2: test/executor_hooks_test.dart: Command run failures run failure with 2 groups skips every post-hook (async)
+03:05 +481 ~2 -2: test/executor_hooks_test.dart: Command run failures run failure with 3 groups skips every post-hook (sync)
+03:05 +482 ~2 -2: test/executor_hooks_test.dart: Command run failures run failure with 3 groups skips every post-hook (async)
+03:06 +483 ~2 -2: test/executor_hooks_test.dart: Command post-hook failures postRun failure with 1 groups retains output and skips persistent post-hooks (sync)
+03:06 +484 ~2 -2: test/executor_hooks_test.dart: Command post-hook failures postRun failure with 1 groups retains output and skips persistent post-hooks (async)
+03:06 +485 ~2 -2: test/executor_hooks_test.dart: Command post-hook failures postRun failure with 2 groups retains output and skips persistent post-hooks (sync)
+03:06 +486 ~2 -2: test/executor_hooks_test.dart: Command post-hook failures postRun failure with 2 groups retains output and skips persistent post-hooks (async)
+03:06 +487 ~2 -2: test/executor_hooks_test.dart: Command post-hook failures postRun failure with 3 groups retains output and skips persistent post-hooks (sync)
+03:06 +488 ~2 -2: test/executor_hooks_test.dart: Command post-hook failures postRun failure with 3 groups retains output and skips persistent post-hooks (async)
+03:06 +489 ~2 -2: test/executor_hooks_test.dart: Persistent post-hook failures outer post-hook failure with 1 groups retains the owning path
+03:06 +490 ~2 -2: test/executor_hooks_test.dart: Persistent post-hook failures outer post-hook failure with 2 groups retains the owning path
+03:06 +491 ~2 -2: test/executor_hooks_test.dart: Persistent post-hook failures middle post-hook failure with 2 groups retains the owning path
+03:06 +492 ~2 -2: test/executor_hooks_test.dart: Persistent post-hook failures outer post-hook failure with 3 groups retains the owning path
+03:06 +493 ~2 -2: test/executor_hooks_test.dart: Persistent post-hook failures middle post-hook failure with 3 groups retains the owning path
+03:06 +494 ~2 -2: test/executor_hooks_test.dart: Persistent post-hook failures inner post-hook failure with 3 groups retains the owning path
+03:06 +495 ~2 -2: test/executor_hooks_test.dart: Persistent post-hook failures returns the inner post-hook failure while the outer hook remains paused and ignores its later Exception
+03:06 +496 ~2 -2: test/executor_hooks_test.dart: Persistent post-hook failures returns the inner post-hook failure while the outer hook remains paused and ignores its later Error
+03:06 +497 ~2 -2: test/executor_hooks_test.dart: Persistent post-hook failures a synchronous persistent post-hook failure still starts the other batch hooks
+03:06 +498 ~2 -2: test/executor_hooks_test.dart: Concurrent persistent post-hook success starts all three post-hooks before any completes and awaits them all
+03:06 +499 ~2 -2: test/executor_hooks_test.dart: Hook Exception catching prePersistentRun normalizes a plain Exception and preserves its trace (sync)
+03:06 +500 ~2 -2: test/executor_hooks_test.dart: Hook Exception catching prePersistentRun normalizes a plain Exception and preserves its trace (async)
+03:06 +501 ~2 -2: test/executor_hooks_test.dart: Hook Exception catching preRun normalizes a plain Exception and preserves its trace (sync)
+03:06 +502 ~2 -2: test/executor_hooks_test.dart: Hook Exception catching preRun normalizes a plain Exception and preserves its trace (async)
+03:06 +503 ~2 -2: test/executor_hooks_test.dart: Hook Exception catching postRun normalizes a plain Exception and preserves its trace (sync)
+03:06 +504 ~2 -2: test/executor_hooks_test.dart: Hook Exception catching postRun normalizes a plain Exception and preserves its trace (async)
+03:06 +505 ~2 -2: test/executor_hooks_test.dart: Hook Exception catching postPersistentRun normalizes a plain Exception and preserves its trace (sync)
+03:06 +506 ~2 -2: test/executor_hooks_test.dart: Hook Exception catching postPersistentRun normalizes a plain Exception and preserves its trace (async)
+03:06 +507 ~2 -2: test/executor_hooks_test.dart: Hook Errors escape prePersistentRun Error escapes and the executor can be reused
+03:06 +508 ~2 -2: test/executor_hooks_test.dart: Hook Errors escape preRun Error escapes and the executor can be reused
+03:06 +509 ~2 -2: test/executor_hooks_test.dart: Hook Errors escape postRun Error escapes and the executor can be reused
+03:06 +510 ~2 -2: test/executor_hooks_test.dart: Hook Errors escape postPersistentRun Error escapes and the executor can be reused
+03:06 +511 ~2 -2: test/executor_hooks_test.dart: Hook Errors escape an Error escapes the concurrent batch while a sibling remains paused
+03:06 +512 ~2 -2: test/executor_hooks_test.dart: aliases and defaults retain canonical persistent hook error paths
+03:06 +513 ~2 -2: test/executor_hooks_test.dart: (tearDownAll)
+03:08 +513 ~2 -2: test/completion_command_test.dart: help presentation completion help wraps prose without breaking shell choice grammar
+03:08 +514 ~2 -2: test/completion_command_test.dart: force replaces a complete artifact and leaves no staging files
+03:10 +515 ~2 -2: test/completion_command_test.dart: refuses an existing artifact unless overwrite is explicit
+03:10 +516 ~2 -2: Some tests failed.
+
+Failing tests:
+  test/executor_test.dart: deprecated alias warnings production preserves help and version short-circuits with stderr warnings
+  test/executor_test.dart: deprecated alias warnings production sends warnings only to stderr without changing stdout or existing status
+
+Consider enabling the flag chain-stack-traces to receive more detailed exceptions.
+For example, 'dart test --chain-stack-traces'.

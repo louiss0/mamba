@@ -7,6 +7,52 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
+  group('command aliases', () {
+    test(
+      'documents current and deprecated aliases at parent and selected scope',
+      () {
+        final registry = CommandRegistry.create(
+          'tool',
+          'Tool.',
+          commands: [
+            TestGroupCommand(
+              'remote',
+              [
+                TestCommand(
+                  'add',
+                  'Add.',
+                  aliases: const [
+                    Alias('a'),
+                    Alias('old-add', deprecated: true),
+                  ],
+                ),
+              ],
+              'Manage remotes.',
+              aliases: const [
+                Alias('r'),
+                Alias('old-remote', deprecated: true),
+              ],
+            ),
+          ],
+        );
+        final formatter = MambaHelpFormatter(
+          presentation: HelpPresentation(color: false),
+        );
+        expect(
+          formatter.format(registry),
+          contains('remote (aliases: r, old-remote (deprecated))'),
+        );
+        final group = formatter.format(registry.descendant(['remote']));
+        expect(group, contains('Aliases: r, old-remote (deprecated)'));
+        expect(group, contains('add (aliases: a, old-add (deprecated))'));
+        final leaf = formatter.format(registry.descendant(['remote', 'add']));
+        expect(leaf, contains('tool remote add'));
+        expect(leaf, contains('Aliases: a, old-add (deprecated)'));
+        final colored = MambaHelpFormatter().format(registry);
+        expect(stripAnsi(colored), formatter.format(registry));
+      },
+    );
+  });
   group('help presentation', () {
     test('preserves indented examples and authored blank lines', () {
       final output =

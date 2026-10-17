@@ -127,6 +127,52 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('explicit command-token identity', () {
+    test('retains alias metadata only for selected command tokens', () {
+      final output = StringOption('output', short: 'o');
+      final subject = parser(
+        options: [output],
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [
+              TestCommand(
+                'add',
+                'Add.',
+                aliases: const [Alias('old', deprecated: true)],
+              ),
+            ],
+            'Remotes.',
+            aliases: const [Alias('r')],
+          ),
+        ],
+      );
+      final resolution = subject.resolveCommandPath([
+        '--output',
+        'old',
+        'r',
+        'old',
+      ]);
+      expect(resolution.path, ['remote', 'add']);
+      expect(resolution.selectedTokens.map((token) => token.index), [2, 3]);
+      expect(resolution.selectedTokens.map((token) => token.spelling), [
+        'r',
+        'old',
+      ]);
+      expect(resolution.selectedTokens.last.alias?.deprecated, isTrue);
+      expect(resolution.selectedTokens.last.commandPath, [
+        'tool',
+        'remote',
+        'add',
+      ]);
+      expect(() => resolution.selectedTokens.clear(), throwsUnsupportedError);
+      expect(
+        () => resolution.selectedTokens.last.commandPath.clear(),
+        throwsUnsupportedError,
+      );
+      expect(subject.parse(['--output', 'old', 'r', 'old']).$2(output), 'old');
+    });
+  });
   group('command-first local inputs', () {
     test('ancestor locals never apply to descendants but root and propagated inputs do', () {
       final local = BooleanFlag('local');
