@@ -474,13 +474,13 @@ void main() {
         ),
         RepeatableFilePathOption.withDefault(
           'input',
-          defaultValue: ['valid.txt', '.hidden'],
+          defaultValue: ['valid.txt', 'folder/'],
         ),
         RepeatableFolderPathOption.withDefault(
           'input',
           defaultValue: ['valid/', 'missing-separator'],
         ),
-        FilePathPositional.withDefault('input', defaultValue: '.hidden'),
+        FilePathPositional.withDefault('input', defaultValue: 'folder/'),
         FolderPathPositional.withDefault(
           'input',
           defaultValue: 'missing-separator',
@@ -488,7 +488,7 @@ void main() {
         RepeatedFilePathPositional.withDefault(
           'input',
           max: 2,
-          defaultValue: ['valid.txt', '.hidden'],
+          defaultValue: ['valid.txt', 'folder/'],
         ),
         RepeatedFolderPathPositional.withDefault(
           'input',
