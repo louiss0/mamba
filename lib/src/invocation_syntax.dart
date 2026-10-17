@@ -79,48 +79,52 @@ abstract final class InvocationSyntax {
     return current is AccessorPrimitiveOption ? current : null;
   }
 
-  static bool ownsSeparateValue(InputDefinition input, String next) {
-    final numeric =
-        input is NumericRangeValidated ||
-        input is AccessorIntOption ||
-        input is AccessorDoubleOption;
-    return next != '--' &&
-        (!next.startsWith('-') ||
-            next == '-' ||
-            (numeric && RegExp(r'^-[0-9]').hasMatch(next)));
+  static bool ownsSeparateValue(CommandRegistry registry, String next) =>
+      next != '--' && !recognizes(registry, next);
+
+  static bool recognizes(CommandRegistry registry, String token) {
+    if (token.startsWith('--')) {
+      final (name, _) = split(token.substring(2));
+      return name == 'help' ||
+          name == 'version' ||
+          optionForLong(registry, name) != null ||
+          flagForLong(registry, name) != null;
+    }
+    if (!token.startsWith('-') || token == '-') return false;
+    final (short, _) = split(token.substring(1));
+    final letters = short.split('');
+    return letters.isNotEmpty &&
+        letters.indexed.every((entry) {
+          final (index, letter) = entry;
+          return letter == 'h' ||
+              letter == 'v' ||
+              registry.applicableFlags.any((flag) => flag.short == letter) ||
+              (index == letters.length - 1 &&
+                  optionForShort(registry, letter) != null);
+        });
   }
 
   static bool supportsBundleValue(int index, int length, String? inline) =>
-      index == length - 1 && (length == 1 || inline != null);
+      index == length - 1;
 
   static int? tokenLength(
     CommandRegistry registry,
     String token, {
     String? next,
   }) {
-    if (isControl(token)) return 1;
-    int width(InputDefinition input) =>
-        next == null || ownsSeparateValue(input, next) ? 2 : 1;
+    if (!recognizes(registry, token)) return null;
+    int width() => next == null || ownsSeparateValue(registry, next) ? 2 : 1;
     if (token.startsWith('--')) {
       final (name, inline) = split(token.substring(2));
       final input = optionForLong(registry, name);
-      if (input != null) return inline != null ? 1 : width(input);
-      if (flagForLong(registry, name) != null) return 1;
+      if (input != null) return inline != null ? 1 : width();
+      return 1;
     }
     if (token.startsWith('-') && token.length > 1) {
       final (short, inline) = split(token.substring(1));
-      // Preserve the historical helper's treatment of attached short supply.
       if (inline != null) return 1;
-      final input = optionForShort(registry, short);
-      if (input != null) return width(input);
-      if (short
-          .split('')
-          .every(
-            (letter) =>
-                registry.applicableFlags.any((flag) => flag.short == letter),
-          )) {
-        return 1;
-      }
+      final finalOption = optionForShort(registry, short[short.length - 1]);
+      return finalOption == null ? 1 : width();
     }
     return null;
   }

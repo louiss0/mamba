@@ -426,6 +426,25 @@ MambaExecutor<MambaExecutionResult> _probeExecutor(_ValueProbe command) =>
     Executor('app', 'Application.', '1.0.0', [command]).fake();
 
 void main() {
+  group('consistent separate option values', () {
+    test('default scanning does not interpret an unknown dash-leading value as controls', () async {
+      final result = await Executor(
+        'tool',
+        'Test tool.',
+        '1.0.0',
+        [LabelCommand()],
+        defaultCommandPath: ['label-command'],
+      ).fake().execute(['--label', '-whatever']);
+      expect(
+        result,
+        isA<MambaSuccessResult>().having(
+          (result) => result.output,
+          'output',
+          '-whatever',
+        ),
+      );
+    });
+  });
   test(
     'retains caller-supplied executor configuration after validating it',
     () {
@@ -873,6 +892,7 @@ void main() {
         (['-o=--help'], '--help'),
         (['-Vo=a=b'], 'a=b'),
         (['-Vo='], ''),
+        (['-Vo', 'file'], 'file'),
         (['-o', 'two words'], 'two words'),
       ]) {
         final result = await executor.execute(['run', ...argv]);
@@ -881,7 +901,6 @@ void main() {
       }
       for (final argv in [
         ['-ofile'],
-        ['-Vo', 'file'],
         ['-V=file'],
         ['-xo=file'],
         ['-oo=file'],
