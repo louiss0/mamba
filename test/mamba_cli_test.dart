@@ -1022,7 +1022,7 @@ void main() {
           ),
         (
           arguments: ['class', 'token', '--kind', 'mixin'],
-          message: 'mixin is not a valid choice for kind',
+          message: 'Invalid choice for --kind. Choose from: plain, final, interface, abstract, abstract-interface, base, sealed.',
           phase: MambaExecutionPhase.parse,
         ),
         (

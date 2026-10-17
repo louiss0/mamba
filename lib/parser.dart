@@ -240,6 +240,7 @@ final class Parser {
           values[accessor] = _parseValue(
             accessor,
             _takeValue(tokens, index, consumed, name, inline, supplyScope),
+            path: name,
           );
           continue;
         }
@@ -457,21 +458,26 @@ final class Parser {
     }
   }
 
-  Object _parseValue(InputDefinition input, String value) {
-    _validateRegex(input, value);
+  Object _parseValue(InputDefinition input, String value, {String? path}) {
+    final name = input is Positional ? input.name : '--${path ?? input.name}';
+    _validateRegex(input, value, name);
     return switch (valueKindOf(input)) {
       RegistryValueKind.file ||
       RegistryValueKind.folder ||
       RegistryValueKind.path ||
       RegistryValueKind.string => value,
-      RegistryValueKind.url => _url(input, value),
-      RegistryValueKind.integer => _integer(input, value),
-      RegistryValueKind.decimal => _double(input, value),
-      RegistryValueKind.choice => _choice(input as ChoiceValidated, value),
+      RegistryValueKind.url => _url(input, value, name),
+      RegistryValueKind.integer => _integer(input, value, name),
+      RegistryValueKind.decimal => _double(input, value, name),
+      RegistryValueKind.choice => _choice(
+        input as ChoiceValidated,
+        value,
+        name,
+      ),
     };
   }
 
-  UrlValue _url(InputDefinition input, String value) {
+  UrlValue _url(InputDefinition input, String value, String name) {
     try {
       final parsed = UrlValue.parse(value);
       if (!validation.acceptsUrlScheme(
@@ -482,16 +488,14 @@ final class Parser {
       }
       return parsed;
     } on FormatException {
-      final name = input is Positional ? input.name : '--${input.name}';
       throw MambaParseException('Invalid URL for $name.');
     }
   }
 
   // Regex metadata is independent of value kind: every declaration carrying it
   // is checked before typed conversion. Declarations never execute validation.
-  void _validateRegex(InputDefinition input, String value) {
+  void _validateRegex(InputDefinition input, String value, String name) {
     if (_acceptsRegex(input, value)) return;
-    final name = input is Positional ? input.name : '--${input.name}';
     if (input is PathValidated) {
       throw MambaParseException('Invalid path for $name.');
     }
@@ -506,27 +510,27 @@ final class Parser {
       (input is! FilePathValidated ||
           validation.acceptsFileSuffix(input.suffixes, value));
 
-  int _integer(InputDefinition input, String value) {
+  int _integer(InputDefinition input, String value, String name) {
     final parsed = int.tryParse(value);
     if (parsed == null || !_matches(AccessorIntOption.syntax, value)) {
       throw MambaParseException(
-        'Invalid int value: $value must be a signed decimal integer',
+        'Invalid int value for $name: must be a signed decimal integer',
       );
     }
-    _range(input, parsed);
+    _range(input, parsed, name);
     return parsed;
   }
 
-  double _double(InputDefinition input, String value) {
+  double _double(InputDefinition input, String value, String name) {
     final parsed = double.tryParse(value);
     if (parsed == null ||
         !parsed.isFinite ||
         !_matches(AccessorDoubleOption.syntax, value)) {
       throw MambaParseException(
-        'Invalid double value: $value must be a signed decimal number',
+        'Invalid double value for $name: must be a signed decimal number',
       );
     }
-    _range(input, parsed);
+    _range(input, parsed, name);
     if (input is NumericStepValidated && input is NumericRangeValidated) {
       final stepped = input as NumericStepValidated;
       final range = input as NumericRangeValidated;
@@ -537,7 +541,7 @@ final class Parser {
           stepped.step!,
         )) {
           throw MambaParseException(
-            'Option --${input.name} must increment by ${stepped.step} from ${range.min} to ${range.max} (received $parsed).',
+            'Option $name must increment by ${stepped.step} from ${range.min} to ${range.max}.',
           );
         }
       }
@@ -545,26 +549,27 @@ final class Parser {
     return parsed;
   }
 
-  void _range(InputDefinition input, num value) {
+  void _range(InputDefinition input, num value, String name) {
     if (input is NumericRangeValidated) {
       final range = input as NumericRangeValidated;
       final min = range.min;
       final max = range.max;
       if ((min != null && value < min) || (max != null && value > max)) {
         throw MambaParseException(
-          'Option --${input.name} is outside its accepted range.',
+          'Option $name is outside its accepted range.',
         );
       }
     }
   }
 
-  Object _choice(ChoiceValidated input, String value) {
+  Object _choice(ChoiceValidated input, String value, String name) {
     return input.choices
             .cast<Enum>()
             .where((choice) => choiceSpelling(choice) == value)
             .firstOrNull ??
         (throw MambaParseException(
-          '$value is not a valid choice for ${(input as InputDefinition).name}',
+          'Invalid choice for $name. '
+          'Choose from: ${input.choices.cast<Enum>().map(choiceSpelling).join(', ')}.',
         ));
   }
 
@@ -821,8 +826,10 @@ final class Parser {
         '${suggestion.adviceFor(name, _inputCandidates(registry))}',
       );
 
-  /// Every registered flag, option, and accessor a mistyped `--` input could
-  /// have meant.
+  /// Visible, parseable inputs a mistyped `--` input could have meant.
+  ///
+  /// Hidden inputs remain accepted, but are not advertised. Accessor containers
+  /// cannot consume values: offer only dotted leaves below visible ancestors.
   ///
   /// Repeatable options are ordinary options that may be written more than
   /// once, so they are covered by [CommandRegistry.applicableOptions]. The
@@ -835,6 +842,7 @@ final class Parser {
       yield suggestion.Suggestion(suggestion.SuggestionKind.flag, flag.name);
     }
     for (final flag in registry.applicableFlags) {
+      if (flag.hidden) continue;
       yield suggestion.Suggestion(suggestion.SuggestionKind.flag, flag.name);
     }
     for (final group in registry.pairedOptionGroups) {
@@ -854,16 +862,27 @@ final class Parser {
       }
     }
     for (final option in registry.applicableOptions) {
+      if (option.hidden) continue;
       yield suggestion.Suggestion(
         suggestion.SuggestionKind.option,
         option.name,
       );
     }
+    Iterable<String> visibleLeaves(AccessorOption input, String path) sync* {
+      if (input is AccessorListOption) {
+        if (input.hidden) return;
+        for (final child in input.options) {
+          yield* visibleLeaves(child, '$path.${child.name}');
+        }
+      } else {
+        yield path;
+      }
+    }
+
     for (final accessor in registry.applicableAccessors) {
-      yield suggestion.Suggestion(
-        suggestion.SuggestionKind.option,
-        accessor.name,
-      );
+      for (final path in visibleLeaves(accessor, accessor.name)) {
+        yield suggestion.Suggestion(suggestion.SuggestionKind.option, path);
+      }
     }
   }
 
@@ -921,7 +940,8 @@ final class Parser {
       if (variadic is ChoiceVariadic &&
           !variadic.choices.any((choice) => choiceSpelling(choice) == value)) {
         throw MambaParseException(
-          "The term isn't accepted by the registered variadic",
+          'Invalid choice for trailing argument. '
+          'Choose from: ${variadic.choices.map(choiceSpelling).join(', ')}.',
         );
       }
     }

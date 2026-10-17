@@ -9,6 +9,16 @@ import 'fixtures.dart' show TestCommand, TestGroupCommand;
 
 enum Format { text, json }
 
+enum DiagnosticFormat implements MambaEnumValue {
+  sourceText('plain-text'),
+  sourceJson('wire-json');
+
+  const new(this.value);
+
+  @override
+  final String value;
+}
+
 Parser parser({
   List<Flag<Object?>>? flags,
   List<Option<Object?>>? options,
@@ -127,6 +137,145 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('input diagnostics', () {
+    test(
+      'nested conversion and regex failures identify dotted leaves',
+      () {
+        final port = AccessorIntOption('port');
+        final ratio = AccessorDoubleOption('ratio', range: (min: 0, max: 1));
+        final label = AccessorStringOption('label', regex: RegExp('[a-z]+'));
+        final format = AccessorChoiceOption(
+          'format',
+          choices: DiagnosticFormat.values,
+        );
+        final subject = parser(
+          accessors: [
+            AccessorListOption('server', [
+              AccessorListOption('connection', [port, ratio, label, format]),
+            ]),
+          ],
+        );
+        for (final entry in {
+          'port': 'not-a-number',
+          'ratio': '2',
+          'label': '123',
+          'format': 'unknown',
+        }.entries) {
+          expect(
+            () => subject.parse([
+              '--server.connection.${entry.key}=${entry.value}',
+            ]),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.message,
+                'message',
+                contains('--server.connection.${entry.key}'),
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
+      'short and repeated numeric conversions use their long input identity',
+      () {
+        final count = IntOption('count', short: 'c');
+        final ratios = RepeatableDoubleOption('ratio');
+        for (final argv in [
+          ['-c=bad'],
+          ['--ratio=bad'],
+        ]) {
+          expect(
+            () => parser(options: [count, ratios]).parse(argv),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.message,
+                'message',
+                allOf(
+                  contains(argv.first.startsWith('-c') ? '--count' : '--ratio'),
+                  isNot(contains('bad')),
+                ),
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
+      'positional choices identify the positional rather than an option',
+      () {
+        final format = ChoicePositional(
+          'format',
+          choices: DiagnosticFormat.values,
+        );
+        expect(
+          () => parser(mandatory: [format]).parse(['unknown']),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'message',
+              'Invalid choice for format. Choose from: plain-text, wire-json.',
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'trailing choices offer declared spellings without echoing rejected text',
+      () {
+        expect(
+          () =>
+              parser(variadic: ChoiceVariadic(choices: DiagnosticFormat.values))
+                  .parse(['--', 'private-rejected-value']),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'message',
+              'Invalid choice for trailing argument. Choose from: plain-text, wire-json.',
+            ),
+          ),
+        );
+      },
+    );
+
+    test('grouped and repeated choices offer only their offered spellings', () {
+      final repeated = RepeatableChoiceOption('format', DiagnosticFormat.values);
+      final grouped = PairChoiceOption('format', choices: DiagnosticFormat.values);
+      final subjects = [
+        parser(options: [repeated]),
+        parser(paired: [PairedOptions([grouped])]),
+        parser(selectedOptions: [SelectedOptions([grouped])]),
+      ];
+      for (final subject in subjects) {
+        expect(
+          () => subject.parse(['--format=sourceJson']),
+          throwsA(isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            'Invalid choice for --format. Choose from: plain-text, wire-json.',
+          )),
+        );
+      }
+    });
+
+    test('invalid choices offer exact declared enum spellings', () {
+      final format = ChoiceOption('format', choices: DiagnosticFormat.values);
+      expect(
+        () => parser(options: [format]).parse(['--format=sourceText']),
+        throwsA(
+          isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            'Invalid choice for --format. Choose from: plain-text, wire-json.',
+          ),
+        ),
+      );
+    });
+  });
+
   group('command-first local inputs', () {
     test('ancestor locals never apply to descendants but root and propagated inputs do', () {
       final local = BooleanFlag('local');
@@ -964,7 +1113,11 @@ void main() {
     });
   });
   test('overflowing numeric step arithmetic reports an ordinary validation failure', () {
-    final option = DoubleOption('ratio', range: (min: -1e308, max: 1e308), step: 1e308);
+    final option = DoubleOption(
+      'ratio',
+      range: (min: -1e308, max: 1e308),
+      step: 1e308,
+    );
     final registry = CommandRegistry.create('app', 'App.', options: [option]);
     final maximum = '1${''.padLeft(308, '0')}.0';
     expect(
@@ -1807,13 +1960,26 @@ void main() {
       ]);
       final selected = SelectedOptions<Object>.required([
         const RepeatablePairIntOption('port', range: (min: 1, max: 3)),
-        const RepeatablePairDoubleOption('weight', range: (min: 0.1, max: 0.8), step: 0.2),
+        const RepeatablePairDoubleOption(
+          'weight',
+          range: (min: 0.1, max: 0.8),
+          step: 0.2,
+        ),
       ]);
       final subject = parser(paired: [pair], selectedOptions: [selected]);
       final base = ['--count=1', '--ratio=0.7'];
-      final valueOf = subject.parse([...base, '--port=3', '--port=1', '--weight=0.3', '--weight=0.1']).$2;
+      final valueOf = subject.parse([
+        ...base,
+        '--port=3',
+        '--port=1',
+        '--weight=0.3',
+        '--weight=0.1',
+      ]).$2;
       expect(valueOf(pair), {'count': 1, 'ratio': 0.7});
-      expect(valueOf(selected), {'port': [3, 1], 'weight': [0.3, 0.1]});
+      expect(valueOf(selected), {
+        'port': [3, 1],
+        'weight': [0.3, 0.1],
+      });
       for (final args in [
         ['--count=4', '--ratio=0.7', '--port=1'],
         ['--count=1', '--ratio=0.8', '--port=1'],
@@ -1824,78 +1990,162 @@ void main() {
       }
     });
 
-    test('null bounds and omitted ranges stay unbounded on the absent side', () {
-      const lower = IntOption('lower', range: (min: 2, max: null));
-      const upper = IntOption('upper', range: (min: null, max: -2));
-      const any = IntOption('any');
-      const empty = DoubleOption('empty', range: (min: null, max: null));
-      const decimalLower = DoubleOption('decimal-lower', range: (min: 0.5, max: null));
-      const decimalUpper = DoubleOption('decimal-upper', range: (min: null, max: -0.5));
-      final subject = parser(options: [lower, upper, any, empty, decimalLower, decimalUpper]);
-      final valueOf = subject.parse([
-        '--lower', '2000', '--upper', '-2000', '--any', '-999',
-        '--empty', '100.5', '--decimal-lower', '20.5', '--decimal-upper', '-20.5',
-      ]).$2;
-      expect([valueOf(lower), valueOf(upper), valueOf(any), valueOf(empty), valueOf(decimalLower), valueOf(decimalUpper)], [2000, -2000, -999, 100.5, 20.5, -20.5]);
-      for (final args in [
-        ['--lower', '1'], ['--upper', '-1'],
-        ['--decimal-lower', '0.4'], ['--decimal-upper', '-0.4'],
-      ]) {
-        expect(() => subject.parse(args), throwsA(isA<MambaParseException>()));
-      }
-    });
+    test(
+      'null bounds and omitted ranges stay unbounded on the absent side',
+      () {
+        const lower = IntOption('lower', range: (min: 2, max: null));
+        const upper = IntOption('upper', range: (min: null, max: -2));
+        const any = IntOption('any');
+        const empty = DoubleOption('empty', range: (min: null, max: null));
+        const decimalLower = DoubleOption(
+          'decimal-lower',
+          range: (min: 0.5, max: null),
+        );
+        const decimalUpper = DoubleOption(
+          'decimal-upper',
+          range: (min: null, max: -0.5),
+        );
+        final subject = parser(
+          options: [lower, upper, any, empty, decimalLower, decimalUpper],
+        );
+        final valueOf = subject.parse([
+          '--lower',
+          '2000',
+          '--upper',
+          '-2000',
+          '--any',
+          '-999',
+          '--empty',
+          '100.5',
+          '--decimal-lower',
+          '20.5',
+          '--decimal-upper',
+          '-20.5',
+        ]).$2;
+        expect(
+          [
+            valueOf(lower),
+            valueOf(upper),
+            valueOf(any),
+            valueOf(empty),
+            valueOf(decimalLower),
+            valueOf(decimalUpper),
+          ],
+          [2000, -2000, -999, 100.5, 20.5, -20.5],
+        );
+        for (final args in [
+          ['--lower', '1'],
+          ['--upper', '-1'],
+          ['--decimal-lower', '0.4'],
+          ['--decimal-upper', '-0.4'],
+        ]) {
+          expect(
+            () => subject.parse(args),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      },
+    );
 
     test('required and defaulted accessor ranges preserve typed reads', () {
       final port = AccessorIntOption.required('port', range: (min: 1, max: 3));
       final attempts = AccessorIntOption.withDefault(
-        'attempts', defaultValue: 2, range: (min: 1, max: null),
+        'attempts',
+        defaultValue: 2,
+        range: (min: 1, max: null),
       );
       final ratio = AccessorDoubleOption.required(
-        'ratio', range: (min: 0.1, max: 0.8), step: 0.2,
+        'ratio',
+        range: (min: 0.1, max: 0.8),
+        step: 0.2,
       );
       final scale = AccessorDoubleOption.withDefault(
-        'scale', defaultValue: 0.3, range: (min: 0.1, max: 0.8), step: 0.2,
+        'scale',
+        defaultValue: 0.3,
+        range: (min: 0.1, max: 0.8),
+        step: 0.2,
       );
-      final subject = parser(accessors: [AccessorListOption('config', [port, attempts, ratio, scale])]);
-      final valueOf = subject.parse(['--config.port', '1', '--config.ratio', '0.5']).$2;
+      final subject = parser(
+        accessors: [
+          AccessorListOption('config', [port, attempts, ratio, scale]),
+        ],
+      );
+      final valueOf = subject.parse([
+        '--config.port',
+        '1',
+        '--config.ratio',
+        '0.5',
+      ]).$2;
       final int requiredInt = valueOf(port);
       final int defaultInt = valueOf(attempts);
       final double requiredDouble = valueOf(ratio);
       final double defaultDouble = valueOf(scale);
-      expect([requiredInt, defaultInt, requiredDouble, defaultDouble], [1, 2, 0.5, 0.3]);
+      expect(
+        [requiredInt, defaultInt, requiredDouble, defaultDouble],
+        [1, 2, 0.5, 0.3],
+      );
       expect(() => subject.parse([]), throwsA(isA<MambaParseException>()));
       for (final tail in [
         ['--config.port', '4', '--config.ratio', '0.5'],
         ['--config.port', '1', '--config.ratio', '0.4'],
-        ['--config.port', '1', '--config.ratio', '0.5', '--config.attempts', '0'],
-        ['--config.port', '1', '--config.ratio', '0.5', '--config.scale', '0.8'],
+        [
+          '--config.port',
+          '1',
+          '--config.ratio',
+          '0.5',
+          '--config.attempts',
+          '0',
+        ],
+        [
+          '--config.port',
+          '1',
+          '--config.ratio',
+          '0.5',
+          '--config.scale',
+          '0.8',
+        ],
       ]) {
         expect(() => subject.parse(tail), throwsA(isA<MambaParseException>()));
       }
     });
 
-    test('accessor leaves enforce integer ranges and anchored decimal steps', () {
-      const port = AccessorIntOption('port', range: (min: 1, max: 3));
-      const ratio = AccessorDoubleOption(
-        'ratio',
-        range: (min: 0.1, max: 0.8),
-        step: 0.2,
-      );
-      final subject = parser(accessors: [AccessorListOption('server', [port, ratio])]);
-      final valueOf = subject.parse(['--server.port', '3', '--server.ratio', '0.7']).$2;
-      final int? integer = valueOf(port);
-      final double? decimal = valueOf(ratio);
-      expect(integer, 3);
-      expect(decimal, 0.7);
-      expect(subject.parse([]).$2(port), isNull);
-      for (final args in [
-        ['--server.port', '0'],
-        ['--server.ratio', '0.2'],
-        ['--server.ratio', '0.8'],
-      ]) {
-        expect(() => subject.parse(args), throwsA(isA<MambaParseException>()));
-      }
-    });
+    test(
+      'accessor leaves enforce integer ranges and anchored decimal steps',
+      () {
+        const port = AccessorIntOption('port', range: (min: 1, max: 3));
+        const ratio = AccessorDoubleOption(
+          'ratio',
+          range: (min: 0.1, max: 0.8),
+          step: 0.2,
+        );
+        final subject = parser(
+          accessors: [
+            AccessorListOption('server', [port, ratio]),
+          ],
+        );
+        final valueOf = subject.parse([
+          '--server.port',
+          '3',
+          '--server.ratio',
+          '0.7',
+        ]).$2;
+        final int? integer = valueOf(port);
+        final double? decimal = valueOf(ratio);
+        expect(integer, 3);
+        expect(decimal, 0.7);
+        expect(subject.parse([]).$2(port), isNull);
+        for (final args in [
+          ['--server.port', '0'],
+          ['--server.ratio', '0.2'],
+          ['--server.ratio', '0.8'],
+        ]) {
+          expect(
+            () => subject.parse(args),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      },
+    );
 
     test('enforces inclusive integer bounds from a range record', () {
       const count = IntOption('count', range: (min: 1, max: 3));
@@ -2066,7 +2316,7 @@ void main() {
           isA<MambaParseException>().having(
             (error) => error.message,
             'message',
-            'xml is not a valid choice for format',
+            'Invalid choice for --format. Choose from: text, json.',
           ),
         ),
       );
@@ -2765,8 +3015,104 @@ void main() {
       expect(rejectionOf(['--output-f']), contains('--output-file'));
     });
 
-    test('offers an accessor by its root name', () {
-      expect(rejectionOf(['--datab']), contains('--database'));
+    test('offers a parseable dotted accessor leaf, never its container', () {
+      expect(
+        rejectionOf(['--datab']),
+        'Unknown flag or option --datab. Did you mean --database.dsn?',
+      );
+    });
+
+    test(
+      'hidden flags and options remain accepted but are never suggested',
+      () {
+        final secret = StringOption('secret', hidden: true);
+        final subject = parser(flags: [_quiet], options: [secret]);
+        for (final prefix in ['qu', 'secr']) {
+          expect(
+            () => subject.parse(['--$prefix']),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.message,
+                'message',
+                'Unknown flag or option --$prefix.',
+              ),
+            ),
+          );
+        }
+        final result = subject.parse(['--quiet', '--secret=accepted']);
+        expect(result.$2(_quiet), isTrue);
+        expect(result.$2(secret), 'accepted');
+      },
+    );
+
+    test('effective overrides determine suggestion visibility and choices', () {
+      final shared = ChoiceOption('format', choices: DiagnosticFormat.values);
+      final local = ChoiceOption('format', choices: [DiagnosticFormat.sourceJson], hidden: true);
+      final subject = parser(commands: [
+        TestGroupCommand('group', [
+          TestCommand('run', 'Run.', options: [local]),
+        ], 'Group.', propagatedOptions: [shared]),
+      ]);
+      expect(
+        () => subject.parse(['group', 'run', '--forma']),
+        throwsA(isA<MambaParseException>().having(
+          (error) => error.message, 'message', 'Unknown flag or option --forma.',
+        )),
+      );
+      expect(
+        () => subject.parse(['group', 'run', '--format=plain-text']),
+        throwsA(isA<MambaParseException>().having(
+          (error) => error.message, 'message',
+          'Invalid choice for --format. Choose from: wire-json.',
+        )),
+      );
+      final result = subject.parse(['group', 'run', '--format=wire-json']);
+      expect(result.$2(shared), DiagnosticFormat.sourceJson);
+      expect(result.$2(local), DiagnosticFormat.sourceJson);
+    });
+
+    test('hidden accessor ancestors suppress only their own subtree', () {
+      final visible = AccessorStringOption('host');
+      final hidden = AccessorStringOption('password');
+      final hiddenRootLeaf = AccessorStringOption('token');
+      final subject = parser(
+        accessors: [
+          AccessorListOption('server', [
+            AccessorListOption('public', [visible]),
+            AccessorListOption('empty', []),
+            AccessorListOption('credentials', [hidden], hidden: true),
+          ]),
+          AccessorListOption('private', [hiddenRootLeaf], hidden: true),
+        ],
+      );
+      expect(
+        () => subject.parse(['--server']),
+        throwsA(
+          isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            'Unknown flag or option --server. Did you mean --server.public.host?',
+          ),
+        ),
+      );
+      for (final prefix in ['server.cred', 'priva']) {
+        expect(
+          () => subject.parse(['--$prefix']),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'message',
+              'Unknown flag or option --$prefix.',
+            ),
+          ),
+        );
+      }
+      final result = subject.parse([
+        '--server.credentials.password=accepted',
+        '--private.token=accepted',
+      ]);
+      expect(result.$2(hidden), 'accepted');
+      expect(result.$2(hiddenRootLeaf), 'accepted');
     });
 
     test('leads with the shorter name when a prefix matches twice', () {

@@ -1,0 +1,1131 @@
+00:00 +0: loading test\api_docs_check_test.dart
+00:00 +0: test\api_docs_check_test.dart: the API documentation gate accepts clean generated docs
+01:03 +1: test\api_documentation_test.dart: public API doc-comment examples compile and run
+02:01 +2: test\api_documentation_test.dart: public API doc-comment examples compile and run
+02:01 +2 -1: test\api_documentation_test.dart: public API doc-comment examples compile and run [E]
+  TimeoutException after 0:02:00.000000: Test timed out after 2 minutes.
+  dart:isolate  _RawReceivePort._handleMessage
+  
+02:03 +2 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:04 +3 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:04 +4 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:04 +5 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:04 +6 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:04 +7 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:09 +7 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:14 +8 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:17 +9 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:19 +10 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:20 +11 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:22 +12 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:23 +13 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+03:05 +14 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+03:21 +15 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+03:35 +16 -1: test\bash_policy_test.dart: Bash CI policy completion CI rejects a failed version probe
+03:37 +17 -1: test\check_examples_test.dart: documentation example checker rejects a broken Mamba API reference instead of exempting it
+04:01 +18 -1: test\bash_policy_test.dart: Bash CI policy completion CI rejects missing Bash
+04:03 +19 -1: test\check_examples_test.dart: documentation example checker fails when a documented assertion is wrong
+04:34 +20 -1: test\check_examples_test.dart: documentation example checker fails when a documented assertion is wrong
+04:53 +20 -2: test\check_examples_test.dart: documentation example checker fails when a documented assertion is wrong
+04:53 +20 -2: test\clix_process_test.dart: create fails on closed input instead of accepting a setup default [E]
+  Bad state: Clix fixture did not exit.
+  test\clix_process_test.dart 23:7   runClixFixture.<fn>
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 19:16  runClixFixture
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 33:22  main.<fn>
+  
+05:09 +20 -3: test\check_examples_test.dart: documentation example checker fails when a documented assertion is wrong
+05:09 +20 -3: test\clix_process_test.dart: create rejects closed input at the Git confirmation [E]
+  Bad state: Clix fixture did not exit.
+  test\clix_process_test.dart 23:7   runClixFixture.<fn>
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 19:16  runClixFixture
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 41:20  main.<fn>
+  
+05:24 +20 -4: test\check_examples_test.dart: documentation example checker fails when a documented assertion is wrong
+05:24 +20 -4: test\clix_process_test.dart: Clix setup can consume the three confirmation answers [E]
+  Bad state: Clix fixture did not exit.
+  test\clix_process_test.dart 23:7   runClixFixture.<fn>
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 19:16  runClixFixture
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 49:20  main.<fn>
+  
+05:39 +20 -5: test\check_examples_test.dart: documentation example checker fails when a documented assertion is wrong
+05:39 +20 -5: test\clix_process_test.dart: create uses a custom description without reading it from input [E]
+  Bad state: Clix fixture did not exit.
+  test\clix_process_test.dart 23:7   runClixFixture.<fn>
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 19:16  runClixFixture
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 63:22  main.<fn>
+  
+05:54 +20 -6: test\check_examples_test.dart: documentation example checker fails when a documented assertion is wrong
+05:54 +20 -6: test\clix_process_test.dart: create rejects closed input at the optional skill confirmation [E]
+  Bad state: Clix fixture did not exit.
+  test\clix_process_test.dart 23:7   runClixFixture.<fn>
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 19:16  runClixFixture
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 79:22  main.<fn>
+  
+05:55 +21 -6: test\clix_process_test.dart: create accepts the optional skill through piped input
+05:56 +22 -6: test\clix_process_test.dart: create accepts the optional skill through piped input
+05:59 +23 -6: test\clix_process_test.dart: create accepts the optional skill through piped input
+06:01 +24 -6: test\clix_process_test.dart: create accepts the optional skill through piped input
+06:10 +24 -7: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+06:10 +24 -7: test\clix_process_test.dart: create accepts the optional skill through piped input [E]
+  Bad state: Clix fixture did not exit.
+  test\clix_process_test.dart 23:7   runClixFixture.<fn>
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 19:16  runClixFixture
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 88:20  main.<fn>
+  
+06:25 +24 -8: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+06:25 +24 -8: test\clix_process_test.dart: create with setup flags succeeds even with closed input [E]
+  Bad state: Clix fixture did not exit.
+  test\clix_process_test.dart 23:7   runClixFixture.<fn>
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 19:16  runClixFixture
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 95:20  main.<fn>
+  
+06:40 +24 -9: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+06:40 +24 -9: test\clix_process_test.dart: native spinner restores the cursor and lets the process exit [E]
+  Bad state: Clix fixture did not exit.
+  test\clix_process_test.dart 23:7    runClixFixture.<fn>
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 19:16   runClixFixture
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 117:24  main.<fn>
+  
+06:56 +24 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+06:56 +24 -10: test\clix_process_test.dart: native spinner-error restores the cursor and lets the process exit [E]
+  Bad state: Clix fixture did not exit.
+  test\clix_process_test.dart 23:7    runClixFixture.<fn>
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 19:16   runClixFixture
+  ===== asynchronous gap ===========================
+  test\clix_process_test.dart 117:24  main.<fn>
+  
+07:15 +25 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:15 +26 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:15 +27 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:15 +28 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:20 +29 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:20 +30 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:20 +31 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:20 +32 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:20 +33 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:21 +34 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:24 +35 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:24 +36 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:24 +37 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:29 +38 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:29 +39 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +40 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +41 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +42 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +43 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +44 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +45 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +46 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +47 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +48 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +49 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +50 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +51 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +52 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +53 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +54 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +55 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +56 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +57 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:30 +58 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +59 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +60 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +61 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +62 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +63 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +64 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +65 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +66 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +67 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +68 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +69 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +70 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +71 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +72 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +73 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +74 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +75 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +76 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +77 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +78 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:31 +79 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +80 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +81 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +82 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +83 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +84 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +85 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +86 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +87 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +88 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +89 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +90 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +91 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +92 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +93 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +94 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +95 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +96 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +97 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +98 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +99 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +100 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +101 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +102 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +103 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +104 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +105 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +106 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +107 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +108 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +109 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +110 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +111 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +112 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +113 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +114 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +115 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +116 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +117 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +118 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +119 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +120 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +121 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:32 +122 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +123 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +124 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +125 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +126 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +127 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +128 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +129 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +130 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +131 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +132 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +133 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +134 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +135 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +136 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +137 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +138 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +139 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +140 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +141 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +142 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +143 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +144 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +145 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +146 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +147 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +148 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +149 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +150 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +151 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +152 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +153 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +154 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +155 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +156 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +157 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +158 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +159 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +160 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +161 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +162 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +163 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +164 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +165 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +166 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +167 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +168 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +169 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +170 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +171 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +172 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +173 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +174 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +175 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +176 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +177 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +178 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +179 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +180 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +181 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:33 +182 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +183 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +184 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +185 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +186 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +187 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +188 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +189 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +190 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +191 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +192 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +193 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +194 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +195 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +196 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +197 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +198 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +199 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +200 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +201 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +202 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +203 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +204 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +205 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +206 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +207 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +208 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +209 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +210 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +211 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +212 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +213 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +214 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +215 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +216 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +217 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +218 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +219 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +220 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +221 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +222 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +223 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +224 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +225 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +226 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +227 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +228 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +229 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +230 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +231 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +232 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +233 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +234 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +235 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +236 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +237 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +238 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +239 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +240 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +241 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:34 +242 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:35 +243 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:35 +244 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:35 +245 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:35 +246 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:35 +247 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:35 +248 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:35 +249 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:35 +250 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:35 +251 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:36 +252 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:36 +253 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:36 +254 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:36 +255 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:36 +256 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +257 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +258 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +259 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +260 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +261 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +262 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +263 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +264 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +265 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +266 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +267 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +268 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +269 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +270 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +271 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +272 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +273 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +274 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +275 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:37 +276 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +277 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +278 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +279 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +280 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +281 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +282 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +283 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +284 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +285 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +286 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +287 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +288 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +289 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +290 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +291 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +292 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +293 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +294 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +295 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +296 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +297 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +298 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +299 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +300 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +301 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +302 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +303 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +304 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:38 +305 -10: test\check_examples_test.dart: documentation example checker checks tilde fences and CRLF documents
+07:43 +306 -10: test\command_test.dart: Input definition analyzer rejects the retired positional times spelling
+07:46 +307 -10: test\command_test.dart: Input definition analyzer rejects the retired positional times spelling
+07:47 +308 -10: test\command_test.dart: Input definition analyzer rejects nullable output and positional presence mismatches
+07:52 +309 -10: test\command_test.dart: Variadic defaults the variadic field to absent
+07:52 +310 -10: test\command_test.dart: Variadic registers a variadic without any positionals
+07:52 +311 -10: test\command_test.dart: Variadic registers a NormalVariadic under variadic
+07:52 +312 -10: test\command_test.dart: Variadic registers a ChoiceVariadic under variadic
+07:52 +313 -10: test\command_test.dart: Variadic forwards the variadic through group commands
+07:52 +314 -10: test\completion_command_test.dart: help presentation completion help wraps prose without breaking shell choice grammar
+07:53 +315 -10: test\completion_command_test.dart: force replaces a complete artifact and leaves no staging files
+07:53 +316 -10: test\completion_command_test.dart: refuses an existing artifact unless overwrite is explicit
+08:04 +317 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:11 +318 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:11 +319 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:11 +320 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:12 +321 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:12 +322 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:12 +323 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:12 +324 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:12 +325 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:12 +326 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:12 +327 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:12 +328 -10: test\completion_shell_test.dart: PowerShell completion encodes literal choices without evaluating their content
+08:24 +329 -10: test\component_codegen_test.dart: all generated Clix components compile and return their public results
+08:54 +330 -10: test\completion_shell_test.dart: PowerShell isolation in powershell.exe across load order, sourcing, and paths
+09:05 +331 -10: test\completion_shell_test.dart: PowerShell isolation in powershell.exe across load order, sourcing, and paths
+09:05 +332 -10: test\completion_shell_test.dart: PowerShell isolation in powershell.exe across load order, sourcing, and paths
+09:05 +333 -10: test\completion_shell_test.dart: PowerShell isolation in powershell.exe across load order, sourcing, and paths
+09:05 +334 -10: test\completion_shell_test.dart: PowerShell isolation in powershell.exe across load order, sourcing, and paths
+09:05 +335 -10: test\completion_shell_test.dart: PowerShell isolation in powershell.exe across load order, sourcing, and paths
+09:05 +336 -10: test\completion_shell_test.dart: PowerShell isolation in powershell.exe across load order, sourcing, and paths
+09:05 +337 -10: test\completion_shell_test.dart: PowerShell isolation in powershell.exe across load order, sourcing, and paths
+09:09 +338 -10: test\context_test.dart: Analyzer contracts rejects const keys that could canonicalize independent slots
+09:09 +338 -10: test\completion_shell_test.dart: PowerShell isolation in pwsh across load order, sourcing, and paths
+  Skip: pwsh unavailable locally; runtime unverified
+09:09 +338 ~1 -10: test\context_test.dart: Analyzer contracts rejects const keys that could canonicalize independent slots
+09:09 +338 ~1 -10: test\completion_shell_test.dart: completion in a real shell offers the flags of the command whose name has a hyphen
+  Skip: needs CI
+09:09 +338 ~2 -10: test\context_test.dart: Analyzer contracts rejects const keys that could canonicalize independent slots
+09:09 +338 ~2 -10: test\completion_shell_test.dart: completion in a real shell offers exact literal choices for long and equals-attached short forms
+  Skip: needs CI
+09:10 +338 ~3 -10: test\context_test.dart: Analyzer contracts rejects const keys that could canonicalize independent slots
+09:10 +338 ~3 -10: test\completion_shell_test.dart: completion in a real shell separate choice completions omit option-looking values
+  Skip: needs CI
+09:10 +338 ~4 -10: test\context_test.dart: Analyzer contracts rejects const keys that could canonicalize independent slots
+09:10 +338 ~4 -10: test\completion_shell_test.dart: completion in a real shell offers stepped numbers the parser accepts
+  Skip: needs CI
+09:11 +338 ~5 -10: test\context_test.dart: Analyzer contracts rejects const keys that could canonicalize independent slots
+09:11 +338 ~5 -10: test\completion_shell_test.dart: completion in a real shell stops a shell that cannot load the artifact
+  Skip: needs CI
+09:11 +338 ~6 -10: test\context_test.dart: Analyzer contracts rejects const keys that could canonicalize independent slots
+09:35 +338 ~6 -11: test\executor_hooks_test.dart: Nested hook lifecycle persistent post-hooks receive the shared read-only view of pre-hook state
+09:36 +338 ~6 -11: test\context_test.dart: Analyzer contracts rejects const keys that could canonicalize independent slots [E]
+  TimeoutException after 0:00:30.000000: Test timed out after 30 seconds. See https://pub.dev/packages/test#timeouts
+  dart:isolate  _RawReceivePort._handleMessage
+  
+09:36 +339 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:37 +340 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:37 +341 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:38 +342 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:38 +343 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:38 +344 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:38 +345 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:38 +346 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +347 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +348 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +349 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +350 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +351 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +352 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +353 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +354 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +355 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +356 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +357 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +358 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +359 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:39 +360 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:40 +361 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:40 +362 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:40 +363 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:40 +364 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:40 +365 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:40 +366 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:40 +367 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:40 +368 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:40 +369 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +370 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +371 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +372 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +373 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +374 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +375 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +376 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +377 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +378 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +379 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +380 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +381 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:41 +382 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:42 +383 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:42 +384 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:42 +385 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:42 +386 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:42 +387 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:42 +388 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:58 +389 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:58 +390 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:58 +391 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:58 +392 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:58 +393 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +394 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +395 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +396 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +397 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +398 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +399 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +400 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +401 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +402 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +403 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+09:59 +404 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+10:00 +405 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+10:00 +406 ~6 -11: test\context_test.dart: Analyzer contracts accepts all supported context value bindings
+10:00 +407 ~6 -11: test\executor_test.dart: unconstrained sources reserve their required suffix
+10:00 +408 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:00 +409 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:00 +410 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:00 +411 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:00 +412 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:00 +413 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:00 +414 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:00 +415 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:00 +416 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +417 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +418 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +419 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +420 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +421 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +422 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +423 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +424 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +425 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +426 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:01 +427 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:02 +428 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:02 +429 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:02 +430 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:02 +431 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:02 +432 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:02 +433 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:03 +434 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:03 +435 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:03 +436 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:03 +437 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:03 +438 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:03 +439 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:04 +440 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:04 +441 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:04 +442 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:04 +443 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:04 +444 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:04 +445 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:05 +446 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:05 +447 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:05 +448 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:05 +449 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:06 +450 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:06 +451 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:07 +452 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:07 +453 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:08 +454 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:08 +455 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:08 +456 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:09 +457 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:09 +458 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:09 +459 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:10 +460 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:10 +461 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:11 +462 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:11 +463 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:12 +464 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:12 +465 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:12 +466 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:26 +467 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:26 +468 ~6 -11: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants
+10:30 +468 ~6 -12: test\context_test.dart: Analyzer contracts rejects unsupported context values and variants [E]
+  TimeoutException after 0:00:30.000000: Test timed out after 30 seconds. See https://pub.dev/packages/test#timeouts
+  dart:isolate  _RawReceivePort._handleMessage
+  
+10:36 +468 ~6 -12: test\help_formatter_test.dart: help presentation preserves indented examples and authored blank lines
+10:37 +469 ~6 -12: test\help_formatter_test.dart: help presentation color has identical visible layout and ignores global Chalk level
+10:37 +470 ~6 -12: test\help_formatter_test.dart: help presentation rejects nonpositive widths and never splits long prose tokens
+10:37 +471 ~6 -12: test\help_formatter_test.dart: help presentation wraps prose while preserving grammar and authored structure
+10:37 +472 ~6 -12: test\help_formatter_test.dart: help presentation plain help preserves grammar without ANSI fragments
+10:37 +473 ~6 -12: test\help_formatter_test.dart: restores styled command and long-description output
+10:37 +474 ~6 -12: test\help_formatter_test.dart: formatted grammar fragments wraps required and optional values
+10:37 +475 ~6 -12: test\help_formatter_test.dart: formatted grammar fragments joins paired, alternative, and selectable members
+10:37 +476 ~6 -12: test\help_formatter_test.dart: rejects a required string that would break the usage line
+10:37 +477 ~6 -12: test\help_formatter_test.dart: renders a paired group whose members take choices
+10:38 +478 ~6 -12: test\help_formatter_test.dart: turns a camelCase option name into an upper-case placeholder
+10:38 +479 ~6 -12: test\help_formatter_test.dart: renders current flag and option variants
+10:38 +480 ~6 -12: test\help_formatter_test.dart: renders positional cardinality and variadic arguments
+10:38 +481 ~6 -12: test\help_formatter_test.dart: renders choice variadics without implying repetition
+10:38 +482 ~6 -12: test\help_formatter_test.dart: renders paired and selected option semantics
+10:38 +483 ~6 -12: test\help_formatter_test.dart: accessor flags renders nested, required, and choice leaves
+10:38 +484 ~6 -12: test\help_formatter_test.dart: accessor flags hides every descendant of a hidden accessor list
+10:38 +485 ~6 -12: test\help_formatter_test.dart: omits hidden flags and options
+10:38 +486 ~6 -12: test\help_formatter_test.dart: separates every visible section
+10:38 +487 ~6 -12: test\help_formatter_test.dart: renders child commands and separates every visible entry
+10:44 +488 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:56 +489 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:56 +490 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:56 +491 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:56 +492 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:57 +493 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:57 +494 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:57 +495 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:57 +496 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:57 +497 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:57 +498 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+10:57 +499 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+11:46 +500 ~6 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+11:47 +500 ~6 -12: test\integrations_test.dart: completion converters PowerShell trailing choices execute safely in pwsh
+  Skip: pwsh unavailable; runtime unverified
+11:47 +500 ~7 -12: test\mamba_cli_test.dart: help presentation forwarding the executable produces plain help when stdout is redirected
+12:13 +501 ~7 -12: test\integrations_test.dart: completion converters give every generated PowerShell script a parsable syntax
+12:14 +502 ~7 -12: test\integrations_test.dart: completion converters give every generated PowerShell script a parsable syntax
+12:17 +503 ~7 -12: test\integrations_test.dart: completion converters give every generated PowerShell script a parsable syntax
+12:24 +504 ~7 -12: test\integrations_test.dart: completion converters give every generated PowerShell script a parsable syntax
+12:25 +505 ~7 -12: test\integrations_test.dart: completion converters give every generated PowerShell script a parsable syntax
+12:28 +506 ~7 -12: test\mamba_cli_test.dart: syntax review regressions class append adds a fresh alias when existing source namespaces cannot be reused
+12:28 +507 ~7 -12: test\mamba_cli_test.dart: syntax review regressions class append adds a fresh alias when existing source namespaces cannot be reused
+12:28 +508 ~7 -12: test\mamba_cli_test.dart: syntax review regressions class append adds a fresh alias when existing source namespaces cannot be reused
+12:28 +509 ~7 -12: test\mamba_cli_test.dart: syntax review regressions class append adds a fresh alias when existing source namespaces cannot be reused
+12:29 +510 ~7 -12: test\mamba_cli_test.dart: syntax review regressions class append adds a fresh alias when existing source namespaces cannot be reused
+12:29 +511 ~7 -12: test\mamba_cli_test.dart: syntax review regressions class append adds a fresh alias when existing source namespaces cannot be reused
+12:29 +512 ~7 -12: test\mamba_cli_test.dart: syntax review regressions class append adds a fresh alias when existing source namespaces cannot be reused
+12:31 +513 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:32 +514 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:32 +515 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:33 +516 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:33 +517 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:34 +518 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:34 +519 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:34 +520 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:35 +521 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:35 +522 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:37 +523 ~7 -12: test\integrations_test.dart: Carapace native suffix filtering exports matching suffixes and navigation directories for options and positionals
+12:37 +524 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:37 +525 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:37 +526 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:37 +527 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:37 +528 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:37 +529 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:38 +530 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:38 +531 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:38 +532 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:38 +533 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:38 +534 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:38 +535 ~7 -12: test\mamba_cli_test.dart: placement and metadata review regressions class excludes the physical targets of reserved directory aliases
+12:38 +536 ~7 -12: test\integrations_test.dart: Carapace spec writer writes a spec through the file-system boundary
+12:38 +537 ~7 -12: test\mamba_cli_test.dart: class and service scaffolding test imports safely quote eligible directory names
+12:38 +538 ~7 -12: test\mamba_cli_test.dart: class and service scaffolding test imports safely quote eligible directory names
+12:38 +539 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:38 +540 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:38 +541 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:38 +542 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:39 +543 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:40 +544 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:40 +545 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:42 +546 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:42 +547 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:42 +548 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:43 +549 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:43 +550 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:44 +551 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:44 +552 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:44 +553 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:44 +554 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:44 +555 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:45 +556 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:45 +557 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:45 +558 ~7 -12: test\integrations_test.dart: completion fixtures the checked-in PowerShell fixture parses
+12:45 +559 ~7 -12: test\mamba_cli_test.dart: class and service scaffolding both declarations append into their eligible existing libraries
+12:45 +560 ~7 -12: test\integrations_test.dart: completion fixtures checked-in rig completions match generated artifacts
+12:45 +561 ~7 -12: test\mamba_cli_test.dart: class and service scaffolding class rejects reserved and escaping directory destinations
+12:46 +562 ~7 -12: test\mamba_cli_test.dart: class and service scaffolding class creates a selected eligible directory
+12:46 +563 ~7 -12: test\mamba_cli_test.dart: class and service scaffolding requires current package metadata and Dart 3.13 language
+12:46 +564 ~7 -12: test\mamba_cli_test.dart: class and service scaffolding services normalize their suffix and own a fixed directory
+12:47 +565 ~7 -12: test\mamba_cli_test.dart: class and service scaffolding class kind selects each supported declaration
+12:47 +566 ~7 -12: test\mamba_cli_test.dart: class and service scaffolding class creates a minimal final class under lib/src
+12:47 +567 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append rejects malformed unsupported or part suites unchanged
+12:48 +568 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append rejects malformed unsupported or part suites unchanged
+12:49 +569 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append rejects malformed unsupported or part suites unchanged
+12:49 +570 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append rejects malformed unsupported or part suites unchanged
+12:49 +571 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append rejects malformed unsupported or part suites unchanged
+12:49 +572 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append rejects malformed unsupported or part suites unchanged
+12:49 +573 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append rejects malformed unsupported or part suites unchanged
+12:49 +574 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append rejects malformed unsupported or part suites unchanged
+12:49 +575 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds command append rejects malformed syntax and language overrides unchanged
+12:50 +576 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append rejects incompatible required imports unchanged
+12:50 +577 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test append inserts inside main before a trailing helper function
+12:50 +578 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds command append rejects all conflicting top-level declaration kinds
+12:51 +579 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds command append rejects part layouts without changing source
+12:51 +580 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds test generation rejects malformed source without creating a suite
+12:51 +581 ~7 -12: test\mamba_cli_test.dart: syntax-aware existing scaffolds command append rejects a conflicting top-level name unchanged
+12:51 +582 ~7 -12: test\mamba_cli_test.dart: project command scaffolds the requested application
+12:51 +583 ~7 -12: test\mamba_cli_test.dart: project scaffolder installs dependencies, Mamba skills, and Git
+12:51 +584 ~7 -12: test\mamba_cli_test.dart: project scaffolder points Claude Code at the agent instructions
+12:51 +585 ~7 -12: test\mamba_cli_test.dart: project scaffolder writes a Dart gitignore
+12:52 +586 ~7 -12: test\parser_test.dart: input diagnostics nested conversion and regex failures identify dotted leaves
+12:52 +587 ~7 -12: test\parser_test.dart: input diagnostics nested conversion and regex failures identify dotted leaves
+12:52 +588 ~7 -12: test\parser_test.dart: input diagnostics nested conversion and regex failures identify dotted leaves
+12:52 +589 ~7 -12: test\parser_test.dart: input diagnostics nested conversion and regex failures identify dotted leaves
+12:52 +590 ~7 -12: test\parser_test.dart: input diagnostics nested conversion and regex failures identify dotted leaves
+12:52 +591 ~7 -12: test\mamba_cli_test.dart: project scaffolder skips Git when the user declines
+12:52 +592 ~7 -12: test\mamba_cli_test.dart: project scaffolder skips Git when the user declines
+12:52 +593 ~7 -12: test\parser_test.dart: input diagnostics positional choices identify the positional rather than an option
+12:52 +594 ~7 -12: test\mamba_cli_test.dart: project scaffolder quotes a YAML-unsafe package description
+12:52 +595 ~7 -12: test\mamba_cli_test.dart: project scaffolder quotes a YAML-unsafe package description
+12:52 +596 ~7 -12: test\mamba_cli_test.dart: project scaffolder quotes a YAML-unsafe package description
+12:52 +597 ~7 -12: test\parser_test.dart: input diagnostics invalid choices offer exact declared enum spellings
+12:52 +598 ~7 -12: test\mamba_cli_test.dart: project command answers both setup steps from flags alone
+12:52 +599 ~7 -12: test\parser_test.dart: command-first local inputs ancestor locals never apply to descendants but root and propagated inputs do
+12:52 +600 ~7 -12: test\parser_test.dart: command-first local inputs ancestor locals never apply to descendants but root and propagated inputs do
+12:52 +601 ~7 -12: test\parser_test.dart: command-first local inputs ancestor locals never apply to descendants but root and propagated inputs do
+12:52 +602 ~7 -12: test\parser_test.dart: command-first local inputs ancestor locals never apply to descendants but root and propagated inputs do
+12:52 +603 ~7 -12: test\parser_test.dart: command-first local inputs failed numeric validation cannot transfer an owned value to a command
+12:52 +604 ~7 -12: test\mamba_cli_test.dart: project command accepts an equals-form description option
+12:52 +605 ~7 -12: test\parser_test.dart: command-first local inputs future leaf inputs cannot precede their explicit command or own it as a value
+12:52 +606 ~7 -12: test\mamba_cli_test.dart: project command rejects a positional description
+12:52 +607 ~7 -12: test\parser_test.dart: consistent separate option values final bundled options own separate command-shaped values
+12:52 +608 ~7 -12: test\mamba_cli_test.dart: project command requires a value after --description
+12:52 +609 ~7 -12: test\parser_test.dart: consistent separate option values recognized spellings bundles and controls require literal equals supply
+12:52 +610 ~7 -12: test\mamba_cli_test.dart: binary command scaffolds a process-facing executor
+12:52 +611 ~7 -12: test\parser_test.dart: consistent separate option values unrecognized dash-leading strings are values, not controls
+12:52 +612 ~7 -12: test\mamba_cli_test.dart: binary command rejects an existing executable
+12:52 +613 ~7 -12: test\mamba_cli_test.dart: binary command rejects an existing executable
+12:52 +614 ~7 -12: test\mamba_cli_test.dart: binary command rejects an existing executable
+12:52 +615 ~7 -12: test\parser_test.dart: shared supply characterization compact supply and options before the final bundle member remain rejected
+12:52 +616 ~7 -12: test\mamba_cli_test.dart: test command scaffolds a grouped command suite
+12:52 +617 ~7 -12: test\mamba_cli_test.dart: test command scaffolds a grouped command suite
+12:52 +618 ~7 -12: test\mamba_cli_test.dart: test command scaffolds a grouped command suite
+12:52 +619 ~7 -12: test\mamba_cli_test.dart: test command scaffolds a grouped command suite
+12:52 +620 ~7 -12: test\mamba_cli_test.dart: test command scaffolds a grouped command suite
+12:52 +621 ~7 -12: test\parser_test.dart: negatable flag occurrences opposite explicit polarities conflict including aliases and bundles
+12:52 +622 ~7 -12: test\mamba_cli_test.dart: test command rejects an existing suite
+12:52 +623 ~7 -12: test\mamba_cli_test.dart: test command rejects an existing suite
+12:52 +624 ~7 -12: test\mamba_cli_test.dart: test command rejects an existing suite
+12:52 +625 ~7 -12: test\mamba_cli_test.dart: test command appends a suite for a command in an existing file
+12:52 +626 ~7 -12: test\mamba_cli_test.dart: test command appends a suite for a command in an existing file
+12:52 +627 ~7 -12: test\mamba_cli_test.dart: test command appends a suite for a command in an existing file
+12:52 +628 ~7 -12: test\mamba_cli_test.dart: test command appends a suite for a command in an existing file
+12:52 +629 ~7 -12: test\mamba_cli_test.dart: test command appends a suite for a command in an existing file
+12:52 +630 ~7 -12: test\mamba_cli_test.dart: test command appends a suite for a command in an existing file
+12:52 +631 ~7 -12: test\mamba_cli_test.dart: test command appends a suite for a command in an existing file
+12:52 +632 ~7 -12: test\parser_test.dart: Regex-driven validation scalar and repeated positionals check complete regex matches
+12:52 +633 ~7 -12: test\mamba_cli_test.dart: test command validates append arguments
+12:52 +634 ~7 -12: test\parser_test.dart: Regex-driven validation multiline regex flags cannot turn substring matches into whole values
+12:52 +635 ~7 -12: test\mamba_cli_test.dart: scaffolding command uses typed positional handle
+12:52 +636 ~7 -12: test\mamba_cli_test.dart: scaffolding command uses typed positional handle
+12:52 +637 ~7 -12: test\parser_test.dart: URL scheme restrictions restriction preserves exact-original uniqueness and frozen URL lists
+12:52 +638 ~7 -12: test\mamba_cli_test.dart: scaffolding command creates its test suite with --test
+12:52 +639 ~7 -12: test\parser_test.dart: URL scheme restrictions every URL family applies the same optional allowlist
+12:52 +640 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:52 +641 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:52 +642 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:52 +643 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +644 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +645 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +646 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +647 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +648 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +649 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +650 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +651 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +652 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +653 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +654 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +655 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +656 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +657 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +658 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +659 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +660 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +661 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +662 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +663 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +664 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +665 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +666 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +667 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +668 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +669 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +670 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +671 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +672 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +673 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +674 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +675 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +676 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +677 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +678 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +679 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +680 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +681 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +682 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +683 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +684 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +685 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +686 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +687 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +688 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +689 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +690 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +691 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +692 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +693 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +694 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +695 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +696 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +697 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +698 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +699 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +700 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +701 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +702 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +703 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +704 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +705 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +706 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +707 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +708 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +709 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +710 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +711 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +712 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +713 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +714 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +715 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +716 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +717 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +718 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +719 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +720 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +721 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +722 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +723 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +724 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +725 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +726 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +727 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +728 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +729 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +730 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +731 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +732 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +733 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +734 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +735 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +736 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +737 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +738 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +739 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +740 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +741 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +742 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +743 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +744 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +745 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +746 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +747 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +748 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +749 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +750 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +751 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +752 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +753 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +754 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +755 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +756 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +757 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +758 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +759 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +760 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +761 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +762 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +763 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +764 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +765 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:53 +766 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +767 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +768 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +769 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +770 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +771 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +772 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +773 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +774 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +775 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +776 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:54 +777 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:55 +778 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:55 +779 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:55 +780 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+12:55 +781 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:03 +782 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:05 +783 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:08 +784 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:10 +785 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:11 +786 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:13 +787 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:17 +788 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +789 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +790 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +791 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +792 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +793 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +794 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +795 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +796 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +797 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +798 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +799 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +800 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +801 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +802 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +803 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +804 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +805 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:18 +806 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +807 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +808 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +809 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +810 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +811 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +812 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +813 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +814 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +815 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +816 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +817 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +818 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +819 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +820 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +821 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +822 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +823 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +824 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +825 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +826 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +827 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +828 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +829 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +830 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +831 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +832 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +833 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +834 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +835 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +836 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +837 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +838 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +839 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +840 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +841 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +842 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +843 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +844 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +845 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +846 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +847 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +848 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +849 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +850 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +851 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +852 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +853 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +854 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +855 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +856 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +857 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +858 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +859 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +860 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +861 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +862 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +863 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +864 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +865 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +866 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +867 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +868 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +869 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +870 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +871 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +872 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +873 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +874 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +875 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +876 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +877 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +878 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +879 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +880 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +881 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +882 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +883 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +884 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +885 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +886 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +887 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +888 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +889 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +890 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +891 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +892 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +893 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +894 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +895 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +896 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +897 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +898 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +899 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +900 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +901 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +902 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +903 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +904 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +905 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +906 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +907 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +908 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +909 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +910 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +911 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +912 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +913 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +914 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +915 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +916 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +917 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +918 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +919 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +920 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +921 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +922 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +923 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +924 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +925 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +926 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +927 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +928 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +929 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +930 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +931 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +932 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +933 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +934 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +935 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +936 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +937 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +938 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +939 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +940 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +941 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +942 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +943 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +944 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +945 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +946 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +947 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +948 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +949 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +950 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:19 +951 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:20 +952 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:20 +953 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:20 +954 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:20 +955 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:22 +956 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:22 +957 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:22 +958 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:23 +959 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:23 +960 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:24 +961 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:24 +962 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:24 +963 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:24 +964 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:24 +965 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:24 +966 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:24 +967 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:27 +968 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:30 +969 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:33 +970 ~7 -12: test\mamba_cli_test.dart: the generated suite type-checks and passes against its own package
+13:33 +971 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:33 +972 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:33 +973 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:33 +974 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +975 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +976 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +977 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +978 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +979 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +980 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +981 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +982 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +983 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +984 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +985 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:34 +986 ~7 -12: test\system_process_test.dart: production execution colors parse failures too
+13:36 +987 ~7 -12: test\mamba_cli_test.dart: generated sources are already dart-format clean
+13:36 +988 ~7 -12: test\system_process_test.dart: production execution leaves successful null output silent
+13:37 +989 ~7 -12: test\system_process_test.dart: production execution leaves successful null output silent
+13:38 +990 ~7 -12: test\system_process_test.dart: production execution leaves successful null output silent
+13:38 +991 ~7 -12: test\system_process_test.dart: production execution leaves successful null output silent
+13:38 +992 ~7 -12: test\system_process_test.dart: production execution leaves successful null output silent
+13:38 +993 ~7 -12: test\system_process_test.dart: production execution leaves successful null output silent
+13:38 +994 ~7 -12: test\system_process_test.dart: production execution leaves successful null output silent
+13:38 +995 ~7 -12: test\value_of_test.dart: ValueOf the public reader has no contains API
+13:40 +996 ~7 -12: test\system_process_test.dart: production execution writes the exact bytes the result carries
+13:41 +997 ~7 -12: test\system_process_test.dart: production execution writes error bytes without a newline
+13:43 +998 ~7 -12: test\system_process_test.dart: production execution writes every byte of UTF-8 output
+13:46 +999 ~7 -12: test\system_process_test.dart: production execution skips post-hooks after a run failure
+13:48 +1000 ~7 -12: test\system_process_test.dart: production execution reports postRun failure and skips persistent post-hooks
+13:51 +1001 ~7 -12: Some tests failed.
+
+Failing tests:
+  test\api_documentation_test.dart: public API doc-comment examples compile and run
+  test\clix_process_test.dart: Clix setup can consume the three confirmation answers
+  test\clix_process_test.dart: create accepts the optional skill through piped input
+  test\clix_process_test.dart: create fails on closed input instead of accepting a setup default
+  ... and 8 more
+
+Consider enabling the flag chain-stack-traces to receive more detailed exceptions.
+For example, 'dart test --chain-stack-traces'.
