@@ -13,6 +13,11 @@ Prompt answers are application-owned values, not new `ValueOf` declarations.
 Clix's exported parsing/configuration helpers are separate utilities; Mamba does
 not use them to load application configuration or parse command invocations.
 
+Read [terminal interaction guarantees](../terminal-guarantees/) before relying
+on color policy, password input, EOF handling, or concurrent progress output.
+The adapters and injected I/O do not provide a universal nonterminal fallback
+or accessibility certification.
+
 ## Text input
 
 Await `.interact()` to display a prompt and receive its answer. The optional
@@ -90,14 +95,16 @@ but generated selectors and pickers use these line-based adapters instead.
 
 Clix starts a `Spinner` when it is constructed. Mamba's `whileRunning`
 extension returns the work's result, completes on success, reports failure
-and rethrows on error, and always stops the spinner:
+and rethrows on error, and calls `stop()` in `finally` when the work settles:
 
 ```dart
 Future<T> withProgress<T>(Future<T> Function() work) =>
     Spinner('Working', type: SpinnerType.line).whileRunning(work);
 ```
 
-`SpinnerType.line` uses ASCII frames. Keep progress output separate from
+`SpinnerType.line` uses ASCII frames, not escape-free output. Independent
+spinners do not coordinate cursor or output ownership; scoped cleanup is not a
+process-termination guarantee. Keep progress output separate from
 machine-readable output in automation; a fake executor does not suppress it.
 
 ## Scaffold reusable components
@@ -161,5 +168,10 @@ Gate application prompts when automation requires deterministic behavior.
 `mamba create` has its own EOF-checking setup I/O: closed input fails rather
 than accepting defaults. Direct Clix `ConsoleIO` turns EOF into an empty string,
 so that setup failure guarantee does not apply to arbitrary application prompts;
-inject stricter I/O if needed. Line-based input is not a promise of ANSI-free
-output: Clix still emits styled prompt confirmations.
+inject stricter I/O if needed. Available piped lines can answer the setup
+confirmations; nonterminal input is not universally rejected. Line-based input
+is not a promise of append-only or ANSI-free output: Clix still emits styled
+prompt confirmations and cursor-up/clear-line controls, even with non-TTY I/O.
+Default help's automatic `NO_COLOR`/nonterminal policy does not apply to these
+widgets. See the [terminal guarantees guide](../terminal-guarantees/) for the
+source-checked dependency versions and password, spinner, and EOF limitations.

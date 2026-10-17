@@ -57,7 +57,10 @@ the requested width rather than becoming invalid syntax. Width counts Unicode
 code points, not terminal-specific grapheme or East Asian cell widths.
 
 These settings apply to default **help only**, not command output, diagnostics,
-prompts, passwords, or spinners. A supplied `helpFormatter` owns the complete
+prompts, passwords, or spinners. In particular, automatic help presentation does
+not add `NO_COLOR` handling or nonterminal fallbacks to Clix widgets; see
+[terminal interaction guarantees](../terminal-guarantees/).
+A supplied `helpFormatter` owns the complete
 output and takes precedence over `helpPresentation`; Mamba neither strips nor
 rewraps its result. For deterministic custom composition, pass explicit
 presentation to the delegated `MambaHelpFormatter` and, when using inherited
