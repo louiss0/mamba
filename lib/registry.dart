@@ -67,6 +67,8 @@ typedef RegistryFlag = ({
 /// null for ordinary options. Group-level requiredness lives in option groups.
 /// `suffixes` is an immutable literal case-sensitive file acceptance restriction
 /// and completion filter, empty for unrestricted files and null for other kinds.
+/// `allowedSchemes` is an immutable URL scheme-name allowlist, preserving declared
+/// case; null imposes no scheme restriction. Comparisons ignore ASCII case.
 typedef RegistryOption = ({
   String name,
   String? short,
@@ -83,6 +85,7 @@ typedef RegistryOption = ({
   num? max,
   num? step,
   List<String>? pairedOptions,
+  List<String>? allowedSchemes,
   List<String>? suffixes,
 });
 
@@ -94,7 +97,8 @@ typedef RegistryOption = ({
 /// CLI spelling text; default lists are comma-joined for display, with URL values
 /// redacted as `[URL]`. `valueType` uses the same kinds as [RegistryOption].
 /// `suffixes` restricts file acceptance and completion; `unique` marks exact-text
-/// duplicate rejection for repeated typed paths/URLs.
+/// duplicate rejection for repeated typed paths/URLs. `allowedSchemes` has the
+/// same immutable optional URL restriction as [RegistryOption].
 typedef RegistryPositional = ({
   String name,
   bool required,
@@ -105,6 +109,7 @@ typedef RegistryPositional = ({
   int? max,
   String? pattern,
   String valueType,
+  List<String>? allowedSchemes,
   List<String>? suffixes,
   bool? unique,
 });
@@ -1180,6 +1185,7 @@ final class CommandRegistry {
       hidden: input is Option ? input.hidden : false,
       description: input.description,
       valueType: valueKindOf(input).wireName,
+      allowedSchemes: _schemeSnapshot(input),
       suffixes: input is FilePathValidated
           ? List.unmodifiable((input as FilePathValidated).suffixes)
           : null,
@@ -1213,6 +1219,12 @@ final class CommandRegistry {
     );
   }
 
+  static List<String>? _schemeSnapshot(InputDefinition input) {
+    if (input is! UrlValidated) return null;
+    final schemes = (input as UrlValidated).allowedSchemes;
+    return schemes == null ? null : List.unmodifiable(schemes);
+  }
+
   static String _defaultText(Object? value) => switch (value) {
     Enum value => choiceSpelling(value),
     List<Object?> values => values.map(_defaultText).join(','),
@@ -1238,6 +1250,7 @@ final class CommandRegistry {
         _ => null,
       },
       valueType: valueKindOf(input).wireName,
+      allowedSchemes: _schemeSnapshot(input),
       suffixes: input is FilePathValidated
           ? List.unmodifiable((input as FilePathValidated).suffixes)
           : null,
@@ -1503,6 +1516,18 @@ final class CommandRegistry {
       }
     }
     void validateNumeric(InputDefinition input) {
+      if (input is UrlValidated) {
+        final schemes = (input as UrlValidated).allowedSchemes;
+        if (schemes != null &&
+            (schemes.isEmpty ||
+                schemes.any(
+                  (scheme) => !validation.isValidUrlScheme(scheme),
+                ))) {
+          throw MambaRegistryError(
+            'URL allowedSchemes for ${input.name} must be nonempty valid scheme names.',
+          );
+        }
+      }
       if (input is FilePathValidated &&
           (input as FilePathValidated).suffixes.any(
             (suffix) => !validation.isValidFileSuffix(suffix),
@@ -1555,6 +1580,16 @@ final class CommandRegistry {
           );
         }
         for (final value in defaults) {
+          if (input is UrlValidated &&
+              value is UrlValue &&
+              !validation.acceptsUrlScheme(
+                (input as UrlValidated).allowedSchemes,
+                value.uri.scheme,
+              )) {
+            throw MambaRegistryError(
+              'Default URL scheme is not allowed for ${input.name}.',
+            );
+          }
           if (value is num && !value.isFinite) {
             throw MambaRegistryError(
               'Default must be finite for ${input.name}.',

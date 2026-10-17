@@ -842,6 +842,26 @@ void main() {
     });
   });
 
+  group('URL scheme configuration', () {
+    test('URL declarations retain const-friendly optional allowlists', () {
+      const input = UrlOption('url', allowedSchemes: ['HTTPS']);
+      const positional = UrlPositional('url', allowedSchemes: ['custom+v1']);
+      const repeated = RepeatableUrlOption('urls', allowedSchemes: ['HTTPS']);
+      const positionals = RepeatedUrlPositional(
+        'urls',
+        allowedSchemes: ['HTTPS'],
+      );
+      expect(input.allowedSchemes, ['HTTPS']);
+      expect(positional.allowedSchemes, ['custom+v1']);
+      expect(repeated.allowedSchemes, ['HTTPS']);
+      expect(positionals.allowedSchemes, ['HTTPS']);
+      expect(const UrlOption('any').allowedSchemes, isNull);
+      final schemes = ['https'];
+      final retained = UrlOption('url', allowedSchemes: schemes);
+      expect(identical(retained.allowedSchemes, schemes), isTrue);
+    });
+  });
+
   group('URL values', () {
     for (final entry in _urlForms.entries) {
       test('URL structure: ${entry.key}', () {

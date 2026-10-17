@@ -153,7 +153,12 @@ mixin FolderPathValidated implements PathValidated {
 }
 
 /// Internal metadata identifying a host-bearing URL declaration.
-mixin UrlValidated;
+mixin UrlValidated {
+  /// Optional scheme-name allowlist, compared case-insensitively.
+  /// Null accepts any hosted scheme; a supplied list must be nonempty.
+  /// Retained configuration is validated at registration, not mutated.
+  List<String>? get allowedSchemes;
+}
 
 /// A host-bearing URL retaining its exact input spelling and parsed components.
 ///
@@ -804,41 +809,64 @@ final class _DefaultedFolderPathPositional extends DefaultedPositional<String>
 /// Original text is explicit raw data; automatic default displays are redacted.
 final class UrlPositional extends MandatoryPositional<UrlValue>
     with UrlValidated {
-  const new(super.name, {super.description});
+  const new(super.name, {super.description, this.allowedSchemes});
+  @override
+  final List<String>? allowedSchemes;
 
   /// Declares a required URL positional, equivalent to the constructor.
   static MandatoryPositional<UrlValue> required(
     String name, {
     String? description,
-  }) => UrlPositional(name, description: description);
+    List<String>? allowedSchemes,
+  }) => UrlPositional(
+    name,
+    description: description,
+    allowedSchemes: allowedSchemes,
+  );
 
   /// Declares a URL positional that reads as null when omitted.
   static OptionalPositional<UrlValue> optional(
     String name, {
     String? description,
-  }) => _OptionalUrlPositional(name, description: description);
+    List<String>? allowedSchemes,
+  }) => _OptionalUrlPositional(
+    name,
+    description: description,
+    allowedSchemes: allowedSchemes,
+  );
 
   /// Uses an already validated fallback from [UrlValue.parse].
   static DefaultedPositional<UrlValue> withDefault(
     String name, {
     required UrlValue defaultValue,
     String? description,
+    List<String>? allowedSchemes,
   }) => _DefaultedUrlPositional(
     name,
     defaultValue: defaultValue,
     description: description,
+    allowedSchemes: allowedSchemes,
   );
 }
 
 final class _OptionalUrlPositional extends OptionalPositional<UrlValue>
     with UrlValidated {
-  const new(super.name, {super.description});
+  const new(super.name, {super.description, this.allowedSchemes});
+  @override
+  final List<String>? allowedSchemes;
 }
 
 final class _DefaultedUrlPositional extends DefaultedPositional<UrlValue>
     with UrlValidated
     implements DefaultValue<UrlValue> {
-  const new(super.name, {required this.defaultValue, super.description});
+  const new(
+    super.name, {
+    required this.defaultValue,
+    super.description,
+    this.allowedSchemes,
+  });
+  @override
+  final List<String>? allowedSchemes;
   @override
   final UrlValue defaultValue;
 }
@@ -1063,9 +1091,12 @@ final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
     super.description,
     super.max = 1,
     this.unique = false,
+    this.allowedSchemes,
   });
   @override
   final bool unique;
+  @override
+  final List<String>? allowedSchemes;
 
   /// Declares a required URL list, equivalent to the constructor.
   static MandatoryPositional<List<UrlValue>> required(
@@ -1073,11 +1104,13 @@ final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
     String? description,
     int max = 1,
     bool unique = false,
+    List<String>? allowedSchemes,
   }) => RepeatedUrlPositional(
     name,
     description: description,
     max: max,
     unique: unique,
+    allowedSchemes: allowedSchemes,
   );
 
   /// Declares a bounded URL list that reads as null when omitted.
@@ -1086,11 +1119,13 @@ final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
     String? description,
     int max = 1,
     bool unique = false,
+    List<String>? allowedSchemes,
   }) => _OptionalRepeatedUrlPositional(
     name,
     description: description,
     max: max,
     unique: unique,
+    allowedSchemes: allowedSchemes,
   );
 
   /// Retains already validated defaults; parsed values are frozen and explicit tokens replace them.
@@ -1100,12 +1135,14 @@ final class RepeatedUrlPositional extends RepeatedPositional<UrlValue>
     String? description,
     int max = 1,
     bool unique = false,
+    List<String>? allowedSchemes,
   }) => _DefaultedRepeatedUrlPositional(
     name,
     defaultValue: defaultValue,
     description: description,
     max: max,
     unique: unique,
+    allowedSchemes: allowedSchemes,
   );
 }
 
@@ -1113,7 +1150,15 @@ final class _OptionalRepeatedUrlPositional
     extends OptionalPositional<List<UrlValue>>
     with UrlValidated, PositionalUniqueness
     implements RepeatedPositionalDefinition {
-  const new(super.name, {super.description, this.max = 1, this.unique = false});
+  const new(
+    super.name, {
+    super.description,
+    this.max = 1,
+    this.unique = false,
+    this.allowedSchemes,
+  });
+  @override
+  final List<String>? allowedSchemes;
   @override
   final int max;
   @override
@@ -1133,7 +1178,10 @@ final class _DefaultedRepeatedUrlPositional
     super.description,
     this.max = 1,
     this.unique = false,
+    this.allowedSchemes,
   });
+  @override
+  final List<String>? allowedSchemes;
   @override
   final List<UrlValue> defaultValue;
   @override
@@ -1558,7 +1606,16 @@ final class _DefaultedPathOption extends DefaultedOption<String>
 final class UrlOption extends SingleOption<UrlValue?>
     with UrlValidated
     implements OptionalInput<UrlValue> {
-  const new(super.name, {super.short, super.description, super.hidden});
+  const new(
+    super.name, {
+    super.short,
+    super.description,
+    super.hidden,
+    this.allowedSchemes,
+  });
+
+  @override
+  final List<String>? allowedSchemes;
 
   /// Requires an explicitly supplied, valid hosted URL.
   static RequiredOption<UrlValue> required(
@@ -1566,11 +1623,13 @@ final class UrlOption extends SingleOption<UrlValue?>
     String? short,
     String? description,
     bool hidden = false,
+    List<String>? allowedSchemes,
   }) => _RequiredUrlOption(
     name,
     short: short,
     description: description,
     hidden: hidden,
+    allowedSchemes: allowedSchemes,
   );
 
   /// Uses an already validated fallback constructed by [UrlValue.parse].
@@ -1580,18 +1639,28 @@ final class UrlOption extends SingleOption<UrlValue?>
     String? short,
     String? description,
     bool hidden = false,
+    List<String>? allowedSchemes,
   }) => _DefaultedUrlOption(
     name,
     defaultValue: defaultValue,
     short: short,
     description: description,
     hidden: hidden,
+    allowedSchemes: allowedSchemes,
   );
 }
 
 final class _RequiredUrlOption extends RequiredOption<UrlValue>
     with UrlValidated {
-  const new(super.name, {super.short, super.description, super.hidden});
+  const new(
+    super.name, {
+    super.short,
+    super.description,
+    super.hidden,
+    this.allowedSchemes,
+  });
+  @override
+  final List<String>? allowedSchemes;
 }
 
 final class _DefaultedUrlOption extends DefaultedOption<UrlValue>
@@ -1603,7 +1672,10 @@ final class _DefaultedUrlOption extends DefaultedOption<UrlValue>
     super.short,
     super.description,
     super.hidden,
+    this.allowedSchemes,
   });
+  @override
+  final List<String>? allowedSchemes;
   @override
   final UrlValue defaultValue;
 }
@@ -2424,11 +2496,14 @@ final class RepeatableUrlOption extends RepeatableOption<UrlValue>
     super.short,
     super.description,
     super.hidden,
+    this.allowedSchemes,
   });
 
   /// Rejects exact-text duplicates when true; otherwise preserves them.
   @override
   final bool unique;
+  @override
+  final List<String>? allowedSchemes;
 
   /// Requires at least one explicit URL and returns an immutable list.
   static RequiredRepeatableOption<UrlValue> required(
@@ -2437,12 +2512,14 @@ final class RepeatableUrlOption extends RepeatableOption<UrlValue>
     String? short,
     String? description,
     bool hidden = false,
+    List<String>? allowedSchemes,
   }) => _RequiredRepeatableUrlOption(
     name,
     unique: unique,
     short: short,
     description: description,
     hidden: hidden,
+    allowedSchemes: allowedSchemes,
   );
 
   /// Retains a list of already validated URLs, frozen when producing parsed values.
@@ -2456,6 +2533,7 @@ final class RepeatableUrlOption extends RepeatableOption<UrlValue>
     String? short,
     String? description,
     bool hidden = false,
+    List<String>? allowedSchemes,
   }) => _DefaultedRepeatableUrlOption(
     name,
     defaultValue: defaultValue,
@@ -2463,6 +2541,7 @@ final class RepeatableUrlOption extends RepeatableOption<UrlValue>
     short: short,
     description: description,
     hidden: hidden,
+    allowedSchemes: allowedSchemes,
   );
 }
 
@@ -2475,9 +2554,12 @@ final class _RequiredRepeatableUrlOption
     super.short,
     super.description,
     super.hidden,
+    this.allowedSchemes,
   });
   @override
   final bool unique;
+  @override
+  final List<String>? allowedSchemes;
 }
 
 final class _DefaultedRepeatableUrlOption
@@ -2490,9 +2572,12 @@ final class _DefaultedRepeatableUrlOption
     super.short,
     super.description,
     super.hidden,
+    this.allowedSchemes,
   });
   @override
   final bool unique;
+  @override
+  final List<String>? allowedSchemes;
 }
 
 /// An optional list of strings, each checked against a whole-content regex.

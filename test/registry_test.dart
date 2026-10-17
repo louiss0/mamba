@@ -363,13 +363,13 @@ void main() {
         ),
         RepeatableFilePathOption.withDefault(
           'input',
-          defaultValue: ['valid.txt', '.hidden'],
+          defaultValue: ['valid.txt', 'folder/'],
         ),
         RepeatableFolderPathOption.withDefault(
           'input',
           defaultValue: ['valid/', 'missing-separator'],
         ),
-        FilePathPositional.withDefault('input', defaultValue: '.hidden'),
+        FilePathPositional.withDefault('input', defaultValue: 'folder/'),
         FolderPathPositional.withDefault(
           'input',
           defaultValue: 'missing-separator',
@@ -377,7 +377,7 @@ void main() {
         RepeatedFilePathPositional.withDefault(
           'input',
           max: 2,
-          defaultValue: ['valid.txt', '.hidden'],
+          defaultValue: ['valid.txt', 'folder/'],
         ),
         RepeatedFolderPathPositional.withDefault(
           'input',
@@ -428,6 +428,159 @@ void main() {
         );
       }
     });
+  });
+
+  group('URL scheme declarations', () {
+    test(
+      'snapshots expose immutable restrictions without changing caller lists',
+      () {
+        final schemes = ['HtTpS', 'custom+v1'];
+        final input = UrlOption('endpoint', allowedSchemes: schemes);
+        final registry = CommandRegistry.create(
+          'app',
+          'App.',
+          options: [input, const UrlOption('any')],
+          commands: [
+            TestCommand(
+              'read',
+              'Read.',
+              mandatoryPositionals: [
+                RepeatedUrlPositional('urls', allowedSchemes: schemes),
+              ],
+            ),
+          ],
+        );
+        final snapshot = registry.toRecord();
+        expect(schemes, ['HtTpS', 'custom+v1']);
+        schemes.clear();
+        final option = snapshot.options!.first;
+        final positional = snapshot.commands!.single.positionals!.single;
+        expect(option.allowedSchemes, ['HtTpS', 'custom+v1']);
+        expect(positional.allowedSchemes, ['HtTpS', 'custom+v1']);
+        expect(snapshot.options!.last.allowedSchemes, isNull);
+        expect(() => option.allowedSchemes!.clear(), throwsUnsupportedError);
+        expect(
+          () => positional.allowedSchemes!.clear(),
+          throwsUnsupportedError,
+        );
+      },
+    );
+    test(
+      'already parsed defaults must satisfy restrictions in every family',
+      () {
+        final allowed = UrlValue.parse('HTTPS://node/path');
+        final rejected = UrlValue.parse('ftp://node/?q=fixture-private');
+        for (final url in [allowed, rejected]) {
+          for (final input in <InputDefinition>[
+            UrlOption.withDefault(
+              'input',
+              defaultValue: url,
+              allowedSchemes: ['https'],
+            ),
+            RepeatableUrlOption.withDefault(
+              'input',
+              defaultValue: [allowed, url],
+              allowedSchemes: ['https'],
+            ),
+            UrlPositional.withDefault(
+              'input',
+              defaultValue: url,
+              allowedSchemes: ['https'],
+            ),
+            RepeatedUrlPositional.withDefault(
+              'input',
+              max: 2,
+              defaultValue: [allowed, url],
+              allowedSchemes: ['https'],
+            ),
+          ]) {
+            CommandRegistry create() => CommandRegistry.create(
+              'app',
+              'App.',
+              options: [if (input is Option<Object?>) input],
+              discretionaryPositionals: [
+                if (input is DiscretionaryPositional<Object?>) input,
+              ],
+            );
+            expect(
+              create,
+              url == allowed
+                  ? returnsNormally
+                  : throwsA(
+                      isA<MambaRegistryError>().having(
+                        (error) => error.toString(),
+                        'safe default error',
+                        isNot(contains('fixture-private')),
+                      ),
+                    ),
+            );
+          }
+        }
+      },
+    );
+    test(
+      'every family rejects empty or malformed allowlists at registration',
+      () {
+        final url = UrlValue.parse('https://node');
+        for (final schemes in <List<String>>[
+          [],
+          [''],
+          ['https://'],
+          ['1http'],
+          ['http:'],
+          ['https\n'],
+          [' https'],
+          ['a_b'],
+        ]) {
+          for (final input in <InputDefinition>[
+            UrlOption('input', allowedSchemes: schemes),
+            UrlOption.required('input', allowedSchemes: schemes),
+            UrlOption.withDefault(
+              'input',
+              defaultValue: url,
+              allowedSchemes: schemes,
+            ),
+            RepeatableUrlOption('input', allowedSchemes: schemes),
+            RepeatableUrlOption.required('input', allowedSchemes: schemes),
+            RepeatableUrlOption.withDefault(
+              'input',
+              defaultValue: [url],
+              allowedSchemes: schemes,
+            ),
+            UrlPositional('input', allowedSchemes: schemes),
+            UrlPositional.optional('input', allowedSchemes: schemes),
+            UrlPositional.withDefault(
+              'input',
+              defaultValue: url,
+              allowedSchemes: schemes,
+            ),
+            RepeatedUrlPositional('input', allowedSchemes: schemes),
+            RepeatedUrlPositional.optional('input', allowedSchemes: schemes),
+            RepeatedUrlPositional.withDefault(
+              'input',
+              defaultValue: [url],
+              allowedSchemes: schemes,
+            ),
+          ]) {
+            expect(
+              () => CommandRegistry.create(
+                'app',
+                'App.',
+                options: [if (input is Option<Object?>) input],
+                mandatoryPositionals: [
+                  if (input is MandatoryPositional<Object?>) input,
+                ],
+                discretionaryPositionals: [
+                  if (input is DiscretionaryPositional<Object?>) input,
+                ],
+              ),
+              throwsA(isA<MambaRegistryError>()),
+              reason: '${input.runtimeType}: $schemes',
+            );
+          }
+        }
+      },
+    );
   });
 
   group('File default acceptance', () {

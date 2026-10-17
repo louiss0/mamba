@@ -24,6 +24,28 @@ void main() {
     });
   });
   group('Prepared options', () {
+    test('prepared URLs pass through optional scheme restrictions', () {
+      final url = MambaPreparedOptions.url(allowedSchemes: ['HTTPS']);
+      final parser = Parser(
+        CommandRegistry.create('app', 'App.', options: [url]),
+      );
+      expect(
+        parser.parse(['-u=https://localhost']).$2(url)?.original,
+        'https://localhost',
+      );
+      expect(
+        () => parser.parse(['-u=ftp://localhost']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(
+        () => CommandRegistry.create(
+          'app',
+          'App.',
+          options: [MambaPreparedOptions.url(allowedSchemes: [])],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
     test(
       'prepared files restrict explicit suffixes and allow unconstrained names',
       () {

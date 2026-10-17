@@ -400,6 +400,112 @@ void main() {
     );
   });
 
+  group('URL scheme restrictions', () {
+    test(
+      'restriction preserves exact-original uniqueness and frozen URL lists',
+      () {
+        const urls = RepeatableUrlOption(
+          'urls',
+          unique: true,
+          allowedSchemes: ['https'],
+        );
+        final subject = parser(options: [urls]);
+        final result = subject
+            .parse(['--urls=HTTPS://node/path', '--urls=https://node/path'])
+            .$2(urls)!;
+        expect(result.map((url) => url.original), [
+          'HTTPS://node/path',
+          'https://node/path',
+        ]);
+        expect(() => result.clear(), throwsUnsupportedError);
+        expect(
+          () => subject.parse([
+            '--urls=https://node/path',
+            '--urls=https://node/path',
+          ]),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+    test('every URL family applies the same optional allowlist', () {
+      final fallback = UrlValue.parse('custom+v1://node/default');
+      for (final input in <InputDefinition>[
+        UrlOption.required('input', allowedSchemes: ['custom+v1']),
+        UrlOption.withDefault(
+          'input',
+          defaultValue: fallback,
+          allowedSchemes: ['custom+v1'],
+        ),
+        const RepeatableUrlOption('input', allowedSchemes: ['custom+v1']),
+        RepeatableUrlOption.required('input', allowedSchemes: ['custom+v1']),
+        RepeatableUrlOption.withDefault(
+          'input',
+          defaultValue: [fallback],
+          allowedSchemes: ['custom+v1'],
+        ),
+        const UrlPositional('input', allowedSchemes: ['custom+v1']),
+        UrlPositional.required('input', allowedSchemes: ['custom+v1']),
+        UrlPositional.optional('input', allowedSchemes: ['custom+v1']),
+        UrlPositional.withDefault(
+          'input',
+          defaultValue: fallback,
+          allowedSchemes: ['custom+v1'],
+        ),
+        const RepeatedUrlPositional('input', allowedSchemes: ['custom+v1']),
+        RepeatedUrlPositional.required('input', allowedSchemes: ['custom+v1']),
+        RepeatedUrlPositional.optional('input', allowedSchemes: ['custom+v1']),
+        RepeatedUrlPositional.withDefault(
+          'input',
+          defaultValue: [fallback],
+          allowedSchemes: ['custom+v1'],
+        ),
+      ]) {
+        final subject = parser(
+          options: [if (input is Option<Object?>) input],
+          mandatory: [if (input is MandatoryPositional<Object?>) input],
+          discretionary: [if (input is DiscretionaryPositional<Object?>) input],
+        );
+        List<String> tokens(String text) => [
+          input is Option ? '--input=$text' : text,
+        ];
+        final result = subject.parse(tokens('CUSTOM+v1://node/path')).$2;
+        final value = result(input as ParsedValue<Object?>);
+        final url = value is List
+            ? value.single as UrlValue
+            : value as UrlValue;
+        expect(url.original, 'CUSTOM+v1://node/path');
+        expect(
+          () => subject.parse(tokens('https://node/path')),
+          throwsA(isA<MambaParseException>()),
+          reason: '${input.runtimeType}',
+        );
+      }
+    });
+    test(
+      'scalar URLs restrict schemes case-insensitively without exposing values',
+      () {
+        const url = UrlOption(
+          'endpoint',
+          allowedSchemes: ['HtTpS', 'custom+v1'],
+        );
+        final subject = parser(options: [url]);
+        for (final value in ['HTTPS://localhost/a', 'custom+v1://node/path']) {
+          expect(subject.parse(['--endpoint=$value']).$2(url)?.original, value);
+        }
+        expect(
+          () => subject.parse(['--endpoint=ftp://host/?q=fixture-private']),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'safe diagnostic',
+              allOf(contains('--endpoint'), isNot(contains('fixture-private'))),
+            ),
+          ),
+        );
+      },
+    );
+  });
+
   group('File acceptance', () {
     test('all file forms enforce literal case-sensitive suffixes', () {
       final inputs = <InputDefinition>[

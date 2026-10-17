@@ -130,6 +130,7 @@ RegistryOption _option(
   max: max,
   step: step,
   pairedOptions: pairedOptions,
+  allowedSchemes: null,
   suffixes: suffixes,
 );
 
@@ -190,6 +191,7 @@ RegistryRecord _complexRecord() {
     positionals: [
       (
         name: 'target',
+        allowedSchemes: null,
         required: true,
         description: 'Target environment.',
         choices: ['stage', 'production'],
@@ -203,6 +205,7 @@ RegistryRecord _complexRecord() {
       ),
       (
         name: 'note',
+        allowedSchemes: null,
         required: false,
         description: null,
         choices: null,
@@ -270,6 +273,7 @@ RegistryRecord _complexRecord() {
     positionals: [
       (
         name: 'workspace',
+        allowedSchemes: null,
         required: true,
         description: 'Workspace name.',
         choices: ['core', 'docs'],
@@ -1166,6 +1170,7 @@ void main() {
                         max: null,
                         pattern: null,
                         valueType: 'file',
+                        allowedSchemes: null,
                         suffixes: [suffix],
                         unique: null,
                       ),
