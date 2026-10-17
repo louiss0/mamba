@@ -6,7 +6,10 @@ import 'package:mamba/command.dart';
 import 'package:mamba/context.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/executor.dart';
+import 'package:mamba/help_formatter.dart';
+import 'package:mamba/registry.dart';
 import 'package:test/test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'fixtures.dart';
 
@@ -425,7 +428,222 @@ enum _Pick { one, two }
 MambaExecutor<MambaExecutionResult> _probeExecutor(_ValueProbe command) =>
     Executor('app', 'Application.', '1.0.0', [command]).fake();
 
+final class _PlainBrandedHelp extends HelpFormatter {
+  final delegate = MambaHelpFormatter(
+    presentation: HelpPresentation(color: false, width: 60),
+  );
+  @override
+  String format(CommandRegistry registry) =>
+      'Brand\n${delegate.format(registry)}';
+  @override
+  void formatLongDescription(StringBuffer buffer, String text) =>
+      delegate.formatLongDescription(buffer, text);
+}
+
+final class _HelpStdout extends Mock implements Stdout;
+
+Future<String> _productionHelp(
+  Executor executor,
+  HelpTerminalCapabilities Function() capabilities,
+) async {
+  final output = StringBuffer();
+  final sink = _HelpStdout();
+  when(() => sink.write(any())).thenAnswer((call) {
+    output.write(call.positionalArguments.single);
+  });
+  await IOOverrides.runZoned(
+    () => executor.create(helpCapabilities: capabilities).execute(['--help']),
+    stdout: () => sink,
+  );
+  return output.toString();
+}
+
 void main() {
+  group('help presentation boundary', () {
+    test(
+      'system detection falls back when terminal dimensions are unavailable',
+      () async {
+        final sink = _HelpStdout();
+        final output = StringBuffer();
+        when(() => sink.hasTerminal).thenReturn(true);
+        when(() => sink.terminalColumns)
+            .thenThrow(StdoutException('no dimensions'));
+        when(
+          () => sink.write(any()),
+        ).thenAnswer((call) => output.write(call.positionalArguments.single));
+        await IOOverrides.runZoned(
+          () => Executor(
+            'tool',
+            'A tool.',
+            '1.0.0',
+            [],
+            helpPresentation: HelpPresentation(color: false),
+          ).create().execute(['--help']),
+          stdout: () => sink,
+        );
+        expect(
+          output.toString(),
+          contains('[ -h|--help ] Show this help message.'),
+        );
+      },
+    );
+
+    test('capabilities are resolved for each production invocation', () async {
+      final sink = _HelpStdout();
+      final output = StringBuffer();
+      when(() => sink.write(any()))
+          .thenAnswer((call) => output.write(call.positionalArguments.single));
+      var terminal = true;
+      final adapter = Executor('tool', 'A tool.', '1.0.0', []).create(
+        helpCapabilities: () =>
+            HelpTerminalCapabilities(stdoutIsTerminal: terminal),
+      );
+      await IOOverrides.runZoned(() async {
+        await adapter.execute(['--help']);
+        expect(output.toString(), contains('\x1b['));
+        output.clear();
+        terminal = false;
+        await adapter.execute(['--help']);
+        expect(output.toString(), isNot(contains('\x1b')));
+      }, stdout: () => sink);
+    });
+    test('production uses terminal color and falls back to width 80', () async {
+      final executor = Executor(
+        'tool',
+        'A tool.',
+        '1.0.0',
+        [],
+        longDescription:
+            'one two three four five six seven eight nine ten '
+            'eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen',
+      );
+      for (final columns in <int?>[null, 0, -1]) {
+        final output = await _productionHelp(
+          executor,
+          () =>
+              HelpTerminalCapabilities(stdoutIsTerminal: true, width: columns),
+        );
+        expect(output, contains('\x1b['));
+        expect(
+          stripAnsi(output),
+          contains(
+            'one two three four five six seven eight nine ten eleven twelve thirteen fourteen\nfifteen sixteen seventeen eighteen',
+          ),
+        );
+      }
+    });
+
+    test('redirected production help is plain with fallback width', () async {
+      final output = await _productionHelp(
+        Executor('tool', 'A tool.', '1.0.0', []),
+        () => HelpTerminalCapabilities(stdoutIsTerminal: false, width: 12),
+      );
+      expect(output, isNot(contains('\x1b')));
+      expect(output, contains('[ -h|--help ] Show this help message.'));
+    });
+
+    test('explicit help settings bypass detection in both adapters', () async {
+      final executor = Executor(
+        'tool',
+        'A tool.',
+        '1.0.0',
+        [],
+        longDescription: 'Alpha beta gamma delta epsilon.',
+        helpPresentation: HelpPresentation(color: true, width: 24),
+      );
+      final output = await _productionHelp(
+        executor,
+        () => throw StateError('must not detect'),
+      );
+      final fake =
+          await executor.fake().execute(['--help']) as MambaSuccessResult;
+      expect(output, fake.output);
+      expect(output, contains('\x1b['));
+      expect(stripAnsi(output), contains('Alpha beta gamma delta\nepsilon.'));
+    });
+
+    test(
+      'a partial override retains automatic policy for the other field',
+      () async {
+        final output = await _productionHelp(
+          Executor(
+            'tool',
+            'A tool.',
+            '1.0.0',
+            [],
+            longDescription: 'Alpha beta gamma delta epsilon.',
+            helpPresentation: HelpPresentation(width: 24),
+          ),
+          () => HelpTerminalCapabilities(stdoutIsTerminal: false),
+        );
+        expect(output, isNot(contains('\x1b')));
+        expect(output, contains('Alpha beta gamma delta\nepsilon.'));
+      },
+    );
+
+    test('custom delegating help remains authoritative', () async {
+      final executor = Executor(
+        'tool',
+        'A tool.',
+        '1.0.0',
+        [],
+        helpFormatter: _PlainBrandedHelp(),
+        helpPresentation: HelpPresentation(color: true, width: 1),
+      );
+      final output = await _productionHelp(
+        executor,
+        () => throw StateError('must not detect'),
+      );
+      final fake =
+          await executor.fake().execute(['--help']) as MambaSuccessResult;
+      expect(output, fake.output);
+      expect(output, startsWith('Brand\ntool'));
+      expect(output, isNot(contains('\x1b')));
+    });
+    test(
+      'production honors NO_COLOR presence and injected terminal width',
+      () async {
+        final executor = Executor(
+          'tool',
+          'A tool.',
+          '1.0.0',
+          [],
+          longDescription: 'Alpha beta gamma delta epsilon.',
+        );
+        final output = await _productionHelp(
+          executor,
+          () => HelpTerminalCapabilities(
+            stdoutIsTerminal: true,
+            environment: {'NO_COLOR': ''},
+            width: 24,
+          ),
+        );
+        expect(output, isNot(contains('\x1b')));
+        expect(output, contains('Alpha beta gamma delta\nepsilon.'));
+      },
+    );
+    test(
+      'fake help defaults to deterministic plain 80-column output',
+      () async {
+        final result = await Executor(
+          'tool',
+          'A tool.',
+          '1.0.0',
+          [],
+          longDescription:
+              'one two three four five six seven eight nine ten '
+              'eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen',
+        ).fake().execute(['--help']) as MambaSuccessResult;
+        expect(result.output, isNot(contains('\x1b')));
+        expect(
+          result.output,
+          contains(
+            'one two three four five six seven eight nine ten eleven twelve thirteen fourteen\nfifteen sixteen seventeen eighteen',
+          ),
+        );
+      },
+    );
+  });
   test(
     'retains caller-supplied executor configuration after validating it',
     () {

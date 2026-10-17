@@ -24,6 +24,56 @@ any inherited declarations. It returns the complete help text. The default
 implementation is `MambaHelpFormatter`, which is the formatter used when no
 custom formatter is supplied.
 
+## Plain, color, and width
+
+`Executor` accepts `helpPresentation: HelpPresentation(color: false, width: 72)`
+for deterministic plain help. Both fields are optional; an explicit value wins
+independently of the other field. Width must be positive. These are library
+settings, not new command-line flags.
+
+For the default formatter, adapter defaults are:
+
+| Entry point | Color | Prose width |
+| --- | --- | --- |
+| `Executor.create()` | Plain if stdout is not a terminal or `NO_COLOR` is present (even empty); otherwise color | Terminal columns when available and positive; otherwise 80 |
+| `Executor.fake()` | Plain | 80 |
+| `MambaHelpFormatter()` used directly | Color | 80 |
+
+Production capabilities are resolved for each invocation, outside registry
+metadata. Hosts and tests can inject `create(helpCapabilities: resolver)`;
+the resolver returns `HelpTerminalCapabilities` with `stdoutIsTerminal`, an
+`environment` map, and optional `width`. Nonterminals use width 80, regardless
+of a supplied terminal width. Fully explicit settings skip detection.
+No help rendering mutates application-wide Chalk or Clix configuration.
+The `mamba` executable and generated executables already call `create()`, so
+they receive this automatic help policy too.
+
+The formatter wraps descriptions and prose at whitespace, excluding ANSI SGR
+sequences from visible length. Authored line breaks, blank lines, hanging list
+indentation, fenced examples, and four-space/tab-indented examples are retained.
+Grammar fragments (including command paths, choices, option spellings and
+paired expressions) and long single prose tokens are not split: they may exceed
+the requested width rather than becoming invalid syntax. Width counts Unicode
+code points, not terminal-specific grapheme or East Asian cell widths.
+
+These settings apply to default **help only**, not command output, diagnostics,
+prompts, passwords, or spinners. A supplied `helpFormatter` owns the complete
+output and takes precedence over `helpPresentation`; Mamba neither strips nor
+rewraps its result. For deterministic custom composition, pass explicit
+presentation to the delegated `MambaHelpFormatter` and, when using inherited
+helpers, to the `HelpFormatter` superclass.
+
+### 1.0 fragment helper migration
+
+`FormattedString`, `RequiredString`, and `OptionalString` now accept plain text;
+SGR color is no longer a construction requirement. Required/optional wrappers
+still reject their own delimiters inside the fragment. The `formatInto...`
+helpers honor the formatter's presentation. Direct joining/title/description
+fragment constructors accept `color: false`; their historical default is color.
+`MambaColors` remains available for custom composition, but the default renderer
+uses its own Chalk instance, so explicit color is not disabled by changing the
+application's global Chalk color level.
+
 ## Install a custom formatter
 
 Pass an instance to the executor:
@@ -183,7 +233,9 @@ import 'package:mamba/mamba.dart';
 import 'package:mamba/registry.dart';
 
 final class BrandedHelpFormatter extends HelpFormatter {
-  final MambaHelpFormatter _defaultFormatter = MambaHelpFormatter();
+  final MambaHelpFormatter _defaultFormatter = MambaHelpFormatter(
+    presentation: HelpPresentation(color: false, width: 72),
+  );
 
   @override
   void formatLongDescription(StringBuffer buffer, String longDescription) =>

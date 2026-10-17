@@ -1,4 +1,4 @@
-import 'package:chalkdart/chalkstrings.dart';
+import 'package:chalkdart/chalk.dart';
 
 import 'command.dart';
 import 'registry.dart';
@@ -15,26 +15,35 @@ abstract final class MambaColors {
   static final black = chalk.hex('#11130A');
 }
 
-/// An ANSI-styled fragment that a help formatter can compose safely.
+/// Help-only overrides. Unset fields use the adapter's defaults.
 ///
-/// The base type rejects unstyled content so delimiter wrappers cannot be
-/// confused with an unformatted command grammar.
-extension type FormattedString._(String string) {
-  new(String string) : this._(_parse(string));
-
-  static final _ansiColorRegex = RegExp(r'\x1B\[[0-9;]*m');
-
-  static String _parse(String string) {
-    if (!_ansiColorRegex.hasMatch(string)) {
-      throw FormatException(
-        'Formatted strings must contain SGR (Select Graphic Rendition)',
-      );
+/// Standalone formatters default to color/80; fake execution to plain/80.
+/// Production resolves unset fields from the terminal.
+final class HelpPresentation {
+  new({this.color, this.width}) {
+    if (width != null && width! <= 0) {
+      throw ArgumentError.value(width, 'width', 'must be positive');
     }
-    return string;
   }
+
+  /// Whether help uses ANSI color, or `null` for the adapter default.
+  final bool? color;
+
+  /// Prose wrapping width, or `null` for the adapter default.
+  final int? width;
 }
 
-/// A styled help fragment that must be supplied.
+// Never read or mutate application-wide Chalk settings.
+final _helpChalk = Chalk(level: 3, outputMode: ChalkOutputMode.ansi);
+String _style(String text, Chalk style, bool color) =>
+    color ? style(text) : text;
+
+/// A help fragment, with or without ANSI styling.
+extension type FormattedString(String string) {
+  static final _ansiColorRegex = RegExp(r'\x1B\[[0-9;]*m');
+}
+
+/// A help fragment that must be supplied.
 extension type RequiredString._(FormattedString string)
     implements FormattedString {
   new(String string) : this._(FormattedString('< ${_parse(string)} >'));
@@ -48,7 +57,7 @@ extension type RequiredString._(FormattedString string)
   }
 }
 
-/// A styled help fragment enclosed in optional square brackets.
+/// A help fragment enclosed in optional square brackets.
 extension type OptionalString._(FormattedString string)
     implements FormattedString {
   new(String string) : this._(FormattedString('[ ${_parse(string)} ]'));
@@ -64,45 +73,65 @@ extension type OptionalString._(FormattedString string)
 
 /// Joins members that must be supplied together.
 extension type PairString._(FormattedString string) implements FormattedString {
-  new(String primaryMember, Iterable<String> pairMembers)
+  new(String primaryMember, Iterable<String> pairMembers, {bool color = true})
     : this._(
         FormattedString(
-          MambaColors.bright([primaryMember, ...pairMembers].join(' & ')),
+          _style(
+            [primaryMember, ...pairMembers].join(' & '),
+            _helpChalk.hex('#B3CD58'),
+            color,
+          ),
         ),
       );
 }
 
 /// Joins mutually exclusive alternatives.
 extension type OrString._(FormattedString string) implements FormattedString {
-  new(String primaryMember, Iterable<String> alternativeMembers)
-    : this._(
-        FormattedString(
-          MambaColors.mid([primaryMember, ...alternativeMembers].join('|')),
-        ),
-      );
+  new(
+    String primaryMember,
+    Iterable<String> alternativeMembers, {
+    bool color = true,
+  }) : this._(
+         FormattedString(
+           _style(
+             [primaryMember, ...alternativeMembers].join('|'),
+             _helpChalk.hex('#81AC4E'),
+             color,
+           ),
+         ),
+       );
 }
 
 /// Joins members that can be selected independently.
 extension type SelectionString._(FormattedString string)
     implements FormattedString {
-  new(String primaryMember, Iterable<String> selectableMembers)
-    : this._(
-        FormattedString(
-          MambaColors.mid([primaryMember, ...selectableMembers].join(' * ')),
-        ),
-      );
+  new(
+    String primaryMember,
+    Iterable<String> selectableMembers, {
+    bool color = true,
+  }) : this._(
+         FormattedString(
+           _style(
+             [primaryMember, ...selectableMembers].join(' * '),
+             _helpChalk.hex('#81AC4E'),
+             color,
+           ),
+         ),
+       );
 }
 
 /// A green title for a help section.
 extension type SectionTitleString._(FormattedString string)
     implements FormattedString {
-  new(String string) : this._(FormattedString(MambaColors.deep(string)));
+  new(String string, {bool color = true})
+    : this._(FormattedString(_style(string, _helpChalk.hex('#50631F'), color)));
 }
 
 /// A yellow description for a help entry.
 extension type EntryDescriptionString._(FormattedString string)
     implements FormattedString {
-  new(String string) : this._(FormattedString(MambaColors.yellow(string)));
+  new(String string, {bool color = true})
+    : this._(FormattedString(_style(string, _helpChalk.hex('#D3C85E'), color)));
 }
 
 /// The customization boundary for rendering a [CommandRegistry] as help text.
@@ -110,42 +139,55 @@ extension type EntryDescriptionString._(FormattedString string)
 /// Extend this class and implement [format] and [formatLongDescription]. To
 /// retain the default layout, delegate those methods to a [MambaHelpFormatter]
 /// instance; that final class cannot be subclassed. Formatting helpers produce
-/// ANSI-styled fragments; raw text must be styled before constructing
-/// [RequiredString] or [OptionalString].
+/// styled or plain fragments according to [presentation]. Delimiter validation
+/// applies equally to plain and colored fragments.
 abstract class HelpFormatter {
+  /// Creates deterministic help without environment detection.
+  new({HelpPresentation? presentation})
+    : presentation = presentation ?? HelpPresentation();
+
+  /// Help-only color and wrapping settings.
+  final HelpPresentation presentation;
+
+  /// Whether this renderer emits color (standalone default: true).
+  bool get color => presentation.color ?? true;
+
+  /// Prose width (standalone default: 80).
+  int get width => presentation.width ?? 80;
+
   /// Styles a required grammar fragment and surrounds it with angle brackets.
   RequiredString formatIntoRequiredString(String string) =>
-      RequiredString(string.red);
+      RequiredString(_style(string, _helpChalk.red, color));
 
   /// Styles an optional grammar fragment and surrounds it with square brackets.
   OptionalString formatIntoOptionalString(String string) =>
-      OptionalString(string.dimGray);
+      OptionalString(_style(string, _helpChalk.hex('#696969'), color));
 
   /// Styles a help-section heading using the default palette.
   SectionTitleString formatIntoSectionTitle(String string) =>
-      SectionTitleString(string);
+      SectionTitleString(string, color: color);
 
   /// Styles a help-entry description using the default palette.
   EntryDescriptionString formatIntoEntryDescription(String string) =>
-      EntryDescriptionString(string);
+      EntryDescriptionString(string, color: color);
 
   /// Joins mutually exclusive alternatives into a styled grammar fragment.
   OrString formatIntoOrString(
     String primaryMember,
     Iterable<String> alternativeMembers,
-  ) => OrString(primaryMember, alternativeMembers);
+  ) => OrString(primaryMember, alternativeMembers, color: color);
 
   /// Joins members that must be supplied together into a styled fragment.
   PairString formatIntoPairString(
     String primaryMember,
     Iterable<String> pairMembers,
-  ) => PairString(primaryMember, pairMembers);
+  ) => PairString(primaryMember, pairMembers, color: color);
 
   /// Joins independently selectable members into a styled fragment.
   SelectionString formatIntoSelectionString(
     String primaryMember,
     Iterable<String> selectableMembers,
-  ) => SelectionString(primaryMember, selectableMembers);
+  ) => SelectionString(primaryMember, selectableMembers, color: color);
 
   /// Writes a registry long description into [buffer].
   void formatLongDescription(StringBuffer buffer, String longDescription);
@@ -176,19 +218,25 @@ final class CommandHelp implements GroupHelp {
   String format() => formatter.format(registry);
 }
 
-/// Renders a [CommandRegistry] as ANSI-styled command-line help text.
+/// Renders a [CommandRegistry] as plain or colored, width-aware help text.
 ///
 /// The output contains usage, an optional long description, and non-empty
 /// Arguments, Flags, Accessor flags, Options, and Commands sections. Hidden
 /// inputs are accepted by Mamba but omitted from this formatter's output.
 /// Built-in help/version flags are included without registered declarations.
 final class MambaHelpFormatter extends HelpFormatter {
+  /// Creates deterministic help; does not inspect the process environment.
+  new({super.presentation});
+
+  String _primary(String text) =>
+      _style(text, _helpChalk.hex('#92C362'), color);
+  String _mid(String text) => _style(text, _helpChalk.hex('#81AC4E'), color);
   @override
   void formatLongDescription(StringBuffer buffer, String longDescription) {
     buffer
-      ..writeln(MambaColors.mid('-' * 10))
-      ..writeln(MambaColors.primary(longDescription))
-      ..writeln(MambaColors.mid('-' * 10));
+      ..writeln(_mid('-' * 10))
+      ..writeln(_primary(_wrapProse(longDescription)))
+      ..writeln(_mid('-' * 10));
   }
 
   @override
@@ -207,7 +255,12 @@ final class MambaHelpFormatter extends HelpFormatter {
 
     buffer
       ..writeln(
-        MambaColors.primary("$commandLine  '${registry.shortDescription}'"),
+        _describe(
+          commandLine,
+          "'${registry.shortDescription}'",
+          spacing: '  ',
+          primary: true,
+        ),
       )
       ..writeln();
 
@@ -251,10 +304,7 @@ final class MambaHelpFormatter extends HelpFormatter {
       buffer,
       'Commands',
       registry.commandRegistries
-          .map(
-            (command) =>
-                '${command.name} ${formatIntoEntryDescription(command.shortDescription).string}',
-          )
+          .map((command) => _describe(command.name, command.shortDescription))
           .toList(),
     );
 
@@ -262,8 +312,7 @@ final class MambaHelpFormatter extends HelpFormatter {
   }
 
   String _variadicEntry(Variadic variadic, String description) =>
-      '${_variadic(variadic).string} '
-      '${formatIntoEntryDescription(description).string}';
+      _describe(_variadic(variadic).string, description);
 
   RequiredString _requiredPositional(Positional<Object?> positional) =>
       formatIntoRequiredString(_positionalExpression(positional));
@@ -276,7 +325,9 @@ final class MambaHelpFormatter extends HelpFormatter {
       ChoiceVariadic(:final choices) => '(${_choiceExpression(choices)})',
       NormalVariadic() => '...',
     };
-    return FormattedString('-- $expression'.dimGray);
+    return FormattedString(
+      _style('-- $expression', _helpChalk.hex('#696969'), color),
+    );
   }
 
   String _positionalExpression(Positional<Object?> positional) {
@@ -354,8 +405,7 @@ final class MambaHelpFormatter extends HelpFormatter {
             .map((member) => member.description)
             .whereType<String>()
             .join('; ');
-    return '${grammar.string} '
-        '${formatIntoEntryDescription(resolvedDescription).string}';
+    return _describe(grammar.string, resolvedDescription);
   }
 
   String _groupMember(PairOption<Object?> option) {
@@ -424,8 +474,7 @@ final class MambaHelpFormatter extends HelpFormatter {
         ? formatIntoRequiredString(repeatedExpression)
         : formatIntoOptionalString(repeatedExpression);
 
-    return '${grammar.string} '
-        '${formatIntoEntryDescription(description ?? '').string}';
+    return _describe(grammar.string, description ?? '');
   }
 
   String _valueTakingInput(
@@ -452,6 +501,74 @@ final class MambaHelpFormatter extends HelpFormatter {
       .replaceAll(RegExp(r'[-.]'), '_')
       .toUpperCase();
 
+  int _visibleLength(String text) =>
+      text.replaceAll(FormattedString._ansiColorRegex, '').runes.length;
+
+  String _describe(
+    String grammar,
+    String prose, {
+    String spacing = ' ',
+    bool primary = false,
+  }) {
+    final wrapped = _wrapProse(
+      prose,
+      prefix: '$grammar$spacing',
+      continuation: '  ',
+    );
+    // Color only after layout; generated escape sequences never affect width.
+    if (primary) return _primary(wrapped);
+    final prefix = '$grammar$spacing';
+    if (wrapped.startsWith(prefix)) {
+      return '$prefix${formatIntoEntryDescription(wrapped.substring(prefix.length)).string}';
+    }
+    return '$grammar\n${formatIntoEntryDescription(wrapped.substring(grammar.length + 1)).string}';
+  }
+
+  String _wrapProse(
+    String prose, {
+    String prefix = '',
+    String continuation = '',
+  }) {
+    final output = <String>[];
+    var fenced = false;
+    for (final (index, authored) in prose.split('\n').indexed) {
+      final firstPrefix = index == 0 ? prefix : continuation;
+      if (authored.trimLeft().startsWith('```') ||
+          authored.trimLeft().startsWith('~~~')) {
+        fenced = !fenced;
+        output.add('$firstPrefix$authored');
+        continue;
+      }
+      if (fenced ||
+          authored.startsWith('    ') ||
+          authored.startsWith('\t') ||
+          authored.trim().isEmpty) {
+        output.add('$firstPrefix$authored');
+        continue;
+      }
+      final structure = RegExp(r'^(\s*(?:[-*+] |\d+[.)] )?)')
+          .firstMatch(authored)!
+          .group(0)!;
+      final words = authored.substring(structure.length).split(RegExp(r'\s+'));
+      var line = '$firstPrefix$structure';
+      var hasWord = false;
+      final nextPrefix = '$continuation${' ' * structure.length}';
+      for (final word in words) {
+        final separator = hasWord ? ' ' : '';
+        if (_visibleLength('$line$separator$word') > width &&
+            (hasWord || (index == 0 && prefix.isNotEmpty))) {
+          output.add(line.trimRight());
+          line = nextPrefix;
+          hasWord = false;
+        }
+        line += '${hasWord ? ' ' : ''}$word';
+        hasWord = true;
+      }
+      output.add(line);
+    }
+    return output.join('\n');
+  }
+
   void _writeSection(StringBuffer buffer, String title, List<String> entries) {
     if (entries.isEmpty) return;
     buffer
@@ -459,11 +576,14 @@ final class MambaHelpFormatter extends HelpFormatter {
       ..writeln();
     for (final entry in entries) {
       buffer.writeln(entry);
-      final visibleEntry = entry.replaceAll(
-        FormattedString._ansiColorRegex,
-        '',
+      final longestLine = entry
+          .split('\n')
+          .map(_visibleLength)
+          .fold(0, (a, b) => a > b ? a : b);
+      final separatorWidth = longestLine > width ? width : longestLine;
+      buffer.writeln(
+        _style('_' * separatorWidth, _helpChalk.hex('#11130A'), color),
       );
-      buffer.writeln(MambaColors.black('_' * visibleEntry.length));
     }
   }
 }

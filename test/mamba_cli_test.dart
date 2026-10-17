@@ -8,6 +8,26 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
+  group('help presentation forwarding', () {
+    test(
+      'the executable produces plain help when stdout is redirected',
+      () async {
+        final result = await Process.run(
+          Platform.resolvedExecutable,
+          ['bin/mamba.dart', '--help'],
+          environment: {'NO_COLOR': ''},
+        );
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(result.stdout, startsWith('mamba'));
+        expect(
+          result.stdout,
+          contains('Scaffold Mamba command-line applications.'),
+        );
+        expect(result.stdout, isNot(contains('\x1b')));
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  });
   group('positive-only setup flags', () {
     test('rejects the removed negative skill spelling before setup', () async {
       final scaffolder = FakeProjectScaffolder();

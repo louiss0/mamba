@@ -156,12 +156,13 @@ export 'context.dart'
         MambaContextDouble;
 export 'processed_standard_input.dart' show ProcessedStandardInput;
 export 'errors.dart' show MambaException;
-export 'executor.dart' show Executor, MambaExecutor;
+export 'executor.dart' show Executor, MambaExecutor, HelpTerminalCapabilities;
 export 'help_formatter.dart'
     show
         EntryDescriptionString,
         FormattedString,
         HelpFormatter,
+        HelpPresentation,
         MambaColors,
         MambaHelpFormatter,
         OptionalString,

@@ -126,6 +126,45 @@ abstract interface class MambaExecutor<T> {
   Future<T> execute(List<String> args);
 }
 
+/// A snapshot of process capabilities used only for automatic help presentation.
+///
+/// Inject a resolver into [Executor.create] to supply a terminal host or test.
+final class HelpTerminalCapabilities {
+  new({
+    required this.stdoutIsTerminal,
+    Map<String, String> environment = const {},
+    this.width,
+  }) : environment = Map.unmodifiable(environment);
+
+  /// Whether standard output is connected to a terminal.
+  final bool stdoutIsTerminal;
+
+  /// The process environment; presence of `NO_COLOR` disables automatic color.
+  final Map<String, String> environment;
+
+  /// Terminal columns, or `null` when unavailable. Nonpositive values fall back.
+  final int? width;
+}
+
+HelpTerminalCapabilities _systemHelpCapabilities() {
+  final terminal = stdout.hasTerminal;
+  int? width;
+  if (terminal) {
+    try {
+      width = stdout.terminalColumns;
+    } on StdoutException {
+      // An attached terminal does not necessarily report dimensions.
+    } on FileSystemException {
+      // Some hosts cannot query terminal dimensions.
+    }
+  }
+  return HelpTerminalCapabilities(
+    stdoutIsTerminal: terminal,
+    environment: Platform.environment,
+    width: width,
+  );
+}
+
 /// Configures commands and explicitly registered global inputs.
 ///
 /// Built-in help and version flags are automatic [Parser] controls, not
@@ -155,6 +194,7 @@ final class Executor {
     this.defaultCommandPath,
     this.context,
     this.helpFormatter,
+    this.helpPresentation,
   }) : _version = _validateVersion(version),
        accessors = accessors ?? const [],
        flags = flags ?? const [],
@@ -196,6 +236,10 @@ final class Executor {
 
   /// The supplied renderer, or `null` to use [MambaHelpFormatter].
   final HelpFormatter? helpFormatter;
+
+  /// Help-only overrides; custom [helpFormatter] instances remain authoritative.
+  /// Unset fields use deterministic plain/80 in [fake], terminal policy in [create].
+  final HelpPresentation? helpPresentation;
   static final RegExp _semanticVersion = RegExp(
     r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
     r'(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)'
@@ -230,7 +274,17 @@ final class Executor {
   /// ```
   MambaExecutor<MambaExecutionResult> fake({
     ProcessedStandardInput? standardInput,
-  }) => _FakeExecutor(_execution, () async => standardInput);
+  }) => _FakeExecutor(
+    _execution,
+    () async => standardInput,
+    helpFormatter ??
+        MambaHelpFormatter(
+          presentation: HelpPresentation(
+            color: helpPresentation?.color ?? false,
+            width: helpPresentation?.width ?? 80,
+          ),
+        ),
+  );
 
   /// Creates a process-facing executor.
   ///
@@ -241,35 +295,62 @@ final class Executor {
   ///
   /// Call this at the executable entry point. Application-owned effects still
   /// run, and Dart [Error]s are not converted to process failures.
-  MambaExecutor<void> create() {
+  ///
+  /// Default help honors `NO_COLOR` presence and nonterminal stdout, with a
+  /// terminal-width/80 fallback. Inject [helpCapabilities] for another terminal
+  /// host; explicit [helpPresentation] fields override detected values.
+  MambaExecutor<void> create({
+    HelpTerminalCapabilities Function()? helpCapabilities,
+  }) {
     final process = system_process.SystemMambaProcess();
-    return _CreateExecutor(_execution, process);
+    return _CreateExecutor(_execution, process, () {
+      if (helpFormatter case final formatter?) return formatter;
+      final overrides = helpPresentation;
+      // Fully explicit settings must work even when capability detection cannot.
+      if (overrides?.color != null && overrides?.width != null) {
+        return MambaHelpFormatter(presentation: overrides);
+      }
+      final capabilities = (helpCapabilities ?? _systemHelpCapabilities)();
+      final columns = capabilities.stdoutIsTerminal ? capabilities.width : null;
+      return MambaHelpFormatter(
+        presentation: HelpPresentation(
+          color:
+              overrides?.color ??
+              (capabilities.stdoutIsTerminal &&
+                  !capabilities.environment.containsKey('NO_COLOR')),
+          width:
+              overrides?.width ??
+              (columns != null && columns > 0 ? columns : 80),
+        ),
+      );
+    });
   }
 }
 
 final class _FakeExecutor implements MambaExecutor<MambaExecutionResult> {
-  new(this.execution, this.readStandardInput);
+  new(this.execution, this.readStandardInput, this.help);
   final _Execution execution;
+  final HelpFormatter help;
   final Future<ProcessedStandardInput?> Function() readStandardInput;
   @override
   Future<MambaExecutionResult> execute(List<String> args) =>
-      execution.execute(args, readStandardInput: readStandardInput);
+      execution.execute(args, readStandardInput: readStandardInput, help: help);
 }
 
 final class _CreateExecutor implements MambaExecutor<void> {
-  new(this.execution, this.process);
+  new(this.execution, this.process, this.help);
   final _Execution execution;
   final system_process.SystemMambaProcess process;
+  final HelpFormatter Function() help;
 
-  // Everything below here runs in the process being created, so a parent VM
-  // cannot measure it. `test/system_process_test.dart` runs this path for real
-  // and asserts the bytes and the exit code.
-  // coverage:ignore-start
+  // Help capability policy is tested through this public adapter with
+  // IOOverrides; real byte/status delivery also has process integration tests.
   @override
   Future<void> execute(List<String> args) async {
     final result = await execution.execute(
       args,
       readStandardInput: process.readStandardInput,
+      help: help(),
     );
     switch (result) {
       case MambaSuccessResult(:final output):
@@ -284,13 +365,11 @@ final class _CreateExecutor implements MambaExecutor<void> {
         process.processExitCode = code;
     }
   }
-  // coverage:ignore-end
 }
 
 final class _Execution {
   new(Executor executor)
-    : _help = executor.helpFormatter ?? MambaHelpFormatter(),
-      _context = executor.context ?? MambaContext(),
+    : _context = executor.context ?? MambaContext(),
       _version = executor._version,
       commands = executor.commands,
       _registry = CommandRegistry.create(
@@ -306,7 +385,6 @@ final class _Execution {
     _validateGroupDefaults(_registry);
     _assignCompletion(commands, _registry.toRecord());
   }
-  final HelpFormatter _help;
   final MambaContext _context;
   final String _version;
   final List<Command> commands;
@@ -315,6 +393,7 @@ final class _Execution {
   Future<MambaExecutionResult> execute(
     List<String> args, {
     required Future<ProcessedStandardInput?> Function() readStandardInput,
+    required HelpFormatter help,
   }) async {
     final CommandResolution explicit;
     try {
@@ -354,7 +433,7 @@ final class _Execution {
     if (parsed.version) {
       return MambaSuccessResult(
         parsed.help
-            ? '${_registry.name} $_version\n\n${_help.format(registry)}'
+            ? '${_registry.name} $_version\n\n${help.format(registry)}'
             : '${_registry.name} $_version',
       );
     }
@@ -362,11 +441,11 @@ final class _Execution {
     final command = commandPath.lastOrNull;
     if (parsed.help || command == null) {
       final helpRegistry = parsed.help ? explicit.registry : registry;
-      return MambaSuccessResult(_help.format(helpRegistry));
+      return MambaSuccessResult(help.format(helpRegistry));
     }
     // Only a group can be left without anything to run, so only a group is
     // handed the formatter and the registry it resolved to.
-    if (command is GroupCommand) command.help = CommandHelp(_help, registry);
+    if (command is GroupCommand) command.help = CommandHelp(help, registry);
     final valueOf = parsed.$2;
     final readContext = MambaReadContext(_context);
     final persistent = <(PersistentHookRunner, List<String>)>[];
