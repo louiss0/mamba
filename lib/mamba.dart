@@ -69,6 +69,7 @@ export 'command.dart'
         AccessorOption,
         AccessorPrimitiveOption,
         AccessorStringOption,
+        Alias,
         BooleanFlag,
         ChoiceOption,
         ChoicePositional,

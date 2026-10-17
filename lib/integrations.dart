@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mamba/command.dart' show Alias;
 import 'package:mamba/errors.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
@@ -7,6 +8,10 @@ import 'package:mamba/src/input_validation.dart' as validation;
 import 'package:yaml_writer/yaml_writer.dart';
 
 List<String> _stringList(List<String>? values) => values ?? const [];
+
+List<String> _aliasNames(List<Alias>? aliases) => [
+  for (final alias in aliases ?? const <Alias>[]) alias.name,
+];
 
 List<T> _mergeNamed<T>(List<T> inputs, String Function(T) getName) => [
   for (final name in inputs.map(getName).toSet())
@@ -274,7 +279,7 @@ final class ToBashCompletionConverter extends RegistryRecordConverter {
       for (final child in children) {
         final childPath = [...parentPath, child.name];
         final handler = '_${_generatedPathIdentifier(childPath)}_completion';
-        for (final spelling in [child.name, ..._stringList(child.aliases)]) {
+        for (final spelling in [child.name, ..._aliasNames(child.aliases)]) {
           routes.add(
             '  [${_quote('$parentIdentifier|$spelling')}]=${_quote(handler)}',
           );
@@ -615,7 +620,7 @@ _mamba_filter_option() {
     if (commands == null) return const [];
     return [
       '${indent}_mamba_filter "\$current" ${[
-        for (final child in commands) ...[_quote(child.name), for (final alias in _stringList(child.aliases)) _quote(alias)],
+        for (final child in commands) ...[_quote(child.name), for (final alias in _aliasNames(child.aliases)) _quote(alias)],
       ].join(' ')}',
     ];
   }
@@ -947,13 +952,13 @@ final class ToZshCompletionConverter extends RegistryRecordConverter {
   }
 
   String _commandPatterns(RegistryCommand command) =>
-      [command.name, ..._stringList(command.aliases)].map(_escape).join('|');
+      [command.name, ..._aliasNames(command.aliases)].map(_escape).join('|');
 
   List<String> _commandCandidates(RegistryCommand command) {
     final description = _escape((command.description).split('\n').first);
     return [
       "        '${_escape(command.name)}:$description'",
-      for (final alias in _stringList(command.aliases))
+      for (final alias in _aliasNames(command.aliases))
         "        '${_escape(alias)}:Alias for ${_escape(command.name)}'",
     ];
   }
@@ -1335,7 +1340,7 @@ end''';
     if (children == null) return;
     final childCondition = _helperCondition('__mamba_selecting_child', specs);
     for (final child in children) {
-      final names = [child.name, ..._stringList(child.aliases)];
+      final names = [child.name, ..._aliasNames(child.aliases)];
       lines.add(
         "complete -c ${_quoteBare(path.first)}${_conditionArgument(childCondition)} -f -a ${_quote(names.join(' '))} -d ${_quote(_summary(child.description))}",
       );
@@ -1512,11 +1517,11 @@ end''';
     final childNames = [
       for (final child in children ?? const <RegistryCommand>[]) ...[
         child.name,
-        ..._stringList(child.aliases),
+        ..._aliasNames(child.aliases),
       ],
     ];
     return [
-      [command.name, ..._stringList(command.aliases)].join(','),
+      [command.name, ..._aliasNames(command.aliases)].join(','),
       longFlags.join(','),
       shortFlags.join(','),
       longOptions.join(','),
@@ -1778,7 +1783,7 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
 
     final body = <String, Object>{'description': command.description};
     final aliases = command.aliases;
-    if (aliases != null) body['aliases'] = _stringList(aliases);
+    if (aliases != null) body['aliases'] = _aliasNames(aliases);
     if (flagEntries.isNotEmpty) body['flags'] = flagEntries;
     if (persistentEntries.isNotEmpty) {
       body['persistentflags'] = persistentEntries;
@@ -2182,7 +2187,7 @@ final class ToPowerShellCompletionConverter extends RegistryRecordConverter {
           ' Description = ${_psQuoteOrNull(description)}'
           ' }',
         );
-        for (final alias in _stringList(child.aliases)) {
+        for (final alias in _aliasNames(child.aliases)) {
           entries.add(
             '    [PSCustomObject]@{'
             ' Name = ${_psQuote(alias)};'

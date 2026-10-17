@@ -129,6 +129,7 @@ ValueOf createCompletionInputs(ShellCompletion shell, {String? path}) {
     'Tool.',
     mandatoryPositionals: [CompletionCommand.shellInput],
     discretionaryPositionals: [CompletionCommand.pathInput],
+    flags: [CompletionCommand.forceInput],
   );
   return Parser(registry).parse([shell.name, ?path]).$2;
 }
@@ -284,6 +285,17 @@ Parser _typedPositionalParser({
 );
 
 void main() {
+  group('Alias', () {
+    test('retains the spelling and optional deprecation metadata', () {
+      const current = Alias('check-out');
+      const legacy = Alias('old_checkout', deprecated: true);
+      expect(current.name, 'check-out');
+      expect(current.deprecated, isFalse);
+      expect(legacy.name, 'old_checkout');
+      expect(legacy.deprecated, isTrue);
+    });
+  });
+
   registerFallbackValue(valueOfWithoutValues);
 
   group('Path regex metadata', () {

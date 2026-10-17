@@ -57,7 +57,11 @@ final _selected = SelectedOptions<String>([
 final _database = AccessorListOption('database', [AccessorStringOption('dsn')]);
 
 final class _BuildCommand extends Command {
-  new() : super(aliases: ['bld', 'co'], mandatoryPositionals: [_buildFile]);
+  new()
+    : super(
+        aliases: const [Alias('bld'), Alias('co')],
+        mandatoryPositionals: [_buildFile],
+      );
 
   @override
   String get name => 'build';

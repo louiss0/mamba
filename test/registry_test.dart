@@ -85,7 +85,7 @@ final class CommandExpectation {
 Matcher matchRegistry(
   String name,
   String description, {
-  List<String>? aliases,
+  List<Alias>? aliases,
   List<FlagExpectation>? flags,
   List<OptionExpectation>? options,
   List<PositionalExpectation>? positionals,
@@ -1308,7 +1308,7 @@ void main() {
               TestCommand(
                 'run',
                 'Run command.',
-                aliases: ['r'],
+                aliases: const [Alias('r')],
                 options: [
                   ChoiceOption.withDefault(
                     'format',
@@ -1336,7 +1336,7 @@ void main() {
           expect(() => group.members.clear(), throwsUnsupportedError);
           final child = record.commands!.single;
           final direct = registry.commandRegistries.single.toRecord();
-          expect(child.aliases, ['r']);
+          expect(child.aliases, const [Alias('r')]);
           expect(child.options!.single.name, direct.options!.single.name);
           expect(child.options!.single.choices, ['yaml', 'json']);
           expect(child.options!.single.defaultValue, 'json');
@@ -2617,13 +2617,17 @@ void main() {
               ], hidden: true),
             ],
             commands: [
-              TestCommand('publish', 'Publish the release.', aliases: ['push']),
+              TestCommand(
+                'publish',
+                'Publish the release.',
+                aliases: const [Alias('push')],
+              ),
             ],
           );
 
           final exported = registry.toRecord();
 
-          expect(exported.commands!.single.aliases, ['push']);
+          expect(exported.commands!.single.aliases, const [Alias('push')]);
           expect(
             exported.flags!.singleWhere((flag) => flag.name == 'dry-run'),
             (
@@ -3223,10 +3227,14 @@ void main() {
           TestGroupCommand(
             'config',
             [
-              TestCommand('get', 'Get configuration.', aliases: ['read']),
+              TestCommand(
+                'get',
+                'Get configuration.',
+                aliases: const [Alias('read')],
+              ),
             ],
             'Configure the tool.',
-            aliases: ['cfg'],
+            aliases: const [Alias('cfg')],
           ),
         ],
       );
@@ -3434,18 +3442,173 @@ void main() {
   });
 
   group('processes aliases correctly', () {
+    for (final deprecated in [false, true]) {
+      test(
+        'validates the complete command-name grammar (deprecated: $deprecated)',
+        () {
+          for (final name in [
+            '',
+            '2fast',
+            'a-2b',
+            'a_2b',
+            'dry__run',
+            'dry--run',
+            'dry-_run',
+            '-run',
+            'run-',
+            'run_',
+            '--help',
+            '-h',
+            'verbose!',
+            'café',
+            'run now',
+            'run\n',
+          ]) {
+            expect(
+              () => CommandRegistry.create(
+                'tool',
+                'Tool.',
+                commands: [
+                  TestCommand(
+                    'run',
+                    'Run.',
+                    aliases: [Alias(name, deprecated: deprecated)],
+                  ),
+                ],
+              ),
+              throwsA(isA<MambaRegistryError>()),
+              reason: 'Invalid alias: ${name.replaceAll('\n', r'\n')}',
+            );
+          }
+          final registry = CommandRegistry.create(
+            'tool',
+            'Tool.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run.',
+                aliases: [
+                  for (final name in [
+                    'r',
+                    'Run2',
+                    'foo-bar',
+                    'foo_bar',
+                    'a1-b2_C3',
+                  ])
+                    Alias(name, deprecated: deprecated),
+                ],
+              ),
+            ],
+          );
+          for (final name in ['r', 'Run2', 'foo-bar', 'foo_bar', 'a1-b2_C3']) {
+            expect(Parser(registry).resolveCommandPath([name]).path, ['run']);
+          }
+        },
+      );
+
+      test(
+        'rejects spelling collisions independent of metadata (deprecated: $deprecated)',
+        () {
+          final alias = Alias('shared', deprecated: deprecated);
+          final other = Alias('shared', deprecated: !deprecated);
+          for (final commands in <List<Command>>[
+            [
+              TestCommand('run', 'Run.', aliases: [alias, other]),
+            ],
+            [
+              TestCommand('shared', 'Shared.', aliases: [alias]),
+            ],
+            [
+              TestCommand('run', 'Run.', aliases: [alias]),
+              TestCommand('shared', 'Shared.'),
+            ],
+            [
+              TestCommand('shared', 'Shared.'),
+              TestCommand('run', 'Run.', aliases: [alias]),
+            ],
+            [
+              TestCommand('run', 'Run.', aliases: [alias]),
+              TestCommand('other', 'Other.', aliases: [other]),
+            ],
+          ]) {
+            expect(
+              () => CommandRegistry.create(
+                'tool',
+                'Tool.',
+                commands: [TestGroupCommand('group', commands, 'Group.')],
+              ),
+              throwsA(isA<MambaRegistryError>()),
+            );
+          }
+        },
+      );
+    }
+
+    test('allows the same alias in separate sibling scopes', () {
+      final registry = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [
+          TestGroupCommand('one', [
+            TestCommand(
+              'first',
+              'First.',
+              aliases: const [Alias('old', deprecated: true)],
+            ),
+          ], 'One.'),
+          TestGroupCommand('two', [
+            TestCommand('second', 'Second.', aliases: const [Alias('old')]),
+          ], 'Two.'),
+        ],
+      );
+      expect(Parser(registry).resolveCommandPath(['one', 'old']).path, [
+        'one',
+        'first',
+      ]);
+      expect(Parser(registry).resolveCommandPath(['two', 'old']).path, [
+        'two',
+        'second',
+      ]);
+    });
+
+    test('snapshots retain immutable typed alias metadata independently of source lists', () {
+      final aliases = [const Alias('old-run', deprecated: true)];
+      final registry = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [TestCommand('run', 'Run.', aliases: aliases)],
+      );
+      final snapshot = registry.toRecord();
+      aliases.clear();
+      final retained = snapshot.commands!.single.aliases!;
+      expect(retained.single.name, 'old-run');
+      expect(retained.single.deprecated, isTrue);
+      expect(() => retained.clear(), throwsUnsupportedError);
+    });
+
     test('indexes command aliases by alias and command name', () {
       final registry = CommandRegistry.create(
         'tool',
         'Tool command.',
         commands: [
-          TestCommand('checkout', 'Checkout.', aliases: ['co', 'check']),
+          TestCommand(
+            'checkout',
+            'Checkout.',
+            aliases: const [Alias('co'), Alias('check', deprecated: true)],
+          ),
         ],
       );
 
-      expect(registry.commandRegistries.single.commandAliases, ['co', 'check']);
+      expect(registry.commandRegistries.single.commandAliases, const [
+        Alias('co'),
+        Alias('check', deprecated: true),
+      ]);
       expect(Parser(registry).registryForArguments(['co']).name, 'checkout');
-      expect(Parser(registry).registryForArguments(['check']).name, 'checkout');
+      expect(Parser(registry).resolveCommandPath(['check']).path, ['checkout']);
+      expect(
+        registry.toRecord().commands!.single.aliases!.last.deprecated,
+        isTrue,
+      );
     });
 
     test('rejects duplicate aliases on one command', () {
@@ -3454,7 +3617,11 @@ void main() {
           'tool',
           'Tool command.',
           commands: [
-            TestCommand('checkout', 'Checkout.', aliases: ['co', 'co']),
+            TestCommand(
+              'checkout',
+              'Checkout.',
+              aliases: const [Alias('co'), Alias('co')],
+            ),
           ],
         ),
         throwsA(
@@ -3473,8 +3640,8 @@ void main() {
           'tool',
           'Tool command.',
           commands: [
-            TestCommand('checkout', 'Checkout.', aliases: ['co']),
-            TestCommand('config', 'Configure.', aliases: ['co']),
+            TestCommand('checkout', 'Checkout.', aliases: const [Alias('co')]),
+            TestCommand('config', 'Configure.', aliases: const [Alias('co')]),
           ],
         ),
         throwsA(
@@ -3493,7 +3660,11 @@ void main() {
           'tool',
           'Tool command.',
           commands: [
-            TestCommand('checkout', 'Checkout.', aliases: ['checkout']),
+            TestCommand(
+              'checkout',
+              'Checkout.',
+              aliases: const [Alias('checkout')],
+            ),
           ],
         ),
         throwsA(
@@ -3523,7 +3694,7 @@ void main() {
             'tool',
             'Tool command.',
             commands: [
-              TestCommand('checkout', 'Checkout.', aliases: [alias]),
+              TestCommand('checkout', 'Checkout.', aliases: [Alias(alias)]),
             ],
           ),
           throwsA(isA<MambaRegistryError>()),
@@ -3967,33 +4138,37 @@ Command _nestedCommandWithAliasViolation(int depth, _AliasViolation violation) {
     _AliasViolation.duplicateAcrossCommands => TestGroupCommand(
       groupNames.last,
       [
-        TestCommand('first', 'First.', aliases: ['shared']),
-        TestCommand('second', 'Second.', aliases: ['shared']),
+        TestCommand('first', 'First.', aliases: const [Alias('shared')]),
+        TestCommand('second', 'Second.', aliases: const [Alias('shared')]),
       ],
       'Group.',
-      aliases: ['group-alias-${groupNames.last}'],
+      aliases: [Alias('group-alias-${groupNames.last}')],
     ),
     _AliasViolation.duplicateOnCommand => TestGroupCommand(
       groupNames.last,
       [
-        TestCommand('leaf', 'Leaf.', aliases: ['leaf-alias', 'leaf-alias']),
+        TestCommand(
+          'leaf',
+          'Leaf.',
+          aliases: const [Alias('leaf-alias'), Alias('leaf-alias')],
+        ),
       ],
       'Group.',
-      aliases: ['group-alias-${groupNames.last}'],
+      aliases: [Alias('group-alias-${groupNames.last}')],
     ),
     _AliasViolation.sameAsCommand => TestGroupCommand(
       groupNames.last,
       [
-        TestCommand('leaf', 'Leaf.', aliases: ['leaf']),
+        TestCommand('leaf', 'Leaf.', aliases: const [Alias('leaf')]),
       ],
       'Group.',
-      aliases: ['group-alias-${groupNames.last}'],
+      aliases: [Alias('group-alias-${groupNames.last}')],
     ),
     _AliasViolation.empty => TestGroupCommand(
       groupNames.last,
       [TestCommand('leaf', 'Leaf.', aliases: const [])],
       'Group.',
-      aliases: ['group-alias-${groupNames.last}'],
+      aliases: [Alias('group-alias-${groupNames.last}')],
     ),
   };
 
@@ -4003,7 +4178,7 @@ Command _nestedCommandWithAliasViolation(int depth, _AliasViolation violation) {
       groupNames[index],
       [nested],
       'Group.',
-      aliases: ['group-alias-${groupNames[index]}'],
+      aliases: [Alias('group-alias-${groupNames[index]}')],
     );
   }
   return nested;

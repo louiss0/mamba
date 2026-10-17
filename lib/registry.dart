@@ -163,7 +163,7 @@ final class RegistryCommand {
   });
   final String name;
   final String description;
-  final List<String>? aliases;
+  final List<Alias>? aliases;
   final List<RegistryCommand>? commands;
   final RegistryVariadic? variadic;
   final List<RegistryPositional>? positionals;
@@ -845,7 +845,10 @@ final class CommandRegistry {
           .where(
             (candidate) =>
                 candidate.name == segment ||
-                candidate.commandAliases?.any((alias) => alias.name == segment) == true,
+                candidate.commandAliases?.any(
+                      (alias) => alias.name == segment,
+                    ) ==
+                    true,
           )
           .firstOrNull;
       if (child == null) {

@@ -16,7 +16,7 @@ final class DeployCommand extends Command {
   new()
     : super(
         longDescription: 'Ship a build to an environment.',
-        aliases: ['ship'],
+        aliases: const [Alias('ship')],
         mandatoryPositionals: [target],
         discretionaryPositionals: [profile],
         variadic: files,

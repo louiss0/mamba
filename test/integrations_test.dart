@@ -154,7 +154,7 @@ RegistryRecord _complexRecord() {
   final child = RegistryCommand(
     name: 'deploy',
     description: 'Deploy a release.\nWith care.',
-    aliases: ['ship'],
+    aliases: const [Alias('ship')],
     flags: [
       _flag('force', short: 'f', defaultValue: true, description: 'Force it.'),
       _flag('attempts', short: 'a', description: 'Count attempts.'),
@@ -250,7 +250,7 @@ RegistryRecord _complexRecord() {
       RegistryCommand(
         name: 'status',
         description: 'Show deployment status.',
-        aliases: ['state'],
+        aliases: const [Alias('state')],
         options: [_option('watch', description: 'Watch for changes.')],
       ),
     ],
@@ -646,10 +646,18 @@ void main() {
         'Scoped names.',
         commands: [
           TestGroupCommand('admin', [
-            TestCommand('status', 'Show admin status.', aliases: ['st']),
+            TestCommand(
+              'status',
+              'Show admin status.',
+              aliases: const [Alias('st')],
+            ),
           ], 'Admin.'),
           TestGroupCommand('server', [
-            TestCommand('status', 'Show server status.', aliases: ['st']),
+            TestCommand(
+              'status',
+              'Show server status.',
+              aliases: const [Alias('st')],
+            ),
           ], 'Server.'),
         ],
       ).toRecord();

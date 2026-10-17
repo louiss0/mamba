@@ -302,7 +302,7 @@ final class DefaultCommand extends Command {
   String get shortDescription => 'Runs by default.';
 
   @override
-  List<String> get aliases => ['d'];
+  List<Alias> get aliases => const [Alias('d')];
 
   @override
   String run(ValueOf valueOf, List<String> args) {

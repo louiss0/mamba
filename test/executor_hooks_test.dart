@@ -16,7 +16,7 @@ final class _MockHookGroup(
   @override
   String get shortDescription => 'Exercises group hooks.';
   @override
-  List<String> get aliases => ['alias-$name'];
+  List<Alias> get aliases => [Alias('alias-$name')];
 }
 
 final class _MockHookLeaf extends Mock implements Command, HookRunner {

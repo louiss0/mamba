@@ -480,7 +480,10 @@ final class _Execution {
                 .where(
                   (child) =>
                       child.name == token ||
-                      child.commandAliases?.any((alias) => alias.name == token) == true,
+                      child.commandAliases?.any(
+                            (alias) => alias.name == token,
+                          ) ==
+                          true,
                 )
                 .firstOrNull ??
             scope;
