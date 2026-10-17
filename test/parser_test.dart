@@ -127,6 +127,299 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('pre-group propagated inputs', () {
+    test(
+      'sibling arities are ambiguous independently of validation and order',
+      () {
+        final left = TestGroupCommand(
+          'left',
+          [],
+          'Left.',
+          propagatedFlags: [BooleanFlag('input', short: 'i')],
+          mandatoryPositionals: [
+            NormalPositional('word', regex: RegExp('never')),
+          ],
+        );
+        final right = TestGroupCommand(
+          'right',
+          [],
+          'Right.',
+          propagatedOptions: [IntOption('input', short: 'i')],
+        );
+        for (final commands in [
+          [left, right],
+          [right, left],
+        ]) {
+          final subject = parser(commands: commands);
+          for (final spelling in ['--input', '-i']) {
+            expect(
+              () => subject.parse([spelling, 'left', 'right']),
+              throwsA(
+                isA<MambaParseException>().having(
+                  (error) => error.message,
+                  'guidance',
+                  contains('Name the group first'),
+                ),
+              ),
+            );
+          }
+          expect(
+            subject.resolveCommandPath(['left', '--input', 'anything']).path,
+            ['left'],
+          );
+        }
+      },
+    );
+    test('aliases name commands only at their selected token indices', () {
+      final label = StringOption('label');
+      final subject = parser(
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand(
+                'run',
+                'Run.',
+                aliases: const [Alias('old-run', deprecated: true)],
+              ),
+            ],
+            'Group.',
+            aliases: const [Alias('old-group', deprecated: true)],
+            propagatedOptions: [label],
+          ),
+        ],
+      );
+      final argv = ['--label', 'old-group', 'old-group', 'old-run'];
+      final resolution = subject.resolveCommandPath(argv);
+      expect(resolution.path, ['group', 'run']);
+      expect(resolution.tokenIndices, {2, 3});
+      expect(resolution.valueTokenIndices, {1});
+      expect(
+        resolution.tokenIndices.intersection(resolution.valueTokenIndices),
+        isEmpty,
+      );
+      expect(() => resolution.valueTokenIndices.add(2), throwsUnsupportedError);
+      expect(subject.parse(argv).$2(label), 'old-group');
+      expect(
+        () => subject.parse(['--label', 'old-group']),
+        throwsA(isA<MambaParseException>()),
+      );
+    });
+    test('propagation works before nested groups between commands and after leaves', () {
+      final trace = CountFlag('trace', short: 't');
+      final label = RepeatableStringOption('label', short: 's');
+      final subject = parser(
+        commands: [
+          TestGroupCommand('outer', [
+            TestGroupCommand(
+              'inner',
+              [TestCommand('run', 'Run.')],
+              'Inner.',
+              propagatedFlags: [trace],
+              propagatedOptions: [label],
+            ),
+          ], 'Outer.'),
+        ],
+      );
+      final result = subject.parse([
+        '-ts=first',
+        'outer',
+        '--label',
+        'run',
+        'inner',
+        '-t',
+        'run',
+        '--label=last',
+        '-t',
+      ]);
+      expect(result.$1, ['outer', 'inner', 'run']);
+      expect(result.$2(trace), 3);
+      expect(result.$2(label), ['first', 'run', 'last']);
+    });
+    test('compatible effective overrides preserve all retained reads', () {
+      final original = StringOption('label', short: 's');
+      final replacement = StringOption(
+        'label',
+        short: 'l',
+        regex: RegExp('ok'),
+      );
+      final originalFlag = BooleanFlag('cache');
+      final replacementFlag = BooleanFlag('cache', short: 'c', negatable: true);
+      final subject = parser(
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand(
+                'run',
+                'Run.',
+                options: [replacement],
+                flags: [replacementFlag],
+              ),
+            ],
+            'Group.',
+            propagatedOptions: [original],
+            propagatedFlags: [originalFlag],
+          ),
+        ],
+      );
+      final result = subject.parse(['-l', 'ok', '--no-cache', 'group', 'run']);
+      expect(result.$2(original), 'ok');
+      expect(result.$2(replacement), 'ok');
+      expect(result.$2(originalFlag), isFalse);
+      expect(result.$2(replacementFlag), isFalse);
+      expect(
+        () => subject.parse(['--label', 'bad', 'group', 'run']),
+        throwsA(
+          isA<MambaParseException>().having(
+            (e) => e.message,
+            'validation',
+            contains('does not accept'),
+          ),
+        ),
+      );
+    });
+    test(
+      'future locals are not controls or inputs in propagated value supply',
+      () {
+        final label = StringOption('label');
+        final local = BooleanFlag('local');
+        final subject = parser(
+          commands: [
+            TestGroupCommand(
+              'group',
+              [
+                TestCommand('run', 'Run.', flags: [local]),
+              ],
+              'Group.',
+              propagatedOptions: [label],
+            ),
+          ],
+        );
+        final result = subject.parse([
+          '--label',
+          '--local',
+          'group',
+          'run',
+          '--local',
+        ]);
+        expect(result.$2(label), '--local');
+        expect(result.$2(local), isTrue);
+        expect(
+          () => subject.parse(['--local', '--label=x', 'group', 'run']),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+    test('controls and the first delimiter stop future command selection', () {
+      final label = StringOption('label');
+      final subject = parser(
+        commands: [
+          TestGroupCommand(
+            'group',
+            [TestCommand('run', 'Run.')],
+            'Group.',
+            propagatedOptions: [label],
+          ),
+        ],
+      );
+      expect(
+        () => subject.parse(['--label=x', '--', 'group', 'run']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(
+        () => subject.parse(['--label=x', '--help', 'group']),
+        throwsA(isA<MambaParseException>()),
+      );
+      final result = subject.parse([
+        '--label=x',
+        'group',
+        'run',
+        '--',
+        '--label=y',
+        'group',
+      ]);
+      expect(result.$2(label), 'x');
+      expect(result.$3, ['--label=y', 'group']);
+      final help = subject.parse(['--label=x', 'group', '--help', 'run']);
+      expect(help.$1, ['group']);
+      expect(help.help, isTrue);
+      expect(
+        () => subject.parse(['--label', '--help', 'group']),
+        throwsA(isA<MambaParseException>()),
+      );
+    });
+    test(
+      'unavailable parent locals cannot mask future propagated spellings',
+      () {
+        final local = StringOption('local', short: 'x');
+        final propagated = BooleanFlag('shared', short: 'x');
+        final subject = parser(
+          commands: [
+            TestGroupCommand(
+              'outer',
+              [
+                TestGroupCommand(
+                  'inner',
+                  [TestCommand('run', 'Run.')],
+                  'Inner.',
+                  propagatedFlags: [propagated],
+                ),
+              ],
+              'Outer.',
+              options: [local],
+            ),
+          ],
+        );
+        final result = subject.parse(['outer', '-x', 'inner', 'run']);
+        expect(result.$1, ['outer', 'inner', 'run']);
+        expect(result.$2(propagated), isTrue);
+      },
+    );
+    test('positional capacity can make sibling arity structurally unique', () {
+      final subject = parser(
+        commands: [
+          TestGroupCommand(
+            'left',
+            [],
+            'Left.',
+            propagatedFlags: [BooleanFlag('input')],
+          ),
+          TestGroupCommand(
+            'right',
+            [],
+            'Right.',
+            propagatedOptions: [StringOption('input')],
+          ),
+        ],
+      );
+      final result = subject.parse(['--input', 'left', 'right']);
+      expect(result.$1, ['right']);
+    });
+    test('leading propagated switches and values have one owner', () {
+      final trace = BooleanFlag('trace', short: 't');
+      final label = StringOption('label', short: 's');
+      final subject = parser(
+        commands: [
+          TestGroupCommand(
+            'group',
+            [TestCommand('run', 'Run.')],
+            'Group.',
+            propagatedFlags: [trace],
+            propagatedOptions: [label],
+          ),
+        ],
+      );
+      final result = subject.parse(['-ts', 'run', 'group', 'run']);
+      expect(result.$1, ['group', 'run']);
+      expect(result.$2(trace), isTrue);
+      expect(result.$2(label), 'run');
+      expect(
+        subject.resolveCommandPath(['-ts', 'run', 'group', 'run']).tokenIndices,
+        {2, 3},
+      );
+    });
+  });
   group('command-first local inputs', () {
     test('ancestor locals never apply to descendants but root and propagated inputs do', () {
       final local = BooleanFlag('local');
@@ -964,7 +1257,11 @@ void main() {
     });
   });
   test('overflowing numeric step arithmetic reports an ordinary validation failure', () {
-    final option = DoubleOption('ratio', range: (min: -1e308, max: 1e308), step: 1e308);
+    final option = DoubleOption(
+      'ratio',
+      range: (min: -1e308, max: 1e308),
+      step: 1e308,
+    );
     final registry = CommandRegistry.create('app', 'App.', options: [option]);
     final maximum = '1${''.padLeft(308, '0')}.0';
     expect(
@@ -1807,13 +2104,26 @@ void main() {
       ]);
       final selected = SelectedOptions<Object>.required([
         const RepeatablePairIntOption('port', range: (min: 1, max: 3)),
-        const RepeatablePairDoubleOption('weight', range: (min: 0.1, max: 0.8), step: 0.2),
+        const RepeatablePairDoubleOption(
+          'weight',
+          range: (min: 0.1, max: 0.8),
+          step: 0.2,
+        ),
       ]);
       final subject = parser(paired: [pair], selectedOptions: [selected]);
       final base = ['--count=1', '--ratio=0.7'];
-      final valueOf = subject.parse([...base, '--port=3', '--port=1', '--weight=0.3', '--weight=0.1']).$2;
+      final valueOf = subject.parse([
+        ...base,
+        '--port=3',
+        '--port=1',
+        '--weight=0.3',
+        '--weight=0.1',
+      ]).$2;
       expect(valueOf(pair), {'count': 1, 'ratio': 0.7});
-      expect(valueOf(selected), {'port': [3, 1], 'weight': [0.3, 0.1]});
+      expect(valueOf(selected), {
+        'port': [3, 1],
+        'weight': [0.3, 0.1],
+      });
       for (final args in [
         ['--count=4', '--ratio=0.7', '--port=1'],
         ['--count=1', '--ratio=0.8', '--port=1'],
@@ -1824,78 +2134,162 @@ void main() {
       }
     });
 
-    test('null bounds and omitted ranges stay unbounded on the absent side', () {
-      const lower = IntOption('lower', range: (min: 2, max: null));
-      const upper = IntOption('upper', range: (min: null, max: -2));
-      const any = IntOption('any');
-      const empty = DoubleOption('empty', range: (min: null, max: null));
-      const decimalLower = DoubleOption('decimal-lower', range: (min: 0.5, max: null));
-      const decimalUpper = DoubleOption('decimal-upper', range: (min: null, max: -0.5));
-      final subject = parser(options: [lower, upper, any, empty, decimalLower, decimalUpper]);
-      final valueOf = subject.parse([
-        '--lower', '2000', '--upper', '-2000', '--any', '-999',
-        '--empty', '100.5', '--decimal-lower', '20.5', '--decimal-upper', '-20.5',
-      ]).$2;
-      expect([valueOf(lower), valueOf(upper), valueOf(any), valueOf(empty), valueOf(decimalLower), valueOf(decimalUpper)], [2000, -2000, -999, 100.5, 20.5, -20.5]);
-      for (final args in [
-        ['--lower', '1'], ['--upper', '-1'],
-        ['--decimal-lower', '0.4'], ['--decimal-upper', '-0.4'],
-      ]) {
-        expect(() => subject.parse(args), throwsA(isA<MambaParseException>()));
-      }
-    });
+    test(
+      'null bounds and omitted ranges stay unbounded on the absent side',
+      () {
+        const lower = IntOption('lower', range: (min: 2, max: null));
+        const upper = IntOption('upper', range: (min: null, max: -2));
+        const any = IntOption('any');
+        const empty = DoubleOption('empty', range: (min: null, max: null));
+        const decimalLower = DoubleOption(
+          'decimal-lower',
+          range: (min: 0.5, max: null),
+        );
+        const decimalUpper = DoubleOption(
+          'decimal-upper',
+          range: (min: null, max: -0.5),
+        );
+        final subject = parser(
+          options: [lower, upper, any, empty, decimalLower, decimalUpper],
+        );
+        final valueOf = subject.parse([
+          '--lower',
+          '2000',
+          '--upper',
+          '-2000',
+          '--any',
+          '-999',
+          '--empty',
+          '100.5',
+          '--decimal-lower',
+          '20.5',
+          '--decimal-upper',
+          '-20.5',
+        ]).$2;
+        expect(
+          [
+            valueOf(lower),
+            valueOf(upper),
+            valueOf(any),
+            valueOf(empty),
+            valueOf(decimalLower),
+            valueOf(decimalUpper),
+          ],
+          [2000, -2000, -999, 100.5, 20.5, -20.5],
+        );
+        for (final args in [
+          ['--lower', '1'],
+          ['--upper', '-1'],
+          ['--decimal-lower', '0.4'],
+          ['--decimal-upper', '-0.4'],
+        ]) {
+          expect(
+            () => subject.parse(args),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      },
+    );
 
     test('required and defaulted accessor ranges preserve typed reads', () {
       final port = AccessorIntOption.required('port', range: (min: 1, max: 3));
       final attempts = AccessorIntOption.withDefault(
-        'attempts', defaultValue: 2, range: (min: 1, max: null),
+        'attempts',
+        defaultValue: 2,
+        range: (min: 1, max: null),
       );
       final ratio = AccessorDoubleOption.required(
-        'ratio', range: (min: 0.1, max: 0.8), step: 0.2,
+        'ratio',
+        range: (min: 0.1, max: 0.8),
+        step: 0.2,
       );
       final scale = AccessorDoubleOption.withDefault(
-        'scale', defaultValue: 0.3, range: (min: 0.1, max: 0.8), step: 0.2,
+        'scale',
+        defaultValue: 0.3,
+        range: (min: 0.1, max: 0.8),
+        step: 0.2,
       );
-      final subject = parser(accessors: [AccessorListOption('config', [port, attempts, ratio, scale])]);
-      final valueOf = subject.parse(['--config.port', '1', '--config.ratio', '0.5']).$2;
+      final subject = parser(
+        accessors: [
+          AccessorListOption('config', [port, attempts, ratio, scale]),
+        ],
+      );
+      final valueOf = subject.parse([
+        '--config.port',
+        '1',
+        '--config.ratio',
+        '0.5',
+      ]).$2;
       final int requiredInt = valueOf(port);
       final int defaultInt = valueOf(attempts);
       final double requiredDouble = valueOf(ratio);
       final double defaultDouble = valueOf(scale);
-      expect([requiredInt, defaultInt, requiredDouble, defaultDouble], [1, 2, 0.5, 0.3]);
+      expect(
+        [requiredInt, defaultInt, requiredDouble, defaultDouble],
+        [1, 2, 0.5, 0.3],
+      );
       expect(() => subject.parse([]), throwsA(isA<MambaParseException>()));
       for (final tail in [
         ['--config.port', '4', '--config.ratio', '0.5'],
         ['--config.port', '1', '--config.ratio', '0.4'],
-        ['--config.port', '1', '--config.ratio', '0.5', '--config.attempts', '0'],
-        ['--config.port', '1', '--config.ratio', '0.5', '--config.scale', '0.8'],
+        [
+          '--config.port',
+          '1',
+          '--config.ratio',
+          '0.5',
+          '--config.attempts',
+          '0',
+        ],
+        [
+          '--config.port',
+          '1',
+          '--config.ratio',
+          '0.5',
+          '--config.scale',
+          '0.8',
+        ],
       ]) {
         expect(() => subject.parse(tail), throwsA(isA<MambaParseException>()));
       }
     });
 
-    test('accessor leaves enforce integer ranges and anchored decimal steps', () {
-      const port = AccessorIntOption('port', range: (min: 1, max: 3));
-      const ratio = AccessorDoubleOption(
-        'ratio',
-        range: (min: 0.1, max: 0.8),
-        step: 0.2,
-      );
-      final subject = parser(accessors: [AccessorListOption('server', [port, ratio])]);
-      final valueOf = subject.parse(['--server.port', '3', '--server.ratio', '0.7']).$2;
-      final int? integer = valueOf(port);
-      final double? decimal = valueOf(ratio);
-      expect(integer, 3);
-      expect(decimal, 0.7);
-      expect(subject.parse([]).$2(port), isNull);
-      for (final args in [
-        ['--server.port', '0'],
-        ['--server.ratio', '0.2'],
-        ['--server.ratio', '0.8'],
-      ]) {
-        expect(() => subject.parse(args), throwsA(isA<MambaParseException>()));
-      }
-    });
+    test(
+      'accessor leaves enforce integer ranges and anchored decimal steps',
+      () {
+        const port = AccessorIntOption('port', range: (min: 1, max: 3));
+        const ratio = AccessorDoubleOption(
+          'ratio',
+          range: (min: 0.1, max: 0.8),
+          step: 0.2,
+        );
+        final subject = parser(
+          accessors: [
+            AccessorListOption('server', [port, ratio]),
+          ],
+        );
+        final valueOf = subject.parse([
+          '--server.port',
+          '3',
+          '--server.ratio',
+          '0.7',
+        ]).$2;
+        final int? integer = valueOf(port);
+        final double? decimal = valueOf(ratio);
+        expect(integer, 3);
+        expect(decimal, 0.7);
+        expect(subject.parse([]).$2(port), isNull);
+        for (final args in [
+          ['--server.port', '0'],
+          ['--server.ratio', '0.2'],
+          ['--server.ratio', '0.8'],
+        ]) {
+          expect(
+            () => subject.parse(args),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
+      },
+    );
 
     test('enforces inclusive integer bounds from a range record', () {
       const count = IntOption('count', range: (min: 1, max: 3));

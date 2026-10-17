@@ -242,6 +242,41 @@ Matcher matchRegistry(
 }
 
 void main() {
+  group('pre-group propagation metadata', () {
+    test(
+      'unrelated branches reuse long and short names with different arities',
+      () {
+        final flag = BooleanFlag('input', short: 'i');
+        final option = StringOption('input', short: 'i');
+        final registry = CommandRegistry.create(
+          'tool',
+          'Tool.',
+          commands: [
+            TestGroupCommand(
+              'left',
+              [TestCommand('run', 'Run.')],
+              'Left.',
+              propagatedFlags: [flag],
+            ),
+            TestGroupCommand(
+              'right',
+              [TestCommand('run', 'Run.')],
+              'Right.',
+              propagatedOptions: [option],
+            ),
+          ],
+        );
+        final records = registry.toRecord().commands!;
+        expect(records[0].flags!.single.name, 'input');
+        expect(records[0].commands!.single.flags!.single.short, 'i');
+        expect(records[1].options!.single.name, 'input');
+        expect(records[1].commands!.single.options!.single.short, 'i');
+        final parser = Parser(registry);
+        expect(parser.parse(['-i', 'left', 'run']).$2(flag), isTrue);
+        expect(parser.parse(['-i=value', 'right', 'run']).$2(option), 'value');
+      },
+    );
+  });
   group('shared short-alias classification', () {
     test('rejects collisions across flags, options, and paired members', () {
       for (final (flagShort, optionShort, pairShort) in [

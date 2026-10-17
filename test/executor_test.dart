@@ -63,6 +63,10 @@ final class Persistent extends GroupCommand with PersistentHookRunner {
     super.commands, {
     this.failPre = false,
     this.failPost = false,
+    super.propagatedFlags,
+    super.propagatedOptions,
+    super.mandatoryPositionals,
+    super.defaultSubCommandPath,
   }) : super();
   final List<String> events;
   final bool failPre;
@@ -459,6 +463,114 @@ Future<String> _productionHelp(
 }
 
 void main() {
+  group('pre-group propagated execution', () {
+    test(
+      'a control-shaped option value does not disable the group default',
+      () async {
+        final events = <String>[];
+        final label = StringOption('label');
+        final executor = Executor('tool', 'Tool.', '1.0.0', [
+          Persistent(
+            events,
+            [ResultCommand(events)],
+            propagatedOptions: [label],
+            defaultSubCommandPath: ['run'],
+          ),
+        ]).fake();
+        final result = await executor.execute(['--label', '-xh', 'group']);
+        expect(result, isA<MambaSuccessResult>());
+        expect((result as MambaSuccessResult).output, 'output');
+        expect(events, ['pre-group', 'pre', 'run', 'post', 'post-group']);
+      },
+    );
+    test('leading propagation keeps the explicit ancestor boundary for default locals', () async {
+      final events = <String>[];
+      final label = StringOption('label');
+      final executor = Executor('tool', 'Tool.', '1.0.0', [
+        Persistent(
+          events,
+          [ResultCommand(events)],
+          propagatedOptions: [label],
+          defaultSubCommandPath: ['run'],
+        ),
+      ]).fake();
+      final rejected = await executor.execute([
+        '--enabled',
+        '--label=x',
+        'group',
+      ]);
+      expect(rejected, isA<MambaFailureResult>());
+      expect(events, isEmpty);
+      final accepted = await executor.execute([
+        '--label=x',
+        'group',
+        '--enabled',
+      ]);
+      expect(accepted, isA<MambaSuccessResult>());
+      expect(events, ['pre-group', 'pre', 'run', 'post', 'post-group']);
+      events.clear();
+      final control = await executor.execute([
+        '--label=x',
+        'group',
+        '--version',
+      ]);
+      expect(control, isA<MambaSuccessResult>());
+      expect((control as MambaSuccessResult).output, 'tool 1.0.0');
+      expect(events, isEmpty);
+    });
+    test(
+      'leading propagation uses compatible default-child overrides',
+      () async {
+        final events = <String>[];
+        final label = StringOption('label');
+        final executor = Executor(
+          'tool',
+          'Tool.',
+          '1.0.0',
+          [
+            Persistent(
+              events,
+              [LabelCommand()],
+              propagatedOptions: [label],
+              defaultSubCommandPath: ['label-command'],
+            ),
+            ResultCommand(events),
+          ],
+          defaultCommandPath: ['run'],
+        ).fake();
+        final result = await executor.execute(['--label', 'run', 'group']);
+        expect(result, isA<MambaSuccessResult>());
+        expect((result as MambaSuccessResult).output, 'run');
+        expect(events, ['pre-group', 'post-group']);
+      },
+    );
+    test(
+      'ambiguous leading input fails before persistent or command hooks',
+      () async {
+        final events = <String>[];
+        final executor = Executor('tool', 'Tool.', '1.0.0', [
+          Persistent(
+            events,
+            [ResultCommand(events)],
+            propagatedFlags: [BooleanFlag('input')],
+            mandatoryPositionals: [NormalPositional('word')],
+          ),
+          TestGroupCommand(
+            'right',
+            [],
+            'Right.',
+            propagatedOptions: [StringOption('input')],
+          ),
+        ]).fake();
+        final result = await executor.execute(['--input', 'group', 'right']);
+        expect(result, isA<MambaFailureResult>());
+        final failure = result as MambaFailureResult;
+        expect(failure.error.phase, MambaExecutionPhase.parse);
+        expect(failure.message, contains('Name the group first'));
+        expect(events, isEmpty);
+      },
+    );
+  });
   group('help presentation boundary', () {
     test(
       'system detection falls back when terminal dimensions are unavailable',
