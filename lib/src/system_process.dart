@@ -25,6 +25,8 @@ final class SystemMambaProcess {
 
   void writeError(String message) => stderr.write(chalk.red(message));
 
+  void writeWarning(String message) => stderr.writeln(message);
+
   set processExitCode(int value) => exitCode = value;
   // coverage:ignore-end
 }

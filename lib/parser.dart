@@ -214,8 +214,7 @@ final class Parser {
     var registry = _registry;
     final path = <CommandRegistry>[];
     final indices = <int>{};
-    final values = <int>{};
-    final supplies = <int, InvocationSupply>{};
+    final selectedTokens = <SelectedCommandToken>[];
     for (var index = 0; index < args.length; index++) {
       final token = args[index];
       if (token == '--' || isControl(token)) break;
@@ -244,20 +243,27 @@ final class Parser {
         registry = child;
         path.add(child);
         indices.add(index);
+        selectedTokens.add(
+          SelectedCommandToken(
+            index,
+            token,
+            child.fullPath,
+            alias: child.commandAliases
+                ?.where((alias) => alias.name == token)
+                .firstOrNull,
+          ),
+        );
         continue;
       }
       if (path.isEmpty && token == _registry.name) {
         throw MambaApplicationNameException(_registry.name);
       }
     }
-    return _ResolvedInvocation(
-      CommandResolution(
-        registry: registry,
-        path: List.unmodifiable(path.map((item) => item.name)),
-        tokenIndices: Set.unmodifiable(indices),
-        valueTokenIndices: Set.unmodifiable(values),
-      ),
-      supplies,
+    return CommandResolution(
+      registry: registry,
+      path: List.unmodifiable(path.map((item) => item.name)),
+      tokenIndices: indices,
+      selectedTokens: selectedTokens,
     );
   }
 

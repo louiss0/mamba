@@ -391,17 +391,33 @@ final class RegistryAccessorValue extends RegistryAccessor {
   final double? step;
 }
 
+/// The identity of one explicitly selected command token.
+///
+/// Internal resolution metadata, not exported by `package:mamba/mamba.dart`.
+/// Tokens consumed as input values and implicitly selected defaults never
+/// produce an entry. The canonical [commandPath] includes the application name.
+final class SelectedCommandToken(
+  final int index,
+  final String spelling,
+  List<String> commandPath, {
+  final Alias? alias,
+}) {
+  final List<String> commandPath = List.unmodifiable(commandPath);
+}
+
 /// An explicitly resolved command scope and the argv indices naming its path.
 ///
-/// Parser-produced paths and index sets are immutable. This result does not
-/// include implicitly selected defaults or prove that all arguments are valid.
+/// Paths, index sets, and selected token identities are immutable. This result
+/// does not include defaults or prove that all arguments are valid.
 final class CommandResolution {
-  const new({
+  new({
     required this.registry,
-    required this.path,
-    required this.tokenIndices,
-    this.valueTokenIndices = const {},
-  });
+    required List<String> path,
+    required Set<int> tokenIndices,
+    List<SelectedCommandToken> selectedTokens = const [],
+  }) : path = List.unmodifiable(path),
+       tokenIndices = Set.unmodifiable(tokenIndices),
+       selectedTokens = List.unmodifiable(selectedTokens);
 
   /// The deepest explicitly selected scope, or the application root.
   final CommandRegistry registry;
@@ -412,8 +428,11 @@ final class CommandResolution {
   /// Indices of command tokens in the original argument list.
   final Set<int> tokenIndices;
 
-  /// Indices owned as separate option values, never as command or control uses.
-  final Set<int> valueTokenIndices;
+  /// Explicit command tokens in path order, including accepted alias identity.
+  ///
+  /// Input ownership must be settled before adding an entry; argv text and
+  /// canonical/default paths alone are not evidence of explicit alias use.
+  final List<SelectedCommandToken> selectedTokens;
 }
 
 /// A recoverable missing-child failure listing the available command names.

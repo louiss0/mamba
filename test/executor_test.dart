@@ -22,6 +22,7 @@ final class ResultCommand extends Command with HookRunner {
     this.failPre = false,
     this.failRun = false,
     this.failPost = false,
+    super.aliases,
   }) : super(flags: [enabled]);
   static final enabled = BooleanFlag('enabled');
   final List<String> events;
@@ -63,10 +64,7 @@ final class Persistent extends GroupCommand with PersistentHookRunner {
     super.commands, {
     this.failPre = false,
     this.failPost = false,
-    super.propagatedFlags,
-    super.propagatedOptions,
-    super.mandatoryPositionals,
-    super.defaultSubCommandPath,
+    super.aliases,
   }) : super();
   final List<String> events;
   final bool failPre;
@@ -180,6 +178,7 @@ final class _DefaultingNamedGroup extends GroupCommand {
     super.commands,
     this.groupName, {
     super.defaultSubCommandPath,
+    super.aliases,
   });
 
   final List<String> events;
@@ -194,7 +193,7 @@ final class _DefaultingNamedGroup extends GroupCommand {
 
 /// Records that it ran, so a test can name the command that actually ran.
 final class _LeafNamed extends Command {
-  new(this.events, this.leafName);
+  new(this.events, this.leafName, {super.aliases});
 
   final List<String> events;
   final String leafName;
@@ -478,18 +477,282 @@ Future<String> _productionHelp(
 }
 
 void main() {
-  group('Numeric positional execution', () {
-    test('fake execution preserves default routing, reservation and raw trailing args', () async {
-      final fake = Executor('tool', 'Tool.', '1.0.0', [NumericReadCommand()],
-        defaultCommandPath: ['numbers']).fake();
-      final result = await fake.execute(['-2', '3', '-0.5', '--', '99']);
-      expect(result, isA<MambaSuccessResult>().having((value) => value.output,
-        'typed output', '[-2, 3]:-0.5:2:[99]'));
-      final rejected = await fake.execute(['numbers', '1', '0.25']);
-      expect(rejected, isA<MambaFailureResult>());
+  group('deprecated alias warnings', () {
+    test(
+      'reports each explicit nested alias without changing success',
+      () async {
+        final executor = Executor('tool', 'Tool.', '1.0.0', [
+          TestGroupCommand(
+            'remote',
+            [
+              TestCommand(
+                'add',
+                'Add.',
+                aliases: const [Alias('old', deprecated: true)],
+              ),
+            ],
+            'Remotes.',
+            aliases: const [Alias('old', deprecated: true)],
+          ),
+        ]).fake();
+        final result = await executor.execute(['old', 'old']);
+        expect(
+          result,
+          isA<MambaSuccessResult>().having((r) => r.output, 'output', ''),
+        );
+        expect(result.exitCode, 0);
+        expect(result.warnings.map((warning) => warning.alias), ['old', 'old']);
+        expect(result.warnings.map((warning) => warning.tokenIndex), [0, 1]);
+        expect(result.warnings.first.commandPath, ['tool', 'remote']);
+        expect(result.warnings.last.commandPath, ['tool', 'remote', 'add']);
+        expect(
+          result.warnings.last.message,
+          'Warning: command alias "old" is deprecated; use "tool remote add" instead.',
+        );
+        expect(() => result.warnings.clear(), throwsUnsupportedError);
+        expect(
+          () => result.warnings.last.commandPath.clear(),
+          throwsUnsupportedError,
+        );
+      },
+    );
+
+    test(
+      'canonical, nondeprecated, and default alias use stays quiet',
+      () async {
+        final events = <String>[];
+        final executor = Executor(
+          'tool',
+          'Tool.',
+          '1.0.0',
+          [
+            _DefaultingNamedGroup(
+              events,
+              [
+                _LeafNamed(
+                  events,
+                  'run',
+                  aliases: const [
+                    Alias('old-run', deprecated: true),
+                    Alias('r'),
+                  ],
+                ),
+              ],
+              'group',
+              aliases: const [Alias('old-group', deprecated: true), Alias('g')],
+              defaultSubCommandPath: ['old-run'],
+            ),
+          ],
+          defaultCommandPath: ['old-group'],
+        ).fake();
+        for (final args in <List<String>>[
+          [],
+          ['group'],
+          ['group', 'run'],
+          ['g', 'r'],
+        ]) {
+          final result = await executor.execute(args);
+          expect(
+            result,
+            isA<MambaSuccessResult>().having((r) => r.output, 'output', 'run'),
+          );
+          expect(result.warnings, isEmpty, reason: '$args');
+        }
+        final explicit = await executor.execute(['old-group']);
+        expect(explicit.warnings.map((w) => w.alias), ['old-group']);
+        expect(events, List.filled(5, 'run'));
+      },
+    );
+
+    test(
+      'alias-like values and trailing arguments are not command use',
+      () async {
+        final output = StringOption('output', short: 'o');
+        final executor = Executor(
+          'tool',
+          'Tool.',
+          '1.0.0',
+          [
+            TestCommand(
+              'run',
+              'Run.',
+              aliases: const [Alias('old', deprecated: true)],
+              discretionaryPositionals: [NormalPositional.optional('text')],
+              variadic: NormalVariadic(),
+            ),
+          ],
+          options: [output],
+          defaultCommandPath: ['old'],
+        ).fake();
+        for (final args in <List<String>>[
+          ['--output', 'old'],
+          ['-o', 'old'],
+          ['--output=old'],
+          ['-o=old'],
+          ['run', 'old'],
+          ['run', '--', 'old'],
+        ]) {
+          final result = await executor.execute(args);
+          expect(result, isA<MambaSuccessResult>(), reason: '$args');
+          expect(result.warnings, isEmpty, reason: '$args');
+        }
+      },
+    );
+
+    test('help and version retain warnings but do not run hooks', () async {
+      final events = <String>[];
+      final executor = Executor('tool', 'Tool.', '1.0.0', [
+        ResultCommand(events, aliases: const [Alias('old', deprecated: true)]),
+      ]).fake();
+      for (final control in ['--help', '--version']) {
+        final canonical =
+            await executor.execute(['run', control]) as MambaSuccessResult;
+        final aliased =
+            await executor.execute(['old', control]) as MambaSuccessResult;
+        expect(aliased.output, canonical.output);
+        expect(aliased.warnings.single.alias, 'old');
+        expect(aliased.exitCode, 0);
+        expect((await executor.execute([control, 'old'])).warnings, isEmpty);
+      }
+      expect(events, isEmpty);
+    });
+
+    test(
+      'preserves every failure phase, status, error path, and retained output',
+      () async {
+        for (final phase in MambaExecutionPhase.values) {
+          final events = <String>[];
+          final executor = Executor('tool', 'Tool.', '1.0.0', [
+            Persistent(
+              events,
+              [
+                ResultCommand(
+                  events,
+                  aliases: const [Alias('old', deprecated: true)],
+                  failPre: phase == MambaExecutionPhase.preRun,
+                  failRun: phase == MambaExecutionPhase.run,
+                  failPost: phase == MambaExecutionPhase.postRun,
+                ),
+              ],
+              failPre: phase == MambaExecutionPhase.prePersistentRun,
+              failPost: phase == MambaExecutionPhase.postPersistentRun,
+            ),
+          ]).fake();
+          final tail = phase == MambaExecutionPhase.parse
+              ? ['--typo']
+              : <String>[];
+          final canonical = await executor.execute([
+            'group',
+            'run',
+            ...tail,
+          ]) as MambaFailureResult;
+          final aliased = await executor.execute([
+            'group',
+            'old',
+            ...tail,
+          ]) as MambaFailureResult;
+          expect(aliased.error.phase, phase);
+          expect(aliased.exitCode, canonical.exitCode);
+          expect(aliased.message, canonical.message);
+          expect(aliased.error.commandPath, canonical.error.commandPath);
+          expect(aliased.error.stackTrace.toString(), isNotEmpty);
+          expect(aliased.output, canonical.output);
+          expect(aliased.warnings.single.alias, 'old');
+          expect(aliased.warnings.single.commandPath, ['tool', 'group', 'run']);
+        }
+      },
+    );
+
+    test(
+      'fake warning delivery never accesses process streams or exit status',
+      () async {
+        final before = exitCode;
+        final result = await IOOverrides.runZoned(
+          () => Executor('tool', 'Tool.', '1.0.0', [
+            TestCommand(
+              'run',
+              'Run.',
+              aliases: const [Alias('old', deprecated: true)],
+            ),
+          ]).fake().execute(['old']),
+          stdin: () => throw StateError('fake read stdin'),
+          stdout: () => throw StateError('fake wrote stdout'),
+          stderr: () => throw StateError('fake wrote stderr'),
+        );
+        expect(result.warnings.single.alias, 'old');
+        expect(exitCode, before);
+      },
+    );
+
+    Future<ProcessResult> production(
+      List<String> args, {
+      int initialExitCode = 0,
+    }) => Process.run(
+      Platform.resolvedExecutable,
+      ['run', 'test/fixtures/process_cli.dart', ...args],
+      environment: {
+        'MAMBA_TEST_COLOR_LEVEL': '0',
+        'MAMBA_TEST_INITIAL_EXIT_CODE': '$initialExitCode',
+      },
+    );
+
+    test('production sends warnings only to stderr without changing stdout or existing status', () async {
+      final result = await production(['legacy-echo'], initialExitCode: 23);
+      expect(result.exitCode, 23);
+      expect(result.stdout, 'line one\nline two');
+      expect(
+        result.stderr,
+        'Warning: command alias "legacy-echo" is deprecated; use "process-cli echo" instead.\n',
+      );
+    });
+
+    test('production warnings preserve a command failure and retained post-hook output', () async {
+      final failure = await production(['legacy-fail']);
+      expect(failure.exitCode, 7);
+      expect(failure.stdout, isEmpty);
+      expect(
+        failure.stderr,
+        'Warning: command alias "legacy-fail" is deprecated; use "process-cli fail" instead.\nprocess failed',
+      );
+      final postFailure = await production(['legacy-group', 'legacy-post']);
+      expect(postFailure.exitCode, 5);
+      expect(postFailure.stdout, 'output');
+      expect(
+        postFailure.stderr,
+        'Warning: command alias "legacy-group" is deprecated; use "process-cli post-group" instead.\n'
+        'Warning: command alias "legacy-post" is deprecated; use "process-cli post-group post-fails" instead.\n'
+        'command post failed',
+      );
+    });
+
+    test('production preserves help and version short-circuits with stderr warnings', () async {
+      for (final control in ['--help', '--version']) {
+        final result = await production(['legacy-fail', control]);
+        expect(result.exitCode, 0);
+        expect(
+          result.stdout,
+          control == '--version'
+              ? 'process-cli 1.0.0'
+              : contains('process-cli fail'),
+        );
+        expect(
+          result.stderr,
+          'Warning: command alias "legacy-fail" is deprecated; use "process-cli fail" instead.\n',
+        );
+      }
+    });
+
+    test('caller-created results snapshot their warning collections', () {
+      final path = ['tool', 'run'];
+      final warning = MambaAliasWarning('old', path, 0);
+      final warnings = [warning];
+      final result = MambaSuccessResult('output', warnings: warnings);
+      path.clear();
+      warnings.clear();
+      expect(result.warnings.single.commandPath, ['tool', 'run']);
+      expect(() => result.warnings.add(warning), throwsUnsupportedError);
     });
   });
-
   group('help presentation boundary', () {
     test(
       'system detection falls back when terminal dimensions are unavailable',

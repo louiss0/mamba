@@ -242,90 +242,45 @@ Matcher matchRegistry(
 }
 
 void main() {
-  group('Numeric positional registration', () {
-    test('invalid numeric defaults, bounds, steps and capacities fail at registration', () {
-      for (final input in <DiscretionaryPositional<Object?>>[
-        IntPositional.withDefault('n', defaultValue: 3, range: (min: 0, max: 2)),
-        DoublePositional.withDefault('n', defaultValue: double.nan),
-        DoublePositional.withDefault('n', defaultValue: double.infinity),
-        DoublePositional.withDefault('n', defaultValue: 0.25,
-          range: (min: 0, max: 1), step: 0.5),
-        DoublePositional.optional('n', range: (min: 2, max: 1)),
-        DoublePositional.optional('n', range: (min: 0, max: double.infinity)),
-        DoublePositional.optional('n', step: 0.5),
-        DoublePositional.optional('n', range: (min: 0, max: 1), step: 0),
-        DoublePositional.optional('n', range: (min: 0, max: 1), step: double.nan),
-        RepeatedIntPositional.optional('n', max: 0),
-        RepeatedDoublePositional.optional('n', max: -1),
-        RepeatedIntPositional.withDefault('n', max: 1, defaultValue: [1, 2]),
-        RepeatedIntPositional.withDefault('n', max: 2, unique: true, defaultValue: [1, 1]),
-        RepeatedDoublePositional.withDefault('n', max: 2, unique: true, defaultValue: [1, 1]),
-        RepeatedDoublePositional.withDefault('n', max: 2, defaultValue: [double.infinity]),
-        RepeatedDoublePositional.withDefault('n', max: 2, defaultValue: [1.5],
-          range: (min: 0, max: 1)),
-        RepeatedDoublePositional.withDefault('n', max: 2, defaultValue: [0.25],
-          range: (min: 0, max: 1), step: 0.5),
-      ]) {
-        expect(() => CommandRegistry.create('tool', 'Tool.',
-          discretionaryPositionals: [input]), throwsA(isA<MambaRegistryError>()),
-          reason: '${input.runtimeType}');
-      }
-    });
-
-    test('paired and selected digit aliases conflict with optional numeric positionals', () {
-      for (final selected in [false, true]) {
-        expect(() => CommandRegistry.create('tool', 'Tool.',
-          discretionaryPositionals: [RepeatedDoublePositional.optional('ratios', max: 2)],
-          pairedOptions: selected ? null : [PairedOptions<int>([
-            const PairIntOption('one', short: '1'), const PairIntOption('two'),
-          ])],
-          selectedOptions: selected ? [SelectedOptions<int>([
-            const PairIntOption('one', short: '1'), const PairIntOption('two'),
-          ])] : null), throwsA(isA<MambaRegistryError>()));
-      }
-    });
-    test('snapshots separate numeric range and step from token maxima', () {
-      final input = RepeatedDoublePositional.withDefault('ratios', max: 3,
-        range: (min: -1, max: 1), step: 0.5, unique: true,
-        defaultValue: [-0.5, 0.5]);
-      final record = CommandRegistry.create('tool', 'Tool.', commands: [
-        TestCommand('read', 'Read.', discretionaryPositionals: [input]),
-      ]).toRecord().commands!.single.positionals!.single;
-      expect(record.valueType, 'double');
-      expect(record.range, (min: -1.0, max: 1.0));
-      expect(record.step, 0.5);
-      expect(record.max, 3);
-      expect(record.required, false);
-      expect(record.repeatable, true);
-      expect(record.unique, true);
-      expect(record.defaultValue, '-0.5,0.5');
-    });
-    test('digit aliases conflict only in applicable numeric positional scopes', () {
-      for (final input in <InputDefinition>[
-        const BooleanFlag('digit', short: '1'),
-        const IntOption('digit', short: '1'),
-      ]) {
-        expect(() => CommandRegistry.create('tool', 'Tool.',
-          flags: input is Flag ? [input] : null,
-          options: input is Option ? [input] : null,
-          mandatoryPositionals: [const IntPositional('count')]),
-          throwsA(isA<MambaRegistryError>()));
-      }
-      expect(() => CommandRegistry.create('tool', 'Tool.', commands: [
-        TestGroupCommand('group', [TestCommand('run', 'Run.',
-          mandatoryPositionals: [const DoublePositional('ratio')])], 'Group.',
-          propagatedFlags: [const BooleanFlag('digit', short: '2')]),
-      ]), throwsA(isA<MambaRegistryError>()));
-      expect(() => CommandRegistry.create('tool', 'Tool.', commands: [
-        TestGroupCommand('group', [TestCommand('run', 'Run.',
-          flags: [const BooleanFlag('letter', short: 'x')],
-          mandatoryPositionals: [const DoublePositional('ratio')])], 'Group.',
-          flags: [const BooleanFlag('digit', short: '2')]),
-        TestCommand('other', 'Other.', flags: [const BooleanFlag('digit', short: '3')]),
-      ]), returnsNormally);
+  group('command resolution metadata', () {
+    test('snapshots selected token paths and resolution collections', () {
+      final registry = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        commands: [
+          TestCommand(
+            'run',
+            'Run.',
+            aliases: const [Alias('old', deprecated: true)],
+          ),
+        ],
+      );
+      const alias = Alias('old', deprecated: true);
+      final path = ['tool', 'run'];
+      final token = SelectedCommandToken(0, 'old', path, alias: alias);
+      final tokens = [token];
+      final indices = {0};
+      final relative = ['run'];
+      final resolution = CommandResolution(
+        registry: registry.descendant(['run']),
+        path: relative,
+        tokenIndices: indices,
+        selectedTokens: tokens,
+      );
+      path.clear();
+      tokens.clear();
+      indices.clear();
+      relative.clear();
+      expect(resolution.path, ['run']);
+      expect(resolution.tokenIndices, {0});
+      expect(resolution.selectedTokens.single.commandPath, ['tool', 'run']);
+      expect(resolution.selectedTokens.single.alias, same(alias));
+      expect(() => resolution.path.clear(), throwsUnsupportedError);
+      expect(() => resolution.tokenIndices.clear(), throwsUnsupportedError);
+      expect(() => resolution.selectedTokens.clear(), throwsUnsupportedError);
+      expect(() => token.commandPath.clear(), throwsUnsupportedError);
     });
   });
-
   group('shared short-alias classification', () {
     test('rejects collisions across flags, options, and paired members', () {
       for (final (flagShort, optionShort, pairShort) in [

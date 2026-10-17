@@ -30,6 +30,7 @@ final class InputCommand extends Command with HookRunner {
 }
 
 final class FailureCommand extends Command {
+  new() : super(aliases: const [Alias('legacy-fail', deprecated: true)]);
   @override
   String get name => 'fail';
 
@@ -54,6 +55,7 @@ final class SilentCommand extends Command {
 }
 
 final class EchoCommand extends Command {
+  new() : super(aliases: const [Alias('legacy-echo', deprecated: true)]);
   @override
   String get name => 'echo';
 
@@ -114,6 +116,7 @@ final class RunFailureCommand extends Command with HookRunner {
 }
 
 final class PostFailureCommand extends Command with HookRunner {
+  new() : super(aliases: const [Alias('legacy-post', deprecated: true)]);
   @override
   String get name => 'post-fails';
 
@@ -137,7 +140,11 @@ final class PostFailureCommand extends Command with HookRunner {
 }
 
 final class PostFailureGroup extends GroupCommand with PersistentHookRunner {
-  new() : super([PostFailureCommand()]);
+  new()
+    : super(
+        [PostFailureCommand()],
+        aliases: const [Alias('legacy-group', deprecated: true)],
+      );
 
   @override
   String get name => 'post-group';
@@ -155,6 +162,8 @@ final class PostFailureGroup extends GroupCommand with PersistentHookRunner {
 }
 
 Future<void> main(List<String> args) {
+  final initialExitCode = Platform.environment['MAMBA_TEST_INITIAL_EXIT_CODE'];
+  if (initialExitCode != null) exitCode = int.parse(initialExitCode);
   final colorLevel = Platform.environment['MAMBA_TEST_COLOR_LEVEL'];
   if (colorLevel != null) chalk.level = int.parse(colorLevel);
   return Executor('process-cli', 'Exercise process execution.', '1.0.0', [

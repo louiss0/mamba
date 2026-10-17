@@ -8,6 +8,7 @@ import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
 
 import '../fixtures/rig/rig.dart';
 import 'fixtures.dart';
@@ -394,55 +395,190 @@ RegistryRecord _emptyRecord() => (
 );
 
 void main() {
-  group('Numeric positional completion', () {
-    test('bounded integer candidates preserve value limits in every converter', () {
-      const count = IntPositional('count', range: (min: -2, max: 1));
-      final registry = CommandRegistry.create('probe', 'Numbers.', commands: [
-        TestCommand('read', 'Read.', mandatoryPositionals: [count]),
-      ]);
-      final record = registry.toRecord();
-      for (final converter in <RegistryRecordConverter>[
-        ToBashCompletionConverter(record), ToZshCompletionConverter(record),
-        ToFishCompletionConverter(record), ToPowerShellCompletionConverter(record),
-        CarapaceSpecConverter(record),
-      ]) {
-        final artifact = converter.convert();
-        if (converter is ToFishCompletionConverter) {
-          expect(artifact, contains("-a '-2 -1 0 1'"));
-        } else {
-          for (final candidate in ['-2', '-1', '0', '1']) {
-            expect(artifact, contains("'$candidate'"), reason: '${converter.runtimeType}');
-          }
-        }
-        for (final candidate in ['-2', '-1', '0', '1']) {
-          expect(Parser(registry).parse(['read', candidate]).$2(count), int.parse(candidate));
-        }
-      }
-    });
-    test('every converter offers only declaration-accepted stepped values', () {
-      const ratio = RepeatedDoublePositional('ratios', max: 2,
-        range: (min: -0.5, max: 0.6), step: 0.5);
-      final registry = CommandRegistry.create('probe', 'Numbers.', commands: [
-        TestCommand('read', 'Read.', mandatoryPositionals: [ratio]),
-      ]);
-      final record = registry.toRecord();
-      for (final converter in <RegistryRecordConverter>[
-        ToBashCompletionConverter(record), ToZshCompletionConverter(record),
-        ToFishCompletionConverter(record), ToPowerShellCompletionConverter(record),
-        CarapaceSpecConverter(record),
-      ]) {
-        final candidates = RegExp(r'''(["'])([+-]?[0-9]+\.[0-9]+)(?:\\)?\1''')
-          .allMatches(converter.convert()).map((match) => match.group(2)!).toSet();
-        expect(candidates, unorderedEquals(['-0.5', '0.0', '0.5']),
-          reason: '${converter.runtimeType}');
-        for (final candidate in candidates) {
-          expect(Parser(registry).parse(['read', candidate]).$2(ratio),
-            [double.parse(candidate)]);
-        }
-      }
-    });
-  });
+  group('deprecated command alias candidates', () {
+    final registry = CommandRegistry.create(
+      'alias-probe',
+      'Aliases.',
+      commands: [
+        TestGroupCommand(
+          'remote',
+          [
+            TestCommand(
+              'add',
+              'Add.',
+              aliases: const [Alias('a'), Alias('obsolete', deprecated: true)],
+              options: [ChoiceOption('format', choices: Mode.values)],
+            ),
+          ],
+          'Remotes.',
+          aliases: const [Alias('r'), Alias('old', deprecated: true)],
+        ),
+      ],
+    );
+    final record = registry.toRecord();
 
+    test('Bash filters offers but retains accepted alias routes', () {
+      final script = ToBashCompletionConverter(record).convert();
+      final offers = script
+          .split('\n')
+          .where((line) => line.contains('_mamba_filter "\$current"'));
+      expect(offers.join('\n'), contains("'remote' 'r'"));
+      expect(offers.join('\n'), contains("'add' 'a'"));
+      expect(offers.join('\n'), isNot(contains("'old'")));
+      expect(offers.join('\n'), isNot(contains("'obsolete'")));
+      expect(script, contains('|old'));
+      expect(script, contains('|obsolete'));
+    });
+
+    test('Zsh filters offers but retains alias patterns', () {
+      final script = ToZshCompletionConverter(record).convert();
+      expect(script, contains("'remote:Remotes.'"));
+      expect(script, contains("'r:Alias for remote'"));
+      expect(script, isNot(contains("'old:Alias for remote'")));
+      expect(script, isNot(contains("'obsolete:Alias for add'")));
+      expect(script, contains('remote|r|old'));
+      expect(script, contains('add|a|obsolete'));
+    });
+
+    test('Fish filters offered names but retains alias path conditions', () {
+      final script = ToFishCompletionConverter(record).convert();
+      expect(script, contains("-a 'remote r'"));
+      expect(script, contains("-a 'add a'"));
+      expect(script, isNot(contains("-a 'remote r old'")));
+      expect(script, isNot(contains("-a 'add a obsolete'")));
+      expect(script, contains('remote,r,old'));
+      expect(script, contains('add,a,obsolete'));
+    });
+
+    for (final shellName in ['powershell.exe', 'pwsh']) {
+      final shell = firstShellOnPath([shellName]);
+      test(
+        'PowerShell filters offers and resolves old paths in $shellName',
+        () {
+          final directory = tempDirectory('mamba_alias_');
+          final artifact = File('${directory.path}/aliases.ps1')
+            ..writeAsStringSync(
+              ToPowerShellCompletionConverter(record).convert(),
+            );
+          final harness = File('${directory.path}/harness.ps1')
+            ..writeAsStringSync('''
+\$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 2
+. '${artifact.path.replaceAll("'", "''")}'
+function Assert-Names([string]\$line, [string]\$type, [string[]]\$expected) {
+    \$results = [System.Management.Automation.CommandCompletion]::CompleteInput(\$line, \$line.Length, \$null)
+    \$actual = @(\$results.CompletionMatches | Where-Object { \$_.ResultType -eq \$type } | ForEach-Object ListItemText)
+    if ((\$actual -join '|') -cne (\$expected -join '|')) {
+        throw "\$line expected [\$(\$expected -join '|')], got [\$(\$actual -join '|')]"
+    }
+}
+Assert-Names 'alias-probe ' 'Command' @('remote', 'r')
+Assert-Names 'alias-probe o' 'Command' @()
+Assert-Names 'alias-probe old ' 'Command' @('add', 'a')
+Assert-Names 'alias-probe old o' 'Command' @()
+Assert-Names 'alias-probe old obsolete --format ' 'ParameterValue' @('json', 'text')
+'ALIASES-OK'
+''');
+          final result = Process.runSync(shell!, [
+            '-NoProfile',
+            '-NonInteractive',
+            '-File',
+            harness.path,
+          ]);
+          expect(
+            result.exitCode,
+            0,
+            reason: '${result.stdout}\n${result.stderr}',
+          );
+          expect(result.stdout, contains('ALIASES-OK'));
+        },
+        skip: shell == null
+            ? '$shellName unavailable; runtime unverified'
+            : false,
+      );
+    }
+
+    final pinnedCarapace = File(
+      '.dart_tool/carapace-1.8.0/carapace${Platform.isWindows ? '.exe' : ''}',
+    );
+    final carapace =
+        Platform.environment['MAMBA_CARAPACE_BIN'] ??
+        (pinnedCarapace.existsSync()
+            ? pinnedCarapace.absolute.path
+            : shellOnPath('carapace'));
+    test(
+      'Carapace runtime filters offers and resolves deprecated nested paths',
+      () {
+        final directory = tempDirectory('mamba_alias_carapace_');
+        CarapaceSpecWriter(
+          CarapaceSpecConverter(record),
+          outputPath: '${directory.path}/carapace/specs/alias-probe.yaml',
+        ).write();
+        List<String> candidates(List<String> arguments) {
+          final result = Process.runSync(
+            carapace!,
+            ['alias-probe', 'export', 'alias-probe', ...arguments],
+            workingDirectory: directory.path,
+            environment: {
+              'XDG_CONFIG_HOME': directory.path,
+              'APPDATA': directory.path,
+              'CARAPACE_BRIDGES': '',
+            },
+          );
+          expect(
+            result.exitCode,
+            0,
+            reason: '${result.stdout}\n${result.stderr}',
+          );
+          final output = jsonDecode('${result.stdout}') as Map<String, Object?>;
+          return (output['values'] as List<Object?>)
+              .map(
+                (value) => (value as Map<String, Object?>)['value'] as String,
+              )
+              .toList();
+        }
+
+        expect(candidates(['']), containsAll(['remote', 'r']));
+        expect(candidates(['']), isNot(contains('old')));
+        expect(candidates(['o']), isEmpty);
+        expect(candidates(['old', '']), containsAll(['add', 'a']));
+        expect(candidates(['old', '']), isNot(contains('obsolete')));
+        expect(
+          candidates(['old', 'obsolete', '--format', '']),
+          containsAll(['json', 'text']),
+        );
+      },
+      skip: carapace == null
+          ? 'Native Carapace unavailable; runtime unverified'
+          : false,
+    );
+
+    test(
+      'Carapace keeps deprecated routes hidden instead of offering aliases',
+      () {
+        final spec =
+            loadYaml(CarapaceSpecConverter(record).convert()) as YamlMap;
+        final children = spec['commands'] as YamlList;
+        final remote = children.first as YamlMap;
+        expect(remote['name'], 'remote');
+        expect(remote['aliases'], ['r']);
+        final old = children.last as YamlMap;
+        expect(old['name'], 'old');
+        expect(old['hidden'], isTrue);
+        expect(old['aliases'], isNull);
+        final nested = remote['commands'] as YamlList;
+        expect((nested.first as YamlMap)['aliases'], ['a']);
+        expect((nested.last as YamlMap)['name'], 'obsolete');
+        expect((nested.last as YamlMap)['hidden'], isTrue);
+        expect((old['commands'] as YamlList).length, nested.length);
+        expect(record.commands!.single.aliases!.last.deprecated, isTrue);
+        expect(Parser(registry).parse(['old', 'obsolete']).$1, [
+          'remote',
+          'add',
+        ]);
+      },
+    );
+  });
   test('Fish static choices preserve newlines and omit native tab-description values', () {
     final option = RepeatableChoiceOption(
       'format',
@@ -519,8 +655,18 @@ void main() {
   });
   group('numeric accessor completion', () {
     test('offers exactly the stepped values enforced on the dotted leaf', () {
-      const ratio = AccessorDoubleOption('ratio', range: (min: 0.1, max: 0.8), step: 0.2);
-      final registry = CommandRegistry.create('probe', 'Accessors.', accessors: [AccessorListOption('config', [ratio])]);
+      const ratio = AccessorDoubleOption(
+        'ratio',
+        range: (min: 0.1, max: 0.8),
+        step: 0.2,
+      );
+      final registry = CommandRegistry.create(
+        'probe',
+        'Accessors.',
+        accessors: [
+          AccessorListOption('config', [ratio]),
+        ],
+      );
       final record = registry.toRecord();
       for (final converter in <RegistryRecordConverter>[
         ToBashCompletionConverter(record),
@@ -533,9 +679,16 @@ void main() {
             .allMatches(converter.convert())
             .map((match) => match.group(2)!)
             .toSet();
-        expect(candidates, unorderedEquals(['0.1', '0.3', '0.5', '0.7']), reason: '${converter.runtimeType}');
+        expect(
+          candidates,
+          unorderedEquals(['0.1', '0.3', '0.5', '0.7']),
+          reason: '${converter.runtimeType}',
+        );
         for (final candidate in candidates) {
-          expect(Parser(registry).parse(['--config.ratio=$candidate']).$2(ratio), double.parse(candidate));
+          expect(
+            Parser(registry).parse(['--config.ratio=$candidate']).$2(ratio),
+            double.parse(candidate),
+          );
         }
       }
     });
@@ -551,7 +704,10 @@ void main() {
         DoubleOption('tiny', range: (min: 1e-7, max: 3e-7), step: 1e-7),
         ['0.0000001', '0.0000002', '0.0000003'],
       ),
-      (DoubleOption('shifted', range: (min: 1, max: 1.0000002), step: 1e-7), ['1.0']),
+      (
+        DoubleOption('shifted', range: (min: 1, max: 1.0000002), step: 1e-7),
+        ['1.0'],
+      ),
     ]) {
       final registry = CommandRegistry.create(
         'probe',

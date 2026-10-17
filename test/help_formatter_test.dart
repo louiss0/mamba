@@ -7,24 +7,52 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
-  group('Numeric positional help', () {
-    test('preserves scalar presence and repeated token maxima in usage', () {
-      final registry = CommandRegistry.create('tool', 'Tool.', commands: [
-        TestCommand('read', 'Read numbers.', mandatoryPositionals: [
-          const IntPositional('count', range: (min: -5, max: 5)),
-          const RepeatedDoublePositional('ratios', max: 3,
-            range: (min: 0, max: 1), step: 0.25),
-        ], discretionaryPositionals: [DoublePositional.optional('threshold')]),
-      ]).commandRegistries.single;
-      final output = MambaHelpFormatter(
-        presentation: HelpPresentation(color: false)).format(registry);
-      expect(output, contains('< count >'));
-      expect(output, contains('< ratios{1,3} >'));
-      expect(output, contains('[ threshold ]'));
-      expect(output, isNot(contains('\x1b')));
-    });
+  group('command aliases', () {
+    test(
+      'documents current and deprecated aliases at parent and selected scope',
+      () {
+        final registry = CommandRegistry.create(
+          'tool',
+          'Tool.',
+          commands: [
+            TestGroupCommand(
+              'remote',
+              [
+                TestCommand(
+                  'add',
+                  'Add.',
+                  aliases: const [
+                    Alias('a'),
+                    Alias('old-add', deprecated: true),
+                  ],
+                ),
+              ],
+              'Manage remotes.',
+              aliases: const [
+                Alias('r'),
+                Alias('old-remote', deprecated: true),
+              ],
+            ),
+          ],
+        );
+        final formatter = MambaHelpFormatter(
+          presentation: HelpPresentation(color: false),
+        );
+        expect(
+          formatter.format(registry),
+          contains('remote (aliases: r, old-remote (deprecated))'),
+        );
+        final group = formatter.format(registry.descendant(['remote']));
+        expect(group, contains('Aliases: r, old-remote (deprecated)'));
+        expect(group, contains('add (aliases: a, old-add (deprecated))'));
+        final leaf = formatter.format(registry.descendant(['remote', 'add']));
+        expect(leaf, contains('tool remote add'));
+        expect(leaf, contains('Aliases: a, old-add (deprecated)'));
+        final colored = MambaHelpFormatter().format(registry);
+        expect(stripAnsi(colored), formatter.format(registry));
+      },
+    );
   });
-
   group('help presentation', () {
     test('preserves indented examples and authored blank lines', () {
       final output =

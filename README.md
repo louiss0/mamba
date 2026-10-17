@@ -638,6 +638,46 @@ flag declarations are also supported. Application code decides what dry-run
 and verbosity mean; `--version` prints the application name followed by the
 semantic version supplied to `Executor`.
 
+### Migrating command aliases
+
+Declare alternate command spellings with `Alias`, for example
+`super(aliases: const [Alias('r'), Alias('old-run', deprecated: true)])`
+on a command whose canonical `name` is `run`. Replace former string aliases
+with `Alias('spelling')`; mark a spelling deprecated when old scripts must keep
+working but new invocations should use the canonical name.
+
+An explicit `tool old-run` still runs `run`, but production execution writes:
+
+```text
+Warning: command alias "old-run" is deprecated; use "tool run" instead.
+```
+
+Warnings go to stderr, one plain-text line per deprecated alias occurrence in
+the explicit command path, in path order. Nested aliases each identify their
+canonical replacement path. Warnings never change command eligibility, success
+status, a failure's exception/status/phase, retained output, or the help/version
+hook short-circuit. They also do not reset an existing process exit status.
+Canonical and nondeprecated spellings do not warn. An alias used only in a
+configured root/group default path does not warn, nor does alias-like text
+consumed as an input value, positional, or trailing argument.
+
+Default help lists current aliases and marks deprecated ones with `(deprecated)`
+in both the parent command list and the command's own help. All completion
+generators omit deprecated aliases from offered command-name candidates while
+continuing to accept old paths for subsequent input/child completion. Carapace
+represents these accepted paths as hidden commands. Canonical names and current
+aliases remain offered; the registry retains all `Alias.deprecated` metadata.
+Regenerate installed completion artifacts after marking an alias deprecated.
+Custom help formatters remain responsible for their own alias presentation.
+
+With `Executor.fake()`, read the immutable `result.warnings` list instead of
+capturing process output. Import `package:mamba/executor.dart` for the
+`MambaAliasWarning` type; each warning exposes `alias`, zero-based `tokenIndex`,
+immutable canonical `commandPath` (including the application name), and `message`.
+Warnings are separate from `MambaSuccessResult.output` and
+`MambaFailureResult.error`; fake delivery writes no stdout/stderr and changes no
+process exit status. Result constructors snapshot supplied warning collections.
+
 ### Help presentation
 
 Default production help honors `NO_COLOR` presence, uses plain text for
@@ -700,8 +740,8 @@ final importResult = await Executor(
 ).fake(standardInput: input).execute(['import']);
 ```
 
-Import `package:mamba/executor.dart` for `MambaSuccessResult` and
-`MambaFailureResult`, and `package:mamba/processed_standard_input.dart` for injected
+Import `package:mamba/executor.dart` for `MambaSuccessResult`,
+`MambaFailureResult`, and `MambaAliasWarning`, and `package:mamba/processed_standard_input.dart` for injected
 stdin. Import `dart:convert` when using `utf8.encode`. Call `create()` only in the
 application entry point; it always connects execution to the current process.
 

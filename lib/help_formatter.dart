@@ -264,6 +264,13 @@ final class MambaHelpFormatter extends HelpFormatter {
       )
       ..writeln();
 
+    final aliases = _aliases(registry.commandAliases);
+    if (aliases.isNotEmpty) {
+      buffer
+        ..writeln(_primary('Aliases: $aliases'))
+        ..writeln();
+    }
+
     final longDescription = registry.longDescription;
     if (longDescription != null) {
       formatLongDescription(buffer, longDescription);
@@ -334,13 +341,22 @@ final class MambaHelpFormatter extends HelpFormatter {
     _writeSection(
       buffer,
       'Commands',
-      registry.commandRegistries
-          .map((command) => _describe(command.name, command.shortDescription))
-          .toList(),
+      registry.commandRegistries.map((command) {
+        final aliases = _aliases(command.commandAliases);
+        final name = aliases.isEmpty
+            ? command.name
+            : '${command.name} (aliases: $aliases)';
+        return _describe(name, command.shortDescription);
+      }).toList(),
     );
 
     return buffer.toString();
   }
+
+  String _aliases(List<Alias>? aliases) => [
+    for (final alias in aliases ?? const <Alias>[])
+      '${alias.name}${alias.deprecated ? ' (deprecated)' : ''}',
+  ].join(', ');
 
   String _variadicEntry(Variadic variadic, String description) =>
       _describe(_variadic(variadic).string, description);

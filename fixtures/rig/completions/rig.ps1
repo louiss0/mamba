@@ -20,7 +20,7 @@ $script:Mamba007200690067Inputs['root'] = @(
     [PSCustomObject]@{ Spelling = '-v'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     )
 $script:Mamba007200690067Children['root'] = @(
-    [PSCustomObject]@{ Name = 'rig'; Canonical = 'rig'; Description = 'Completion fixture.' }
+    [PSCustomObject]@{ Name = 'rig'; Canonical = 'rig'; Deprecated = $false; Description = 'Completion fixture.' }
     )
 $script:Mamba007200690067PositionalSlots['root'] = @{}
 $script:Mamba007200690067Inputs['root.rig'] = @(
@@ -30,9 +30,9 @@ $script:Mamba007200690067Inputs['root.rig'] = @(
     [PSCustomObject]@{ Spelling = '-v'; Description = 'Show the application version.'; IsFlag = $true; IsCount = $false; IsRepeatable = $false; IsAccessor = $false; IsNumeric = $false; IsHelp = $false }
     )
 $script:Mamba007200690067Children['root.rig'] = @(
-    [PSCustomObject]@{ Name = 'deploy'; Canonical = 'deploy'; Description = 'Deploy a build.' }
-    [PSCustomObject]@{ Name = 'ship'; Canonical = 'deploy'; Description = 'Alias for deploy. Deploy a build.' }
-    [PSCustomObject]@{ Name = 'status'; Canonical = 'status'; Description = 'Report status.' }
+    [PSCustomObject]@{ Name = 'deploy'; Canonical = 'deploy'; Deprecated = $false; Description = 'Deploy a build.' }
+    [PSCustomObject]@{ Name = 'ship'; Canonical = 'deploy'; Deprecated = $false; Description = 'Alias for deploy. Deploy a build.' }
+    [PSCustomObject]@{ Name = 'status'; Canonical = 'status'; Deprecated = $false; Description = 'Report status.' }
     )
 $script:Mamba007200690067PositionalSlots['root.rig'] = @{}
 $script:Mamba007200690067Inputs['root.rig.deploy'] = @(
@@ -312,6 +312,7 @@ Register-ArgumentCompleter -Native -CommandName 'rig' -ScriptBlock {
             $commands = $script:Mamba007200690067Children[$pathKey]
             if ($null -ne $commands) {
                 foreach ($command in $commands) {
+                    if ($command.Deprecated) { continue }
                     if ($command.Name.StartsWith($wordToComplete, [System.StringComparison]::Ordinal)) {
                         Write-Mamba007200690067CompletionResult -CompletionText $command.Name -ListItemText $command.Name -ResultType 'Command' -Description $command.Description
                     }
