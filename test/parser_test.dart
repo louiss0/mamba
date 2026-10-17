@@ -127,6 +127,196 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
+  group('command-first local inputs', () {
+    test('ancestor locals never apply to descendants but root and propagated inputs do', () {
+      final local = BooleanFlag('local');
+      final shared = StringOption('shared');
+      final root = BooleanFlag('global');
+      final subject = parser(
+        flags: [root],
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand('run', 'Run.', aliases: const [Alias('r')]),
+            ],
+            'Group.',
+            flags: [local],
+            propagatedOptions: [shared],
+          ),
+        ],
+      );
+      for (final argv in [
+        ['group', '--local', 'run'],
+        ['group', 'run', '--local'],
+      ]) {
+        expect(() => subject.parse(argv), throwsA(isA<MambaParseException>()));
+      }
+      final result = subject.parse([
+        '--global',
+        'group',
+        '--shared',
+        'run',
+        'r',
+      ]);
+      expect(result.$1, ['group', 'run']);
+      expect(result.$2(shared), 'run');
+      expect(result.$2(root), isTrue);
+      expect(subject.parse(['group', '--help', 'run']).$1, ['group']);
+      expect(subject.parse(['group', '--', 'run', '--local']).$1, ['group']);
+    });
+
+    test(
+      'failed numeric validation cannot transfer an owned value to a command',
+      () {
+        final number = IntOption('number');
+        final subject = parser(
+          options: [number],
+          commands: [TestCommand('run', 'Run.')],
+        );
+        expect(subject.registryForArguments(['--number', 'run']).name, 'tool');
+        expect(
+          () => subject.parse(['--number', 'run']),
+          throwsA(isA<MambaParseException>()),
+        );
+      },
+    );
+    test('future leaf inputs cannot precede their explicit command or own it as a value', () {
+      final label = StringOption('label', short: 's');
+      final subject = parser(
+        commands: [
+          TestCommand('run', 'Run.', options: [label]),
+        ],
+      );
+      for (final argv in [
+        ['--label=value', 'run'],
+        ['--label', 'run'],
+        ['-s', 'run'],
+      ]) {
+        expect(
+          () => subject.parse(argv),
+          throwsA(isA<MambaParseException>()),
+          reason: '$argv',
+        );
+      }
+      expect(subject.parse(['run', '--label', 'value']).$2(label), 'value');
+    });
+  });
+  group('consistent separate option values', () {
+    test('final bundled options own separate command-shaped values', () {
+      final value = StringOption('value', short: 's');
+      final subject = parser(
+        flags: [_trace, _level],
+        options: [value],
+        commands: [_BuildAllCommand()],
+      );
+      final result = subject.parse(['-tls', 'build-all']);
+      expect(result.$1, isEmpty);
+      expect(result.$2(value), 'build-all');
+      expect(result.$2(_trace), isTrue);
+      expect(result.$2(_level), 1);
+    });
+    test(
+      'recognized spellings bundles and controls require literal equals supply',
+      () {
+        final value = StringOption('value', short: 's');
+        final cache = BooleanFlag('cache', short: 'c', negatable: true);
+        final subject = parser(options: [value], flags: [cache, _trace]);
+        for (final token in [
+          '--cache',
+          '--no-cache',
+          '-ct',
+          '-ch',
+          '--help',
+          '--version',
+          '-h',
+          '-v',
+          '--',
+          '--value=other',
+        ]) {
+          expect(
+            () => subject.parse(['--value', token]),
+            throwsA(isA<MambaParseException>()),
+            reason: token,
+          );
+          expect(subject.parse(['--value=$token']).$2(value), token);
+        }
+        expect(subject.parse(['-tcs=a=b']).$2(value), 'a=b');
+        expect(subject.parse(['-tcs=']).$2(value), '');
+      },
+    );
+
+    test('unrecognized dash-leading strings are values, not controls', () {
+      final value = StringOption('value', short: 's');
+      final subject = parser(options: [value]);
+      expect(subject.parse(['--value', '-whatever']).$2(value), '-whatever');
+      expect(subject.parse(['-s', '--unknown=x=y']).$2(value), '--unknown=x=y');
+    });
+  });
+
+  group('shared supply characterization', () {
+    test(
+      'resolution and parsing preserve command-shaped values and first equals',
+      () {
+        final label = StringOption('label', short: 's');
+        final subject = parser(
+          options: [label],
+          commands: [TestCommand('command', 'A command.')],
+        );
+        final separate = subject.parse(['--label', 'command']);
+        expect(separate.$1, isEmpty);
+        expect(separate.$2(label), 'command');
+        expect(subject.parse(['-s=a=b']).$2(label), 'a=b');
+        expect(subject.parse(['--label=']).$2(label), '');
+      },
+    );
+
+    test(
+      'flags counts accessors negatives controls and delimiter keep ownership',
+      () {
+        final count = CountFlag('count', short: 'c');
+        final cache = BooleanFlag('cache', short: 'C', negatable: true);
+        final number = IntOption('number', short: 'n');
+        final leaf = AccessorStringOption('leaf');
+        final subject = parser(
+          flags: [count, cache],
+          options: [number],
+          accessors: [
+            AccessorListOption('config', [leaf]),
+          ],
+        );
+        final result = subject.parse([
+          '-ccC',
+          '--no-cache',
+          '-n',
+          '-12',
+          '--config.leaf=a=b',
+          '--',
+          '--help',
+        ]);
+        expect(result.$2(count), 2);
+        expect(result.$2(cache), isFalse);
+        expect(result.$2(number), -12);
+        expect(result.$2(leaf), 'a=b');
+        expect(result.$3, ['--help']);
+        expect(result.help, isFalse);
+        expect(subject.parse(['-ch']).help, isTrue);
+      },
+    );
+
+    test('compact supply and options before the final bundle member remain rejected', () {
+      final subject = parser(flags: [_trace], options: [_output]);
+      expect(
+        () => subject.parse(['-ot', 'value']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(
+        () => subject.parse(['-ovalue']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(subject.parse(['-to=value']).$2(_output), 'value');
+    });
+  });
   group('whole-value regex validation', () {
     test(
       'whole-value alternatives apply to every regex-bearing input seam',
@@ -785,7 +975,7 @@ void main() {
     final subject = parser(options: [label, count]);
     expect(subject.parse(['--count', '-2']).$2(count), -2);
     expect(subject.parse(['--label', '-']).$2(label), '-');
-    for (final token in ['--help', '--version', '-v', '--', '-draft']) {
+    for (final token in ['--help', '--version', '-v', '--']) {
       expect(
         () => subject.parse(['--label', token]),
         throwsA(isA<MambaParseException>()),
@@ -1490,10 +1680,7 @@ void main() {
           () => subject.parse(['--format', '--name']),
           throwsA(isA<MambaParseException>()),
         );
-        expect(
-          () => subject.parse(['-n', '-draft']),
-          throwsA(isA<MambaParseException>()),
-        );
+        expect(subject.parse(['-n', '-draft']).$2(name), '-draft');
         expect(subject.parse(['-n=-draft']).$2(name), '-draft');
       },
     );

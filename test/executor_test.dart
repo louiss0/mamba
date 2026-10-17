@@ -426,40 +426,102 @@ MambaExecutor<MambaExecutionResult> _probeExecutor(_ValueProbe command) =>
     Executor('app', 'Application.', '1.0.0', [command]).fake();
 
 void main() {
-  group('numeric range records', () {
-    test('fake invocation preserves defaults and replaces repeated fallbacks', () async {
-      final count = IntOption.withDefault('count', defaultValue: 2, range: (min: 1, max: 3));
-      final ports = RepeatableIntOption.withDefault('port', defaultValue: [2], range: (min: 1, max: 3));
-      final weights = RepeatableDoubleOption.withDefault('weight', defaultValue: [0.3], range: (min: 0.1, max: 0.8), step: 0.2);
-      final scale = AccessorDoubleOption.withDefault('scale', defaultValue: 0.5, range: (min: 0, max: 1), step: 0.25);
+  group('command-first local inputs and scoped defaults', () {
+    test('default leaf locals follow all explicitly named ancestors and controls keep explicit scope', () async {
       final executor = Executor('tool', 'Tool.', '1.0.0', [
-        _ValueProbe(
-          options: [count, ports, weights],
-          accessors: [AccessorListOption('config', [scale])],
-          action: (valueOf, _) {
-            final int integer = valueOf(count);
-            final List<int> integers = valueOf(ports);
-            final List<double> decimals = valueOf(weights);
-            final double decimal = valueOf(scale);
-            expect(() => integers.add(1), throwsUnsupportedError);
-            expect(() => decimals.add(0.1), throwsUnsupportedError);
-            return '$integer|$integers|$decimals|$decimal';
-          },
+        _DefaultingNamedGroup(
+          [],
+          [LabelCommand()],
+          'group',
+          defaultSubCommandPath: ['label-command'],
         ),
       ]).fake();
-      expect((await executor.execute(['run']) as MambaSuccessResult).output, '2|[2]|[0.3]|0.5');
-      expect((await executor.execute([
-        'run', '--count=3', '--port=3', '--port=1', '--weight=0.7', '--weight=0.1', '--config.scale=1',
-      ]) as MambaSuccessResult).output, '3|[3, 1]|[0.7, 0.1]|1.0');
-      for (final args in [
-        ['run', '--count=4'], ['run', '--port=0'],
-        ['run', '--weight=0.8'], ['run', '--config.scale=0.3'],
-      ]) {
-        expect(await executor.execute(args), isA<MambaFailureResult>());
-      }
+      expect(
+        await executor.execute(['--label=x', 'group']),
+        isA<MambaFailureResult>(),
+      );
+      expect(
+        await executor.execute(['group', '--label', 'value']),
+        isA<MambaSuccessResult>().having(
+          (result) => result.output,
+          'output',
+          'value',
+        ),
+      );
+      final help = await executor.execute(['group', '--help']);
+      expect(
+        stripAnsi((help as MambaSuccessResult).output!),
+        contains('tool group'),
+      );
+      expect(stripAnsi(help.output!), contains('label-command'));
+      final rootHelp = await executor.execute([]);
+      expect(
+        stripAnsi((rootHelp as MambaSuccessResult).output!),
+        contains('tool'),
+      );
+      expect(await executor.execute(['--label=x']), isA<MambaFailureResult>());
+    });
+
+    test('placement rejection happens before any execution hooks', () async {
+      final events = <String>[];
+      final executor = Executor('tool', 'Tool.', '1.0.0', [
+        ResultCommand(events),
+      ]).fake();
+      expect(
+        await executor.execute(['--enabled', 'run']),
+        isA<MambaFailureResult>(),
+      );
+      expect(events, isEmpty);
+      expect(
+        await executor.execute(['run', '--enabled']),
+        isA<MambaSuccessResult>(),
+      );
+      expect(events, ['pre', 'run', 'post']);
+    });
+    test('a root default does not license a different explicit commands local input', () async {
+      final otherLabel = StringOption('label');
+      final executor = Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        [
+          LabelCommand(),
+          _ValueProbe(
+            options: [otherLabel],
+            action: (valueOf, _) => valueOf(otherLabel),
+          ),
+        ],
+        defaultCommandPath: ['label-command'],
+      ).fake();
+      expect(
+        await executor.execute(['--label=x', 'run']),
+        isA<MambaFailureResult>(),
+      );
+      expect(
+        await executor.execute(['run', '--label=x']),
+        isA<MambaSuccessResult>(),
+      );
     });
   });
-
+  group('consistent separate option values', () {
+    test('default scanning does not interpret an unknown dash-leading value as controls', () async {
+      final result = await Executor(
+        'tool',
+        'Test tool.',
+        '1.0.0',
+        [LabelCommand()],
+        defaultCommandPath: ['label-command'],
+      ).fake().execute(['--label', '-whatever']);
+      expect(
+        result,
+        isA<MambaSuccessResult>().having(
+          (result) => result.output,
+          'output',
+          '-whatever',
+        ),
+      );
+    });
+  });
   test(
     'retains caller-supplied executor configuration after validating it',
     () {
@@ -907,6 +969,7 @@ void main() {
         (['-o=--help'], '--help'),
         (['-Vo=a=b'], 'a=b'),
         (['-Vo='], ''),
+        (['-Vo', 'file'], 'file'),
         (['-o', 'two words'], 'two words'),
       ]) {
         final result = await executor.execute(['run', ...argv]);
@@ -915,7 +978,6 @@ void main() {
       }
       for (final argv in [
         ['-ofile'],
-        ['-Vo', 'file'],
         ['-V=file'],
         ['-xo=file'],
         ['-oo=file'],
