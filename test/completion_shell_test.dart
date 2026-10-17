@@ -314,20 +314,20 @@ foreach (\$case in @(
     test('offers stepped numbers the parser accepts', () {
       for (final (option, expected) in [
         (
-          DoubleOption('ratio', min: 0, max: 1, step: 0.3),
+          DoubleOption('ratio', range: (min: 0, max: 1), step: 0.3),
           ['0.0', '0.3', '0.6', '0.9'],
         ),
         (
-          DoubleOption('fine', min: 0, max: 0.3, step: 0.1),
+          DoubleOption('fine', range: (min: 0, max: 0.3), step: 0.1),
           ['0.0', '0.1', '0.2', '0.3'],
         ),
         (
-          DoubleOption('tiny', min: 1e-7, max: 3e-7, step: 1e-7),
+          DoubleOption('tiny', range: (min: 1e-7, max: 3e-7), step: 1e-7),
           ['0.0000001', '0.0000002', '0.0000003'],
         ),
-        (DoubleOption('shifted', min: 1, max: 1.0000002, step: 1e-7), ['1.0']),
+        (DoubleOption('shifted', range: (min: 1, max: 1.0000002), step: 1e-7), ['1.0']),
         (
-          DoubleOption('signed', min: -0.3, max: 0, step: 0.1),
+          DoubleOption('signed', range: (min: -0.3, max: 0), step: 0.1),
           ['-0.3', '-0.2', '-0.1', '0.0'],
         ),
       ]) {

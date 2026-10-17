@@ -59,8 +59,7 @@ final class DeployCommand extends Command {
   static final replicas = IntOption.withDefault(
     'replicas',
     defaultValue: 2,
-    min: 1,
-    max: 4,
+    range: (min: 1, max: 4),
     description: 'Replica count.',
   );
   static final level = ChoiceOption.withDefault(

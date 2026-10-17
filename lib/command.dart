@@ -304,11 +304,14 @@ mixin ChoiceValidated<T extends Enum> {
 
 /// Internal metadata for inclusive numeric bounds.
 mixin NumericRangeValidated<T extends num> {
+  /// Inclusive bounds; omitted ranges and null bounds are unbounded.
+  ({T? min, T? max})? get range;
+
   /// The inclusive lower bound, or `null` for no lower bound.
-  T? get min;
+  T? get min => range?.min;
 
   /// The inclusive upper bound, or `null` for no upper bound.
-  T? get max;
+  T? get max => range?.max;
 }
 
 /// Internal metadata for finite decimal increments anchored at the lower bound.
@@ -1730,7 +1733,7 @@ final class _RequiredStringOption extends RequiredOption<String>
 /// import 'package:mamba/mamba.dart';
 ///
 /// final class WorkersCommand() extends Command {
-///   static final jobs = IntOption.required('jobs', short: 'j', min: 1, max: 16);
+///   static final jobs = IntOption.required('jobs', short: 'j', range: (min: 1, max: 16));
 ///   this : super(options: [jobs]);
 ///   @override
 ///   String get name => 'workers';
@@ -1749,8 +1752,7 @@ final class IntOption extends SingleOption<int?>
     implements OptionalInput<int> {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     super.short,
     super.description,
     super.hidden,
@@ -1759,22 +1761,20 @@ final class IntOption extends SingleOption<int?>
   /// Declares an integer option that must be supplied within inclusive bounds.
   static RequiredOption<int> required(
     String name, {
-    int? min,
-    int? max,
+    ({int? min, int? max})? range,
     String? short,
     String? description,
     bool hidden = false,
   }) => _RequiredIntOption(
     name,
-    min: min,
-    max: max,
+    range: range,
     short: short,
     description: description,
     hidden: hidden,
   );
 
   @override
-  final int? min;
+  final ({int? min, int? max})? range;
 
   /// Declares an integer option whose omitted value is [defaultValue].
   ///
@@ -1782,23 +1782,18 @@ final class IntOption extends SingleOption<int?>
   static DefaultedOption<int> withDefault(
     String name, {
     required int defaultValue,
-    int? min,
-    int? max,
+    ({int? min, int? max})? range,
     String? short,
     String? description,
     bool hidden = false,
   }) => _DefaultedIntOption(
     name,
     defaultValue: defaultValue,
-    min: min,
-    max: max,
+    range: range,
     short: short,
     description: description,
     hidden: hidden,
   );
-
-  @override
-  final int? max;
 }
 
 final class _DefaultedIntOption extends DefaultedOption<int>
@@ -1807,8 +1802,7 @@ final class _DefaultedIntOption extends DefaultedOption<int>
   const new(
     super.name, {
     required this.defaultValue,
-    this.min,
-    this.max,
+    this.range,
     super.short,
     super.description,
     super.hidden,
@@ -1816,26 +1810,21 @@ final class _DefaultedIntOption extends DefaultedOption<int>
   @override
   final int defaultValue;
   @override
-  final int? min;
-  @override
-  final int? max;
+  final ({int? min, int? max})? range;
 }
 
 final class _RequiredIntOption extends RequiredOption<int>
     with NumericRangeValidated<int> {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     super.short,
     super.description,
     super.hidden,
   });
 
   @override
-  final int? min;
-  @override
-  final int? max;
+  final ({int? min, int? max})? range;
 }
 
 /// An optional finite decimal with inclusive bounds and an optional step.
@@ -1853,7 +1842,7 @@ final class _RequiredIntOption extends RequiredOption<int>
 ///
 /// final class ThresholdCommand() extends Command {
 ///   static final threshold = DoubleOption.withDefault(
-///     'threshold', defaultValue: 0.5, min: 0, max: 1, step: 0.1,
+///     'threshold', defaultValue: 0.5, range: (min: 0, max: 1), step: 0.1,
 ///   );
 ///   this : super(options: [threshold]);
 ///   @override
@@ -1873,8 +1862,7 @@ final class DoubleOption extends SingleOption<double?>
     implements OptionalInput<double> {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     this.step,
     super.short,
     super.description,
@@ -1884,16 +1872,14 @@ final class DoubleOption extends SingleOption<double?>
   /// Declares a required decimal using finite inclusive bounds and step rules.
   static RequiredOption<double> required(
     String name, {
-    double? min,
-    double? max,
+    ({double? min, double? max})? range,
     double? step,
     String? short,
     String? description,
     bool hidden = false,
   }) => _RequiredDoubleOption(
     name,
-    min: min,
-    max: max,
+    range: range,
     step: step,
     short: short,
     description: description,
@@ -1901,9 +1887,7 @@ final class DoubleOption extends SingleOption<double?>
   );
 
   @override
-  final double? min;
-  @override
-  final double? max;
+  final ({double? min, double? max})? range;
 
   /// Declares a decimal whose omitted value is [defaultValue].
   ///
@@ -1911,8 +1895,7 @@ final class DoubleOption extends SingleOption<double?>
   static DefaultedOption<double> withDefault(
     String name, {
     required double defaultValue,
-    double? min,
-    double? max,
+    ({double? min, double? max})? range,
     double? step,
     String? short,
     String? description,
@@ -1920,8 +1903,7 @@ final class DoubleOption extends SingleOption<double?>
   }) => _DefaultedDoubleOption(
     name,
     defaultValue: defaultValue,
-    min: min,
-    max: max,
+    range: range,
     step: step,
     short: short,
     description: description,
@@ -1938,8 +1920,7 @@ final class _DefaultedDoubleOption extends DefaultedOption<double>
   const new(
     super.name, {
     required this.defaultValue,
-    this.min,
-    this.max,
+    this.range,
     this.step,
     super.short,
     super.description,
@@ -1948,9 +1929,7 @@ final class _DefaultedDoubleOption extends DefaultedOption<double>
   @override
   final double defaultValue;
   @override
-  final double? min;
-  @override
-  final double? max;
+  final ({double? min, double? max})? range;
   @override
   final double? step;
 }
@@ -1959,8 +1938,7 @@ final class _RequiredDoubleOption extends RequiredOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     this.step,
     super.short,
     super.description,
@@ -1968,9 +1946,7 @@ final class _RequiredDoubleOption extends RequiredOption<double>
   });
 
   @override
-  final double? min;
-  @override
-  final double? max;
+  final ({double? min, double? max})? range;
   @override
   final double? step;
 }
@@ -2602,7 +2578,7 @@ final class _RequiredRepeatableStringOption
 /// import 'package:mamba/mamba.dart';
 ///
 /// final class PortsCommand() extends Command {
-///   static final ports = RepeatableIntOption.required('port', min: 1, max: 65535);
+///   static final ports = RepeatableIntOption.required('port', range: (min: 1, max: 65535));
 ///   this : super(options: [ports]);
 ///   @override
 ///   String get name => 'ports';
@@ -2620,8 +2596,7 @@ final class RepeatableIntOption extends RepeatableOption<int>
     with NumericRangeValidated<int> {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     super.short,
     super.description,
     super.hidden,
@@ -2630,22 +2605,20 @@ final class RepeatableIntOption extends RepeatableOption<int>
   /// Declares an integer list requiring at least one in-range occurrence.
   static RequiredRepeatableOption<int> required(
     String name, {
-    int? min,
-    int? max,
+    ({int? min, int? max})? range,
     String? short,
     String? description,
     bool hidden = false,
   }) => _RequiredRepeatableIntOption(
     name,
-    min: min,
-    max: max,
+    range: range,
     short: short,
     description: description,
     hidden: hidden,
   );
 
   @override
-  final int? min;
+  final ({int? min, int? max})? range;
 
   /// Declares an integer list with an immutable, in-range default for omission.
   ///
@@ -2653,23 +2626,18 @@ final class RepeatableIntOption extends RepeatableOption<int>
   static DefaultedRepeatableOption<int> withDefault(
     String name, {
     required List<int> defaultValue,
-    int? min,
-    int? max,
+    ({int? min, int? max})? range,
     String? short,
     String? description,
     bool hidden = false,
   }) => _DefaultedRepeatableIntOption(
     name,
     defaultValue: defaultValue,
-    min: min,
-    max: max,
+    range: range,
     short: short,
     description: description,
     hidden: hidden,
   );
-
-  @override
-  final int? max;
 }
 
 final class _DefaultedRepeatableIntOption extends DefaultedRepeatableOption<int>
@@ -2677,32 +2645,26 @@ final class _DefaultedRepeatableIntOption extends DefaultedRepeatableOption<int>
   new(
     super.name, {
     required super.defaultValue,
-    this.min,
-    this.max,
+    this.range,
     super.short,
     super.description,
     super.hidden,
   });
   @override
-  final int? min;
-  @override
-  final int? max;
+  final ({int? min, int? max})? range;
 }
 
 final class _RequiredRepeatableIntOption extends RequiredRepeatableOption<int>
     with NumericRangeValidated<int> {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     super.short,
     super.description,
     super.hidden,
   });
   @override
-  final int? min;
-  @override
-  final int? max;
+  final ({int? min, int? max})? range;
 }
 
 /// An optional immutable list of finite decimals with inclusive bounds and steps.
@@ -2717,7 +2679,7 @@ final class _RequiredRepeatableIntOption extends RequiredRepeatableOption<int>
 ///
 /// final class WeightsCommand() extends Command {
 ///   static final weights = RepeatableDoubleOption.withDefault(
-///     'weight', defaultValue: [0.5], min: 0, max: 1, step: 0.25,
+///     'weight', defaultValue: [0.5], range: (min: 0, max: 1), step: 0.25,
 ///   );
 ///   this : super(options: [weights]);
 ///   @override
@@ -2737,8 +2699,7 @@ final class RepeatableDoubleOption extends RepeatableOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     this.step,
     super.short,
     super.description,
@@ -2748,16 +2709,14 @@ final class RepeatableDoubleOption extends RepeatableOption<double>
   /// Declares a decimal list requiring at least one valid occurrence.
   static RequiredRepeatableOption<double> required(
     String name, {
-    double? min,
-    double? max,
+    ({double? min, double? max})? range,
     double? step,
     String? short,
     String? description,
     bool hidden = false,
   }) => _RequiredRepeatableDoubleOption(
     name,
-    min: min,
-    max: max,
+    range: range,
     step: step,
     short: short,
     description: description,
@@ -2765,9 +2724,7 @@ final class RepeatableDoubleOption extends RepeatableOption<double>
   );
 
   @override
-  final double? min;
-  @override
-  final double? max;
+  final ({double? min, double? max})? range;
 
   /// Declares a decimal list with an immutable, validated fallback for omission.
   ///
@@ -2776,8 +2733,7 @@ final class RepeatableDoubleOption extends RepeatableOption<double>
   static DefaultedRepeatableOption<double> withDefault(
     String name, {
     required List<double> defaultValue,
-    double? min,
-    double? max,
+    ({double? min, double? max})? range,
     double? step,
     String? short,
     String? description,
@@ -2785,8 +2741,7 @@ final class RepeatableDoubleOption extends RepeatableOption<double>
   }) => _DefaultedRepeatableDoubleOption(
     name,
     defaultValue: defaultValue,
-    min: min,
-    max: max,
+    range: range,
     step: step,
     short: short,
     description: description,
@@ -2803,17 +2758,14 @@ final class _DefaultedRepeatableDoubleOption
   new(
     super.name, {
     required super.defaultValue,
-    this.min,
-    this.max,
+    this.range,
     this.step,
     super.short,
     super.description,
     super.hidden,
   });
   @override
-  final double? min;
-  @override
-  final double? max;
+  final ({double? min, double? max})? range;
   @override
   final double? step;
 }
@@ -2823,17 +2775,14 @@ final class _RequiredRepeatableDoubleOption
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     this.step,
     super.short,
     super.description,
     super.hidden,
   });
   @override
-  final double? min;
-  @override
-  final double? max;
+  final ({double? min, double? max})? range;
   @override
   final double? step;
 }
@@ -3108,8 +3057,8 @@ final class PairStringOption extends PairOption<String> with RegExpValidated {
 ///
 /// final class SizeCommand() extends Command {
 ///   static final size = PairedOptions<int>.required([
-///     PairIntOption('width', min: 1, max: 4096),
-///     PairIntOption('height', min: 1, max: 4096),
+///     PairIntOption('width', range: (min: 1, max: 4096)),
+///     PairIntOption('height', range: (min: 1, max: 4096)),
 ///   ]);
 ///   this : super(pairedOptions: [size]);
 ///   @override
@@ -3129,11 +3078,9 @@ final class PairStringOption extends PairOption<String> with RegExpValidated {
 /// ```
 final class PairIntOption extends PairOption<int>
     with NumericRangeValidated<int> {
-  const new(super.name, {this.min, this.max, super.short, super.description});
+  const new(super.name, {this.range, super.short, super.description});
   @override
-  final int? min;
-  @override
-  final int? max;
+  final ({int? min, int? max})? range;
 }
 
 /// A grouped finite decimal using [DoubleOption]'s bounds and step rules.
@@ -3146,8 +3093,8 @@ final class PairIntOption extends PairOption<int>
 ///
 /// final class IntervalCommand() extends Command {
 ///   static final interval = PairedOptions<double>.required([
-///     PairDoubleOption('start', min: 0, max: 1, step: 0.1),
-///     PairDoubleOption('end', min: 0, max: 1, step: 0.1),
+///     PairDoubleOption('start', range: (min: 0, max: 1), step: 0.1),
+///     PairDoubleOption('end', range: (min: 0, max: 1), step: 0.1),
 ///   ]);
 ///   this : super(pairedOptions: [interval]);
 ///   @override
@@ -3166,16 +3113,13 @@ final class PairDoubleOption extends PairOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     this.step,
     super.short,
     super.description,
   });
   @override
-  final double? min;
-  @override
-  final double? max;
+  final ({double? min, double? max})? range;
   @override
   final double? step;
 }
@@ -3276,8 +3220,8 @@ final class RepeatablePairStringOption extends RepeatablePairOption<String>
 ///
 /// final class ProtocolCommand() extends Command {
 ///   static final ports = SelectedOptions<List<int>>.required([
-///     RepeatablePairIntOption('tcp', min: 1, max: 65535),
-///     RepeatablePairIntOption('udp', min: 1, max: 65535),
+///     RepeatablePairIntOption('tcp', range: (min: 1, max: 65535)),
+///     RepeatablePairIntOption('udp', range: (min: 1, max: 65535)),
 ///   ], single: true);
 ///   this : super(selectedOptions: [ports]);
 ///   @override
@@ -3298,11 +3242,9 @@ final class RepeatablePairStringOption extends RepeatablePairOption<String>
 /// ```
 final class RepeatablePairIntOption extends RepeatablePairOption<int>
     with NumericRangeValidated<int> {
-  const new(super.name, {this.min, this.max, super.short, super.description});
+  const new(super.name, {this.range, super.short, super.description});
   @override
-  final int? min;
-  @override
-  final int? max;
+  final ({int? min, int? max})? range;
 }
 
 /// A grouped decimal list using [DoubleOption]'s bounds and step rules.
@@ -3315,8 +3257,8 @@ final class RepeatablePairIntOption extends RepeatablePairOption<int>
 ///
 /// final class MeasurementsCommand() extends Command {
 ///   static final values = SelectedOptions<List<double>>.required([
-///     RepeatablePairDoubleOption('weights', min: 0, max: 1, step: 0.25),
-///     RepeatablePairDoubleOption('thresholds', min: 0, max: 1, step: 0.25),
+///     RepeatablePairDoubleOption('weights', range: (min: 0, max: 1), step: 0.25),
+///     RepeatablePairDoubleOption('thresholds', range: (min: 0, max: 1), step: 0.25),
 ///   ], single: true);
 ///   this : super(selectedOptions: [values]);
 ///   @override
@@ -3339,16 +3281,13 @@ final class RepeatablePairDoubleOption extends RepeatablePairOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
   const new(
     super.name, {
-    this.min,
-    this.max,
+    this.range,
     this.step,
     super.short,
     super.description,
   });
   @override
-  final double? min;
-  @override
-  final double? max;
+  final ({double? min, double? max})? range;
   @override
   final double? step;
 }
@@ -3582,7 +3521,7 @@ final class _DefaultedAccessorStringOption
   final RegExp regex;
 }
 
-/// An optional signed-decimal integer leaf without range constraints.
+/// An optional signed-decimal integer leaf with inclusive optional bounds.
 ///
 /// Omission reads as `null`. Hexadecimal and exponent syntax are not accepted.
 ///
@@ -3609,8 +3548,12 @@ final class _DefaultedAccessorStringOption
 /// ]).create().execute(['port', '--server.port', '9000']); // Port: 9000
 /// ```
 final class AccessorIntOption extends AccessorPrimitiveOption<int?>
+    with NumericRangeValidated<int>
     implements OptionalInput<int> {
-  const new(super.name, {super.description});
+  const new(super.name, {this.range, super.description});
+
+  @override
+  final ({int? min, int? max})? range;
 
   /// The whole-token signed-decimal syntax accepted for integer leaves.
   static final RegExp syntax = RegExp(r'[+-]?\d+');
@@ -3618,17 +3561,20 @@ final class AccessorIntOption extends AccessorPrimitiveOption<int?>
   /// Declares an integer leaf that must be supplied through its dotted path.
   static RequiredAccessorOption<int> required(
     String name, {
+    ({int? min, int? max})? range,
     String? description,
-  }) => _RequiredAccessorIntOption(name, description: description);
+  }) => _RequiredAccessorIntOption(name, range: range, description: description);
 
   /// Declares an integer leaf whose omission reads as [defaultValue].
   static DefaultedAccessorOption<int> withDefault(
     String name, {
     required int defaultValue,
+    ({int? min, int? max})? range,
     String? description,
   }) => _DefaultedAccessorIntOption(
     name,
     defaultValue: defaultValue,
+    range: range,
     description: description,
   );
   RegExp get regex => AccessorIntOption.syntax;
@@ -3636,33 +3582,29 @@ final class AccessorIntOption extends AccessorPrimitiveOption<int?>
 
 final class _RequiredAccessorIntOption extends RequiredAccessorOption<int>
     with NumericRangeValidated<int> {
-  const new(super.name, {super.description});
+  const new(super.name, {this.range, super.description});
   @override
-  int? get min => null;
-  @override
-  int? get max => null;
+  final ({int? min, int? max})? range;
 }
 
 final class _DefaultedAccessorIntOption extends DefaultedAccessorOption<int>
     with NumericRangeValidated<int>
     implements DefaultValue<int> {
-  const new(super.name, {required this.defaultValue, super.description});
+  const new(super.name, {required this.defaultValue, this.range, super.description});
   @override
   final int defaultValue;
   @override
-  int? get min => null;
-  @override
-  int? get max => null;
+  final ({int? min, int? max})? range;
 }
 
-/// An optional finite-decimal leaf without range or step constraints.
+/// An optional finite-decimal leaf with inclusive bounds and optional steps.
 ///
 /// Omission reads as `null`. Signed integer or decimal syntax is accepted;
 /// exponent notation, NaN, and infinity are not.
 ///
 /// Register the container and read its defaulted decimal leaf without casting
-/// the container's aggregate map. Accessor decimals do not have range or step
-/// parameters; use a flat `DoubleOption` when those constraints are needed.
+/// the container's aggregate map. Its [range] and [step] follow [DoubleOption]'s
+/// rules, including finite ordered bounds and increments anchored at the minimum.
 ///
 /// ```dart
 /// import 'package:mamba/mamba.dart';
@@ -3684,8 +3626,14 @@ final class _DefaultedAccessorIntOption extends DefaultedAccessorOption<int>
 /// ]).create().execute(['ratio', '--tuning.ratio', '0.75']); // Ratio: 0.75
 /// ```
 final class AccessorDoubleOption extends AccessorPrimitiveOption<double?>
+    with NumericRangeValidated<double>, NumericStepValidated
     implements OptionalInput<double> {
-  const new(super.name, {super.description});
+  const new(super.name, {this.range, this.step, super.description});
+
+  @override
+  final ({double? min, double? max})? range;
+  @override
+  final double? step;
 
   /// The whole-token signed-decimal syntax accepted for decimal leaves.
   static final RegExp syntax = RegExp(r'[+-]?(?:\d+\.\d+|\d+)');
@@ -3693,17 +3641,23 @@ final class AccessorDoubleOption extends AccessorPrimitiveOption<double?>
   /// Declares a finite-decimal leaf that must be supplied through its dotted path.
   static RequiredAccessorOption<double> required(
     String name, {
+    ({double? min, double? max})? range,
+    double? step,
     String? description,
-  }) => _RequiredAccessorDoubleOption(name, description: description);
+  }) => _RequiredAccessorDoubleOption(name, range: range, step: step, description: description);
 
   /// Declares a decimal leaf with a finite [defaultValue] for omission.
   static DefaultedAccessorOption<double> withDefault(
     String name, {
     required double defaultValue,
+    ({double? min, double? max})? range,
+    double? step,
     String? description,
   }) => _DefaultedAccessorDoubleOption(
     name,
     defaultValue: defaultValue,
+    range: range,
+    step: step,
     description: description,
   );
   RegExp get regex => AccessorDoubleOption.syntax;
@@ -3711,28 +3665,24 @@ final class AccessorDoubleOption extends AccessorPrimitiveOption<double?>
 
 final class _RequiredAccessorDoubleOption extends RequiredAccessorOption<double>
     with NumericRangeValidated<double>, NumericStepValidated {
-  const new(super.name, {super.description});
+  const new(super.name, {this.range, this.step, super.description});
   @override
-  double? get min => null;
+  final ({double? min, double? max})? range;
   @override
-  double? get max => null;
-  @override
-  double? get step => null;
+  final double? step;
 }
 
 final class _DefaultedAccessorDoubleOption
     extends DefaultedAccessorOption<double>
     with NumericRangeValidated<double>, NumericStepValidated
     implements DefaultValue<double> {
-  const new(super.name, {required this.defaultValue, super.description});
+  const new(super.name, {required this.defaultValue, this.range, this.step, super.description});
   @override
   final double defaultValue;
   @override
-  double? get min => null;
+  final ({double? min, double? max})? range;
   @override
-  double? get max => null;
-  @override
-  double? get step => null;
+  final double? step;
 }
 
 /// An accessor leaf that reads as its non-null fallback when omitted.
