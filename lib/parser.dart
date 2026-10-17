@@ -188,10 +188,16 @@ final class Parser {
     var version = false;
     final consumed = <int>{};
     final optionInputs = InvocationSyntax.options(registry);
+    var explicitScope = _registry;
+    var commandDepth = 0;
     for (var index = 0; index < tokens.length; index++) {
-      if (consumed.contains(index) || resolution.tokenIndices.contains(index)) {
+      if (resolution.tokenIndices.contains(index)) {
+        explicitScope = explicitScope.descendant([
+          resolution.path[commandDepth++],
+        ]);
         continue;
       }
+      if (consumed.contains(index)) continue;
       final token = tokens[index];
       if (token == '--') {
         trailing.addAll(tokens.skip(index + 1));
@@ -206,6 +212,20 @@ final class Parser {
         continue;
       }
       if ((help || version) && !isControl(token)) continue;
+      final availableScope =
+          defaultTarget?.call(explicitScope) ??
+          (identical(explicitScope, resolution.registry)
+              ? registry
+              : explicitScope);
+      final supplyScope = InvocationSyntax.recognizes(explicitScope, token)
+          ? explicitScope
+          : availableScope;
+      if (InvocationSyntax.recognizes(registry, token) &&
+          !InvocationSyntax.acceptsFrom(registry, supplyScope, token)) {
+        throw MambaParseException(
+          'Input $token must follow its command; name the command first.',
+        );
+      }
       if (token.startsWith('--') && token.length > 2) {
         final (name, inline) = InvocationSyntax.split(token.substring(2));
         if (name == _helpName || name == _versionName) {
@@ -218,7 +238,7 @@ final class Parser {
         if (accessor != null) {
           values[accessor] = _parseValue(
             accessor,
-            _takeValue(tokens, index, consumed, name, inline, registry),
+            _takeValue(tokens, index, consumed, name, inline, supplyScope),
           );
           continue;
         }
@@ -231,7 +251,7 @@ final class Parser {
             input,
             _parseValue(
               input,
-              _takeValue(tokens, index, consumed, name, inline, registry),
+              _takeValue(tokens, index, consumed, name, inline, supplyScope),
             ),
           );
           continue;
@@ -294,7 +314,7 @@ final class Parser {
                   consumed,
                   input.name,
                   inline,
-                  registry,
+                  supplyScope,
                 ),
               ),
             );
