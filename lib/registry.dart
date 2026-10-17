@@ -414,9 +414,11 @@ final class CommandResolution {
     required this.registry,
     required List<String> path,
     required Set<int> tokenIndices,
+    Set<int> valueTokenIndices = const {},
     List<SelectedCommandToken> selectedTokens = const [],
   }) : path = List.unmodifiable(path),
        tokenIndices = Set.unmodifiable(tokenIndices),
+       valueTokenIndices = Set.unmodifiable(valueTokenIndices),
        selectedTokens = List.unmodifiable(selectedTokens);
 
   /// The deepest explicitly selected scope, or the application root.
@@ -427,6 +429,9 @@ final class CommandResolution {
 
   /// Indices of command tokens in the original argument list.
   final Set<int> tokenIndices;
+
+  /// Indices of value tokens (option/positional values) in the original argument list.
+  final Set<int> valueTokenIndices;
 
   /// Explicit command tokens in path order, including accepted alias identity.
   ///
