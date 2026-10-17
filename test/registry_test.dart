@@ -1015,11 +1015,11 @@ void main() {
   test('numeric declarations reject nonfinite domains and inert steps', () {
     for (final option in <Option<Object?>>[
       DoubleOption('ratio', step: 0.25),
-      DoubleOption('ratio', min: 0, step: 0.25),
-      DoubleOption('ratio', min: 0, max: double.infinity, step: 0.25),
-      DoubleOption('ratio', min: double.nan, max: 1),
-      DoubleOption('ratio', min: 0, max: 1, step: double.nan),
-      DoubleOption('ratio', min: 0, max: 1, step: double.infinity),
+      DoubleOption('ratio', range: (min: 0, max: null), step: 0.25),
+      DoubleOption('ratio', range: (min: 0, max: double.infinity), step: 0.25),
+      DoubleOption('ratio', range: (min: double.nan, max: 1)),
+      DoubleOption('ratio', range: (min: 0, max: 1), step: double.nan),
+      DoubleOption('ratio', range: (min: 0, max: 1), step: double.infinity),
       DoubleOption.withDefault('ratio', defaultValue: double.nan),
       RepeatableDoubleOption.withDefault(
         'ratio',
@@ -1039,8 +1039,7 @@ void main() {
           DoubleOption.withDefault(
             'ratio',
             defaultValue: -0.5,
-            min: -1,
-            max: 0,
+            range: (min: -1, max: 0),
             step: 0.25,
           ),
         ],
@@ -3488,6 +3487,91 @@ void main() {
     });
   });
 
+  group('numeric range metadata', () {
+    test('rejects invalid accessor domains and defaults before invocation', () {
+      for (final leaf in <AccessorOption>[
+        const AccessorIntOption('value', range: (min: 3, max: 1)),
+        AccessorIntOption.required('value', range: (min: 3, max: 1)),
+        AccessorIntOption.withDefault('value', defaultValue: 0, range: (min: 1, max: 3)),
+        const AccessorDoubleOption('value', range: (min: double.nan, max: 1)),
+        AccessorDoubleOption.required('value', range: (min: 0, max: double.infinity)),
+        AccessorDoubleOption.withDefault('value', defaultValue: double.infinity),
+        const AccessorDoubleOption('value', step: 0.25),
+        AccessorDoubleOption.required('value', range: (min: 0, max: null), step: 0.25),
+        const AccessorDoubleOption('value', range: (min: 0, max: 1), step: -0.1),
+        AccessorDoubleOption.withDefault('value', defaultValue: 0.3, range: (min: 0, max: 1), step: 0.25),
+        AccessorDoubleOption.withDefault('value', defaultValue: 2, range: (min: 0, max: 1)),
+      ]) {
+        expect(
+          () => CommandRegistry.create('tool', 'Tool.', accessors: [AccessorListOption('config', [AccessorListOption('nested', [leaf])])]),
+          throwsA(isA<MambaRegistryError>()),
+          reason: '${leaf.runtimeType}',
+        );
+      }
+    });
+
+    test('numeric families publish the same constraints they enforce', () {
+      final record = CommandRegistry.create('tool', 'Tool.', options: [
+        const IntOption('integer', range: (min: 1, max: 3)),
+        IntOption.required('required-integer', range: (min: 1, max: 3)),
+        IntOption.withDefault('default-integer', defaultValue: 2, range: (min: 1, max: 3)),
+        const RepeatableIntOption('integers', range: (min: 1, max: 3)),
+        RepeatableIntOption.required('required-integers', range: (min: 1, max: 3)),
+        RepeatableIntOption.withDefault('default-integers', defaultValue: [2], range: (min: 1, max: 3)),
+        const DoubleOption('decimal', range: (min: 0, max: 1), step: 0.25),
+        DoubleOption.required('required-decimal', range: (min: 0, max: 1), step: 0.25),
+        DoubleOption.withDefault('default-decimal', defaultValue: 0.5, range: (min: 0, max: 1), step: 0.25),
+        const RepeatableDoubleOption('decimals', range: (min: 0, max: 1), step: 0.25),
+        RepeatableDoubleOption.required('required-decimals', range: (min: 0, max: 1), step: 0.25),
+        RepeatableDoubleOption.withDefault('default-decimals', defaultValue: [0.5], range: (min: 0, max: 1), step: 0.25),
+      ], pairedOptions: [
+        PairedOptions<Object>([
+          const PairIntOption('pair-integer', range: (min: 1, max: 3)),
+          const PairDoubleOption('pair-decimal', range: (min: 0, max: 1), step: 0.25),
+          const RepeatablePairIntOption('pair-integers', range: (min: 1, max: 3)),
+          const RepeatablePairDoubleOption('pair-decimals', range: (min: 0, max: 1), step: 0.25),
+        ]),
+      ]).toRecord();
+      final options = record.options!;
+      expect(options.take(6).map((option) => (option.min, option.max, option.step)), everyElement((1, 3, null)));
+      expect(options.skip(6).take(6).map((option) => (option.min, option.max, option.step)), everyElement((0.0, 1.0, 0.25)));
+      expect(options.skip(12).map((option) => (option.min, option.max, option.step)), [
+        (1, 3, null), (0.0, 1.0, 0.25), (1, 3, null), (0.0, 1.0, 0.25),
+      ]);
+      expect(options.take(6).map((option) => option.repeatable), [null, null, null, true, true, true]);
+      expect(options.take(6).map((option) => option.required), [false, true, false, false, true, false]);
+    });
+
+    test('accessor snapshots retain enforced bounds and steps at every leaf', () {
+      final record = CommandRegistry.create(
+        'tool', 'Tool.',
+        accessors: [
+          AccessorListOption('config', [
+            const AccessorIntOption('optional', range: (min: 1, max: null)),
+            AccessorIntOption.required('required', range: (min: null, max: 4)),
+            AccessorIntOption.withDefault('defaulted', defaultValue: 2, range: (min: 1, max: 3)),
+            AccessorListOption('decimal', [
+              const AccessorDoubleOption('optional', range: (min: 0.1, max: 0.8), step: 0.2),
+              AccessorDoubleOption.required('required', range: (min: 0, max: 1), step: 0.25),
+              AccessorDoubleOption.withDefault('defaulted', defaultValue: 0.5, range: (min: 0, max: 1), step: 0.5),
+              const AccessorDoubleOption('unbounded'),
+            ]),
+          ]),
+        ],
+      ).toRecord();
+      final leaves = record.accessors!.single.options!;
+      expect(leaves.take(3).map((leaf) => (leaf.min, leaf.max, leaf.step)), [
+        (1, null, null), (null, 4, null), (1, 3, null),
+      ]);
+      final decimals = leaves.last.options!;
+      expect(decimals.map((leaf) => (leaf.min, leaf.max, leaf.step)), [
+        (0.1, 0.8, 0.2), (0.0, 1.0, 0.25), (0.0, 1.0, 0.5), (null, null, null),
+      ]);
+      expect(decimals.map((leaf) => leaf.required), [false, true, false, false]);
+      expect(decimals[2].defaultValue, '0.5');
+    });
+  });
+
   group('command resolution metadata', () {
     group('resolution errors', () {
       test('describes groups without subcommands', () {
@@ -3690,13 +3774,12 @@ void main() {
 
     test('rejects invalid defaults, numeric ranges, and steps', () {
       final invalidDefinitions = <Option<Object?>>[
-        IntOption('count', min: 2, max: 1),
+        IntOption('count', range: (min: 2, max: 1)),
         DoubleOption('ratio', step: 0),
         DoubleOption.withDefault(
           'ratio',
           defaultValue: 0.3,
-          min: 0,
-          max: 1,
+          range: (min: 0, max: 1),
           step: 0.25,
         ),
         StringOption.withDefault(
@@ -3709,7 +3792,7 @@ void main() {
           defaultValue: 'letters',
           regex: RegExp(r'^\d+$'),
         ),
-        IntOption.withDefault('port', defaultValue: 0, min: 1, max: 10),
+        IntOption.withDefault('port', defaultValue: 0, range: (min: 1, max: 10)),
         ChoiceOption.withDefault(
           'format',
           choices: [DeploymentFormat.yaml],
@@ -4407,7 +4490,7 @@ void main() {
               'group',
               [TestCommand('run', 'Run command.')],
               'Group command.',
-              propagatedOptions: [IntOption('count', min: 10, max: 1)],
+              propagatedOptions: [IntOption('count', range: (min: 10, max: 1))],
             ),
           ],
         ).commandRegistries,

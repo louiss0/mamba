@@ -2432,24 +2432,21 @@ void main() {
         'label',
         defaultValue: 'stable',
       );
-      final requiredInt = IntOption.required('count', min: 1, max: 3);
+      final requiredInt = IntOption.required('count', range: (min: 1, max: 3));
       final defaultedInt = IntOption.withDefault(
         'port',
         defaultValue: 80,
-        min: 1,
-        max: 65535,
+        range: (min: 1, max: 65535),
       );
       final requiredDouble = DoubleOption.required(
         'ratio',
-        min: 0,
-        max: 1,
+        range: (min: 0, max: 1),
         step: 0.1,
       );
       final defaultedDouble = DoubleOption.withDefault(
         'scale',
         defaultValue: 1.5,
-        min: 1,
-        max: 2,
+        range: (min: 1, max: 2),
         step: 0.5,
       );
       final requiredChoice = ChoiceOption.required<OutputFormat>(
@@ -2481,12 +2478,11 @@ void main() {
 
     test('repeatable option factories append immutable typed values', () {
       final optional = RepeatableStringOption('tag');
-      final required = RepeatableIntOption.required('port', min: 1, max: 10);
+      final required = RepeatableIntOption.required('port', range: (min: 1, max: 10));
       final defaulted = RepeatableDoubleOption.withDefault(
         'ratio',
         defaultValue: [1.0],
-        min: 0,
-        max: 2,
+        range: (min: 0, max: 2),
         step: 0.5,
       );
       final requiredChoice = RepeatableChoiceOption.required<OutputFormat>(
@@ -2616,18 +2612,16 @@ void main() {
       test('exposes cardinality and numeric constraints', () {
         final required = RepeatableIntOption.required(
           'required-port',
-          min: 1,
-          max: 10,
+          range: (min: 1, max: 10),
         );
         final defaulted = RepeatableDoubleOption.withDefault(
           'default-weight',
           defaultValue: [1],
         );
-        final optionalInt = RepeatableIntOption('port', min: 1, max: 10);
+        final optionalInt = RepeatableIntOption('port', range: (min: 1, max: 10));
         final optionalDouble = RepeatableDoubleOption(
           'weight',
-          min: 0,
-          max: 2,
+          range: (min: 0, max: 2),
           step: 0.5,
         );
 
@@ -2647,13 +2641,12 @@ void main() {
         final port = PairIntOption('port');
         final optional = PairedOptions<Object>([host, port]);
         final required = PairedOptions<Object>.required([host, port]);
-        final ratio = PairDoubleOption('ratio', min: 0, max: 1, step: 0.1);
+        final ratio = PairDoubleOption('ratio', range: (min: 0, max: 1), step: 0.1);
         final tags = RepeatablePairStringOption('tag');
-        final ports = RepeatablePairIntOption('ports', min: 1, max: 10);
+        final ports = RepeatablePairIntOption('ports', range: (min: 1, max: 10));
         final ratios = RepeatablePairDoubleOption(
           'ratios',
-          min: 0,
-          max: 2,
+          range: (min: 0, max: 2),
           step: 0.5,
         );
 
