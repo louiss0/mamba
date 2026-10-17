@@ -219,7 +219,7 @@ final class Parser {
         if (accessor != null) {
           values[accessor] = _parseValue(
             accessor,
-            _takeValue(tokens, index, consumed, name, inline, accessor),
+            _takeValue(tokens, index, consumed, name, inline, registry),
           );
           continue;
         }
@@ -232,7 +232,7 @@ final class Parser {
             input,
             _parseValue(
               input,
-              _takeValue(tokens, index, consumed, name, inline, input),
+              _takeValue(tokens, index, consumed, name, inline, registry),
             ),
           );
           continue;
@@ -283,7 +283,7 @@ final class Parser {
               inline,
             )) {
               throw MambaParseException(
-                'A bundled value option must be final and use equals-attached supply.',
+                'A bundled value option must be final; use separate or equals-attached supply.',
               );
             }
             _put(
@@ -291,7 +291,14 @@ final class Parser {
               input,
               _parseValue(
                 input,
-                _takeValue(tokens, index, consumed, input.name, inline, input),
+                _takeValue(
+                  tokens,
+                  index,
+                  consumed,
+                  input.name,
+                  inline,
+                  registry,
+                ),
               ),
             );
             continue;
@@ -381,15 +388,17 @@ final class Parser {
     Set<int> consumed,
     String name,
     String? inline,
-    InputDefinition input,
+    CommandRegistry registry,
   ) {
     if (inline != null) return inline;
     if (index + 1 >= tokens.length) {
       throw MambaParseException('Option --$name requires a value');
     }
     final value = tokens[index + 1];
-    if (!InvocationSyntax.ownsSeparateValue(input, value)) {
-      throw MambaParseException('Option --$name requires a value');
+    if (!InvocationSyntax.ownsSeparateValue(registry, value)) {
+      throw MambaParseException(
+        'Option --$name requires a value; use --$name=$value for a literal value.',
+      );
     }
     consumed.add(index + 1);
     return value;
