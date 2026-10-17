@@ -1,0 +1,26 @@
+﻿00:00 +0: loading test\api_docs_check_test.dart
+00:00 +0: test\api_docs_check_test.dart: the API documentation gate accepts clean generated docs
+01:08 +1: test\api_documentation_test.dart: public API doc-comment examples compile and run
+02:00 +1 -1: test\api_docs_check_test.dart: the API documentation gate rejects dartdoc warnings
+02:00 +1 -1: test\api_documentation_test.dart: public API doc-comment examples compile and run [E]
+  TimeoutException after 0:02:00.000000: Test timed out after 2 minutes.
+  dart:isolate  _RawReceivePort._handleMessage
+  
+02:06 +2 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:08 +3 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:08 +4 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:08 +5 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:08 +6 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:08 +7 -1: test\bash_policy_test.dart: Bash CI policy (setUpAll)
+02:11 +7 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:15 +8 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:16 +9 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:17 +10 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:18 +11 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:19 +12 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:20 +13 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+02:58 +14 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+03:16 +15 -1: test\check_examples_test.dart: documentation example checker checks and executes an example with explicit context
+03:17 +16 -1: test\bash_policy_test.dart: Bash CI policy completion CI rejects a failed version probe
+03:34 +17 -1: test\bash_policy_test.dart: Bash CI policy completion CI rejects a failed version probe
+03:34 +18 -1: test\check_examples_test.dart: documentation example checker fails when a documented assertion is wrong

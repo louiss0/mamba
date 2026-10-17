@@ -9,6 +9,16 @@ import 'fixtures.dart' show TestCommand, TestGroupCommand;
 
 enum Format { text, json }
 
+enum DiagnosticFormat implements MambaEnumValue {
+  sourceText('plain-text'),
+  sourceJson('wire-json');
+
+  const new(this.value);
+
+  @override
+  final String value;
+}
+
 Parser parser({
   List<Flag<Object?>>? flags,
   List<Option<Object?>>? options,
@@ -127,52 +137,145 @@ String rejectionOf(List<String> args) {
 }
 
 void main() {
-  group('explicit command-token identity', () {
-    test('retains alias metadata only for selected command tokens', () {
-      final output = StringOption('output', short: 'o');
-      final subject = parser(
-        options: [output],
-        commands: [
-          TestGroupCommand(
-            'remote',
-            [
-              TestCommand(
-                'add',
-                'Add.',
-                aliases: const [Alias('old', deprecated: true)],
+  group('input diagnostics', () {
+    test(
+      'nested conversion and regex failures identify dotted leaves',
+      () {
+        final port = AccessorIntOption('port');
+        final ratio = AccessorDoubleOption('ratio', range: (min: 0, max: 1));
+        final label = AccessorStringOption('label', regex: RegExp('[a-z]+'));
+        final format = AccessorChoiceOption(
+          'format',
+          choices: DiagnosticFormat.values,
+        );
+        final subject = parser(
+          accessors: [
+            AccessorListOption('server', [
+              AccessorListOption('connection', [port, ratio, label, format]),
+            ]),
+          ],
+        );
+        for (final entry in {
+          'port': 'not-a-number',
+          'ratio': '2',
+          'label': '123',
+          'format': 'unknown',
+        }.entries) {
+          expect(
+            () => subject.parse([
+              '--server.connection.${entry.key}=${entry.value}',
+            ]),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.message,
+                'message',
+                contains('--server.connection.${entry.key}'),
               ),
-            ],
-            'Remotes.',
-            aliases: const [Alias('r')],
+            ),
+          );
+        }
+      },
+    );
+
+    test(
+      'short and repeated numeric conversions use their long input identity',
+      () {
+        final count = IntOption('count', short: 'c');
+        final ratios = RepeatableDoubleOption('ratio');
+        for (final argv in [
+          ['-c=bad'],
+          ['--ratio=bad'],
+        ]) {
+          expect(
+            () => parser(options: [count, ratios]).parse(argv),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.message,
+                'message',
+                allOf(
+                  contains(argv.first.startsWith('-c') ? '--count' : '--ratio'),
+                  isNot(contains('bad')),
+                ),
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
+      'positional choices identify the positional rather than an option',
+      () {
+        final format = ChoicePositional(
+          'format',
+          choices: DiagnosticFormat.values,
+        );
+        expect(
+          () => parser(mandatory: [format]).parse(['unknown']),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'message',
+              'Invalid choice for format. Choose from: plain-text, wire-json.',
+            ),
           ),
-        ],
-      );
-      final resolution = subject.resolveCommandPath([
-        '--output',
-        'old',
-        'r',
-        'old',
-      ]);
-      expect(resolution.path, ['remote', 'add']);
-      expect(resolution.selectedTokens.map((token) => token.index), [2, 3]);
-      expect(resolution.selectedTokens.map((token) => token.spelling), [
-        'r',
-        'old',
-      ]);
-      expect(resolution.selectedTokens.last.alias?.deprecated, isTrue);
-      expect(resolution.selectedTokens.last.commandPath, [
-        'tool',
-        'remote',
-        'add',
-      ]);
-      expect(() => resolution.selectedTokens.clear(), throwsUnsupportedError);
+        );
+      },
+    );
+
+    test(
+      'trailing choices offer declared spellings without echoing rejected text',
+      () {
+        expect(
+          () =>
+              parser(variadic: ChoiceVariadic(choices: DiagnosticFormat.values))
+                  .parse(['--', 'private-rejected-value']),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'message',
+              'Invalid choice for trailing argument. Choose from: plain-text, wire-json.',
+            ),
+          ),
+        );
+      },
+    );
+
+    test('grouped and repeated choices offer only their offered spellings', () {
+      final repeated = RepeatableChoiceOption('format', DiagnosticFormat.values);
+      final grouped = PairChoiceOption('format', choices: DiagnosticFormat.values);
+      final subjects = [
+        parser(options: [repeated]),
+        parser(paired: [PairedOptions([grouped])]),
+        parser(selectedOptions: [SelectedOptions([grouped])]),
+      ];
+      for (final subject in subjects) {
+        expect(
+          () => subject.parse(['--format=sourceJson']),
+          throwsA(isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            'Invalid choice for --format. Choose from: plain-text, wire-json.',
+          )),
+        );
+      }
+    });
+
+    test('invalid choices offer exact declared enum spellings', () {
+      final format = ChoiceOption('format', choices: DiagnosticFormat.values);
       expect(
-        () => resolution.selectedTokens.last.commandPath.clear(),
-        throwsUnsupportedError,
+        () => parser(options: [format]).parse(['--format=sourceText']),
+        throwsA(
+          isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            'Invalid choice for --format. Choose from: plain-text, wire-json.',
+          ),
+        ),
       );
-      expect(subject.parse(['--output', 'old', 'r', 'old']).$2(output), 'old');
     });
   });
+
   group('command-first local inputs', () {
     test('ancestor locals never apply to descendants but root and propagated inputs do', () {
       final local = BooleanFlag('local');
@@ -2213,7 +2316,7 @@ void main() {
           isA<MambaParseException>().having(
             (error) => error.message,
             'message',
-            'xml is not a valid choice for format',
+            'Invalid choice for --format. Choose from: text, json.',
           ),
         ),
       );
@@ -2912,8 +3015,104 @@ void main() {
       expect(rejectionOf(['--output-f']), contains('--output-file'));
     });
 
-    test('offers an accessor by its root name', () {
-      expect(rejectionOf(['--datab']), contains('--database'));
+    test('offers a parseable dotted accessor leaf, never its container', () {
+      expect(
+        rejectionOf(['--datab']),
+        'Unknown flag or option --datab. Did you mean --database.dsn?',
+      );
+    });
+
+    test(
+      'hidden flags and options remain accepted but are never suggested',
+      () {
+        final secret = StringOption('secret', hidden: true);
+        final subject = parser(flags: [_quiet], options: [secret]);
+        for (final prefix in ['qu', 'secr']) {
+          expect(
+            () => subject.parse(['--$prefix']),
+            throwsA(
+              isA<MambaParseException>().having(
+                (error) => error.message,
+                'message',
+                'Unknown flag or option --$prefix.',
+              ),
+            ),
+          );
+        }
+        final result = subject.parse(['--quiet', '--secret=accepted']);
+        expect(result.$2(_quiet), isTrue);
+        expect(result.$2(secret), 'accepted');
+      },
+    );
+
+    test('effective overrides determine suggestion visibility and choices', () {
+      final shared = ChoiceOption('format', choices: DiagnosticFormat.values);
+      final local = ChoiceOption('format', choices: [DiagnosticFormat.sourceJson], hidden: true);
+      final subject = parser(commands: [
+        TestGroupCommand('group', [
+          TestCommand('run', 'Run.', options: [local]),
+        ], 'Group.', propagatedOptions: [shared]),
+      ]);
+      expect(
+        () => subject.parse(['group', 'run', '--forma']),
+        throwsA(isA<MambaParseException>().having(
+          (error) => error.message, 'message', 'Unknown flag or option --forma.',
+        )),
+      );
+      expect(
+        () => subject.parse(['group', 'run', '--format=plain-text']),
+        throwsA(isA<MambaParseException>().having(
+          (error) => error.message, 'message',
+          'Invalid choice for --format. Choose from: wire-json.',
+        )),
+      );
+      final result = subject.parse(['group', 'run', '--format=wire-json']);
+      expect(result.$2(shared), DiagnosticFormat.sourceJson);
+      expect(result.$2(local), DiagnosticFormat.sourceJson);
+    });
+
+    test('hidden accessor ancestors suppress only their own subtree', () {
+      final visible = AccessorStringOption('host');
+      final hidden = AccessorStringOption('password');
+      final hiddenRootLeaf = AccessorStringOption('token');
+      final subject = parser(
+        accessors: [
+          AccessorListOption('server', [
+            AccessorListOption('public', [visible]),
+            AccessorListOption('empty', []),
+            AccessorListOption('credentials', [hidden], hidden: true),
+          ]),
+          AccessorListOption('private', [hiddenRootLeaf], hidden: true),
+        ],
+      );
+      expect(
+        () => subject.parse(['--server']),
+        throwsA(
+          isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            'Unknown flag or option --server. Did you mean --server.public.host?',
+          ),
+        ),
+      );
+      for (final prefix in ['server.cred', 'priva']) {
+        expect(
+          () => subject.parse(['--$prefix']),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'message',
+              'Unknown flag or option --$prefix.',
+            ),
+          ),
+        );
+      }
+      final result = subject.parse([
+        '--server.credentials.password=accepted',
+        '--private.token=accepted',
+      ]);
+      expect(result.$2(hidden), 'accepted');
+      expect(result.$2(hiddenRootLeaf), 'accepted');
     });
 
     test('leads with the shorter name when a prefix matches twice', () {

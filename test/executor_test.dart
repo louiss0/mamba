@@ -1861,6 +1861,24 @@ void main() {
     );
   });
 
+  group('input diagnostics', () {
+    test('URL conversion failures retain parse metadata without leaking URL text', () async {
+      final endpoint = UrlOption('endpoint', allowedSchemes: ['https']);
+      const userInfo = 'test-user:test-password';
+      final result = await Executor('tool', 'Tool.', '1.0.0', [
+        TestCommand('run', 'Run.', options: [endpoint]),
+      ]).fake().execute(['run', '--endpoint=http://$userInfo@example.com/private?token=test-token']);
+      expect(
+        result,
+        isA<MambaFailureResult>()
+            .having((value) => value.error.phase, 'phase', MambaExecutionPhase.parse)
+            .having((value) => value.error.commandPath, 'path', ['tool', 'run'])
+            .having((value) => value.error.exception.message, 'message', 'Invalid URL for --endpoint.')
+            .having((value) => value.error.exception.exitCode, 'exit code', 1),
+      );
+    });
+  });
+
   test('reports the resolved command path for parse failures', () async {
     final result = await Executor('tool', 'Tool.', '1.0.0', [
       Persistent(<String>[], [ResultCommand(<String>[])]),

@@ -150,16 +150,42 @@ Positionals are deliberately absent from the candidate set. A positional's name
 belongs to whoever declared it and only the parser matches against it, so
 offering one would point a reader at a word they never typed.
 
-An unknown `--` input is rejected the same way, measured against every
-registered flag, option, accessor, and the members of the paired and selected
-groups. A repeatable option is covered because it is an ordinary option that
+An unknown `--` input is rejected the same way, measured against visible,
+applicable flags and options, dotted accessor leaves, and the members of the
+paired and selected groups. Hidden inputs are never suggested. A hidden accessor
+container suppresses its entire subtree; a visible container contributes only
+its parseable dotted leaves, never the container itself. Hiding affects
+advertisement, not acceptance: explicitly supplied hidden inputs still parse.
+Compatible overrides determine both the effective choices and visibility. A repeatable option is covered because it is an ordinary option that
 may be written more than once. Suggestions for an input are written as the
 token itself, since the message already names flags and options together.
 
 ```
 Unknown flag or option --tra. Did you mean --trace?
 Unknown flag or option --out. Did you mean --output or --output-file?
+Unknown flag or option --server.po. Did you mean --server.port?
 ```
+
+Conversion diagnostics identify the input by its long name (also when supplied
+through a short spelling), its full dotted accessor path, or its positional
+name. Invalid choices list the exact offered CLI spellings, including custom
+`MambaEnumValue.value` spellings rather than source enum member names. The same
+rule applies to grouped, repeatable, positional, and trailing choices.
+
+```
+Invalid int value for --server.port: must be a signed decimal integer
+Invalid choice for --format. Choose from: plain-text, wire-json.
+Invalid choice for format. Choose from: plain-text, wire-json.
+```
+
+Identifying an input does not require echoing its rejected value. Numeric and
+choice conversion errors omit that value; URL and path errors keep their safe
+input-only diagnostics. This is not a general secret-detection or paragraph
+redaction facility, and applications remain responsible for sensitive text they
+include in their own exceptions. These messages do not change token ownership,
+command selection, exception types, or executor failure metadata. Verbosity and
+dry-run remain application-owned policies expressed through prepared declarations,
+not framework-enforced logging or execution controls.
 
 An unknown short flag is named letter by letter and gets an inventory of the
 shorts it could have used rather than a suggestion. The clustered short parser
