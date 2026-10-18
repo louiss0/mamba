@@ -11,7 +11,7 @@ Future<void> main() async {
   final blocks = <String, String>{};
   final documents = [
     if (File('README.md').existsSync()) File('README.md'),
-    for (final root in ['docs', 'skills'])
+    for (final root in ['site', 'skills'])
       if (Directory(root).existsSync()) ..._markdownFiles(Directory(root)),
   ]..sort((a, b) => a.path.compareTo(b.path));
   for (final file in documents) {

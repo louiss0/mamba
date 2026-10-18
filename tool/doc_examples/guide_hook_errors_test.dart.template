@@ -33,7 +33,7 @@ void main() {
     final executor = Executor('tool', 'Tool.', '1.0.0', [
       CleanupGroup('outer', [CleanupGroup('inner', [CleanupDeploy()])]),
     ]);
-    {{docs/src/content/docs/guides/testing.md#4}}
+    {{site/src/content/docs/guides/testing.md#4}}
     expect(failure.output, 'Deployed.');
     expect(failure.exitCode, 9);
   });

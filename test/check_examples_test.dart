@@ -90,27 +90,24 @@ void main() { test('wrong answer', () { {{README.md#1}} }); }
       _expectClean(root);
     });
 
-    test(
-      'finds examples outside the documentation site content folder',
-      () async {
-        final root = _fixture();
-        addTearDown(() => root.deleteSync(recursive: true));
-        _example(root, 'expect(42, 42);', '''
+    test('finds examples outside the documentation content folder', () async {
+      final root = _fixture();
+      addTearDown(() => root.deleteSync(recursive: true));
+      _example(root, 'expect(42, 42);', '''
 import 'package:test/test.dart';
 void main() { test('answer', () { {{README.md#1}} }); }
 ''');
-        Directory('${root.path}/docs').createSync();
-        File('${root.path}/docs/notes.md')
-            .writeAsStringSync('```dart\nUnknown value;\n```\n');
-        final result = await _check(root);
-        expect(result.exitCode, 1);
-        expect(
-          result.stderr,
-          contains('Missing context for Dart example docs/notes.md#1'),
-        );
-        _expectClean(root);
-      },
-    );
+      Directory('${root.path}/site').createSync();
+      File('${root.path}/site/notes.md')
+          .writeAsStringSync('```dart\nUnknown value;\n```\n');
+      final result = await _check(root);
+      expect(result.exitCode, 1);
+      expect(
+        result.stderr,
+        contains('Missing context for Dart example site/notes.md#1'),
+      );
+      _expectClean(root);
+    });
 
     test('checks tilde fences and CRLF documents', () async {
       final root = _fixture();

@@ -1,2 +1,2 @@
 import 'support.dart' show ImportCommand;
-{{docs/src/content/docs/guides/testing.md#5}}
+{{site/src/content/docs/guides/testing.md#5}}

@@ -8,7 +8,7 @@ contains. `{{README.md#2}}`, for example, inserts the second Dart fence in the
 README verbatim. Numbering is per document and counts only Dart fences, not
 shell or text fences. References use repository-relative paths with `/`.
 
-Every Dart fence in the README, `docs/`, and `skills/` must be referenced, and
+Every Dart fence in the README, `site/`, and `skills/` must be referenced, and
 every reference must resolve. There is no exemption list. Dependencies,
 generated site output, and symlinks are excluded from document discovery.
 Adding or removing a fence requires updating its context references.

@@ -457,7 +457,7 @@ token capacity. Their values are assigned structurally; invalid values are not
 reallocated to a later positional. See the
 [arguments reference](https://mamba-docs.onrender.com/reference/arguments/#integer-and-decimal-positionals)
 for examples and the
-[numeric positional migration note](https://github.com/louiss0/mamba/blob/main/docs/migration/12-numeric-positionals.md)
+the [migration guide](https://github.com/louiss0/mamba/blob/main/MIGRATION.md)
 for migration details. Validators check the assigned layout rather than
 discovering boundaries. `--` starts a separate immutable raw
 trailing list, optionally validated by `Variadic`; it never supplies ordinary
@@ -663,7 +663,7 @@ Declare alternate command spellings with `Alias`, for example
 on a command whose canonical `name` is `run`. Replace former string aliases
 with `Alias('spelling')`; mark a spelling deprecated when old scripts must keep
 working but new invocations should use the canonical name. See the [deprecated
-alias migration note](https://github.com/louiss0/mamba/blob/main/docs/migration/16-deprecated-aliases.md)
+alias migration note](https://github.com/louiss0/mamba/blob/main/MIGRATION.md)
 for the API migration.
 
 An explicit `tool old-run` still runs `run`, but production execution writes:
@@ -736,7 +736,7 @@ completion command.
 When a selected command uses `HookRunner.preRun`, production execution buffers
 stdin from either a pipe or a redirected regular file to EOF, after persistent
 setup and before that pre-run hook. See the [bounded buffered stdin migration
-note](https://github.com/louiss0/mamba/blob/main/docs/migration/19-bounded-buffered-stdin.md)
+note](https://github.com/louiss0/mamba/blob/main/MIGRATION.md)
 for the API migration. Interactive terminal stdin is ignored;
 Mamba does not automatically wait for a person to type. An empty redirected
 stream is non-null `ProcessedStandardInput` with empty bytes, while absent
@@ -789,7 +789,8 @@ final result = await Executor(
   [HelloCommand()],
 ).fake().execute(['hello']);
 
-expect(result, isA<MambaSuccessResult>());
+expect(result, isA<MambaSuccessResult>().having(
+  (result) => result.output, 'output', 'Hello from Mamba!'));
 
 final input = ProcessedStandardInput(utf8.encode('{"enabled":true}'));
 final importResult = await Executor(
@@ -816,7 +817,7 @@ dart test
 The complete guides and API reference are available at
 [https://mamba-docs.onrender.com/](https://mamba-docs.onrender.com/). The
 repository source for the documentation site is in
-[`docs/`](https://github.com/louiss0/mamba/tree/main/docs).
+[`site/`](https://github.com/louiss0/mamba/tree/main/site).
 
 The main library entry point is
 [`lib/mamba.dart`](https://github.com/louiss0/mamba/blob/main/lib/mamba.dart).
@@ -882,7 +883,7 @@ and maintain completion fixtures; they are not part of application execution.
 | Tool | Purpose | Rewrites tracked files? |
 | --- | --- | --- |
 | `tool/check_api_docs.dart` | Generates API documentation with `dart doc --validate-links`. Rejects errors and warnings, including broken links and unresolved references. | No; generated pages use a temporary directory that is removed afterward. |
-| `tool/check_examples.dart` | Analyzes and compiles every Dart code block in this README, `docs/`, and `skills/`, then runs the example assertion tests. Fails if any block lacks a context template or a template reference cannot resolve. | No; its generated workspace is temporary and removed afterward. |
+| `tool/check_examples.dart` | Analyzes and compiles every Dart code block in this README, `site/`, and `skills/`, then runs the example assertion tests. Fails if any block lacks a context template or a template reference cannot resolve. | No; its generated workspace is temporary and removed afterward. |
 | `tool/regenerate_fixtures.dart` | Regenerates the Bash, Zsh, Fish, PowerShell, and Carapace completion artifacts from the `rig` fixture command tree. | Yes; rewrites `fixtures/rig/completions/`. |
 
 The API documentation checker validates generated documentation, while the
@@ -914,19 +915,19 @@ if the checked-in artifacts differ from the generated output.
 The documentation site is an Astro Starlight project. To work on it locally:
 
 ```sh
-cd docs
+cd site
 pnpm install
 pnpm dev
 ```
 
 Other documentation commands are `pnpm build`, `pnpm preview`, and `pnpm
-test`. See [`docs/README.md`](https://github.com/louiss0/mamba/blob/main/docs/README.md) for the page generator workflow.
+test`. See [`site/README.md`](https://github.com/louiss0/mamba/blob/main/site/README.md) for the page generator workflow.
 
 ## Contributing
 
 Issues and pull requests are welcome. For code changes, include focused tests
 and run formatting, analysis, and the test suite before submitting a pull
-request. Documentation changes should update the relevant page under `docs/`
+request. Documentation changes should update the relevant page under `site/`
 and be checked with the documentation build.
 
 ## License

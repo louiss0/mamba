@@ -7,7 +7,7 @@ final class FailingCommand extends Command {
   String get name => 'fail';
   @override
   String get shortDescription => 'Fail.';
-  {{docs/src/content/docs/guides/testing.md#2}}
+  {{site/src/content/docs/guides/testing.md#2}}
 }
 void main() {
   test('documented exception reaches the user', () async {
@@ -17,7 +17,7 @@ void main() {
       (result) => result.message, 'message', 'Something went wrong.'));
   });
   test('missing documented positional is a parse failure', () async {
-    {{docs/src/content/docs/guides/testing.md#3}}
+    {{site/src/content/docs/guides/testing.md#3}}
     expect(result, isA<MambaFailureResult>().having(
       (result) => result.error.phase, 'phase', MambaExecutionPhase.parse));
   });

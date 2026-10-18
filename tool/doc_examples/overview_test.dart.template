@@ -4,11 +4,11 @@ import 'overview.dart' hide main;
 import 'support.dart' show OutputFormat;
 
 void readOptions(ValueOf valueOf) {
-  {{docs/src/content/docs/guides/overview.md#3}}
+  {{site/src/content/docs/guides/overview.md#3}}
 }
 void main() {
   test('overview fake invocation', () async {
-    {{docs/src/content/docs/guides/overview.md#5}}
+    {{site/src/content/docs/guides/overview.md#5}}
     expect((result as MambaSuccessResult).output,
       'Adding README.md: Document Mamba');
   });

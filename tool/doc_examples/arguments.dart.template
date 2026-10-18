@@ -1,28 +1,33 @@
 import 'api_context.dart';
 import 'support.dart' show Format;
-{{docs/src/content/docs/reference/arguments.md#1}}
+{{site/src/content/docs/reference/arguments.md#1}}
 void requiredTarget(ValueOf valueOf) {
-  {{docs/src/content/docs/reference/arguments.md#2}}
+  {{site/src/content/docs/reference/arguments.md#2}}
 }
 void optionalTarget(ValueOf valueOf) {
-  {{docs/src/content/docs/reference/arguments.md#3}}
+  {{site/src/content/docs/reference/arguments.md#3}}
 }
 void choicePositional() {
-  {{docs/src/content/docs/reference/arguments.md#4}}
+  {{site/src/content/docs/reference/arguments.md#4}}
 }
 void defaultedChoice() {
-  {{docs/src/content/docs/reference/arguments.md#5}}
+  {{site/src/content/docs/reference/arguments.md#5}}
 }
-void typedPathAndUrlPositionals() {
-  {{docs/src/content/docs/reference/arguments.md#6}}
+void typedPathAndUrlPositionals(ValueOf valueOf) {
+  {{site/src/content/docs/reference/arguments.md#6}}
 }
 void repeatedPositional(ValueOf valueOf) {
-  {{docs/src/content/docs/reference/arguments.md#7}}
+  {{site/src/content/docs/reference/arguments.md#7}}
 }
-void repeatedChoice() {
-  {{docs/src/content/docs/reference/arguments.md#8}}
+void repeatedChoice(ValueOf valueOf) {
+  {{site/src/content/docs/reference/arguments.md#8}}
 }
-void variadics() {
-  {{docs/src/content/docs/reference/arguments.md#9}}
-  {{docs/src/content/docs/reference/arguments.md#10}}
+void variadics(ValueOf valueOf) {
+  {{site/src/content/docs/reference/arguments.md#9}}
+  {{site/src/content/docs/reference/arguments.md#10}}
+}
+
+void variadicTypes() {
+  {{site/src/content/docs/reference/arguments.md#11}}
+  {{site/src/content/docs/reference/arguments.md#12}}
 }

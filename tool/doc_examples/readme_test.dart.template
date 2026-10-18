@@ -5,9 +5,13 @@ import 'readme.dart' hide main;
 import 'support.dart' show ImportCommand;
 
 void main() {
-  test('README fake execution and standard input', () async {
+  test('README bounded input configuration', () {
     {{README.md#9}}
-    expect((result as MambaSuccessResult).output, 'Hello from Mamba!');
+    expect(bounded.standardInputLimitBytes, 64 * 1024 * 1024);
+    expect(unlimited.standardInputLimitBytes, isNull);
+  });
+  test('README fake execution returns results', () async {
+    {{README.md#10}}
     expect(importResult, isA<MambaSuccessResult>().having(
       (result) => result.output, 'output', '{"enabled":true}'));
   });

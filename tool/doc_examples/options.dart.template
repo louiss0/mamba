@@ -1,34 +1,34 @@
 import 'api_context.dart';
 import 'support.dart' show OutputFormat;
 void optionalOption(ValueOf valueOf) {
-  {{docs/src/content/docs/reference/options.md#1}}
+  {{site/src/content/docs/reference/options.md#1}}
 }
 void requiredOption(ValueOf valueOf) {
-  {{docs/src/content/docs/reference/options.md#2}}
+  {{site/src/content/docs/reference/options.md#2}}
 }
 void defaultedOption(ValueOf valueOf) {
-  {{docs/src/content/docs/reference/options.md#3}}
+  {{site/src/content/docs/reference/options.md#3}}
 }
 void scalarConstructors() {
-  {{docs/src/content/docs/reference/options.md#4}}
-  {{docs/src/content/docs/reference/options.md#5}}
-  {{docs/src/content/docs/reference/options.md#6}}
-  {{docs/src/content/docs/reference/options.md#7}}
+  {{site/src/content/docs/reference/options.md#4}}
+  {{site/src/content/docs/reference/options.md#5}}
+  {{site/src/content/docs/reference/options.md#6}}
+  {{site/src/content/docs/reference/options.md#7}}
 }
 void repeatableConstructors() {
-  {{docs/src/content/docs/reference/options.md#8}}
-  {{docs/src/content/docs/reference/options.md#9}}
+  {{site/src/content/docs/reference/options.md#8}}
+  {{site/src/content/docs/reference/options.md#9}}
 }
 void paired(ValueOf valueOf) {
-  {{docs/src/content/docs/reference/options.md#10}}
+  {{site/src/content/docs/reference/options.md#10}}
 }
 void selected(ValueOf valueOf) {
-  {{docs/src/content/docs/reference/options.md#11}}
-  {{docs/src/content/docs/reference/options.md#12}}
+  {{site/src/content/docs/reference/options.md#11}}
+  {{site/src/content/docs/reference/options.md#12}}
 }
 void accessor(ValueOf valueOf) {
-  {{docs/src/content/docs/reference/options.md#13}}
-  {{docs/src/content/docs/reference/options.md#14}}
+  {{site/src/content/docs/reference/options.md#13}}
+  {{site/src/content/docs/reference/options.md#14}}
 }
-{{docs/src/content/docs/reference/options.md#15}}
-{{docs/src/content/docs/reference/options.md#16}}
+{{site/src/content/docs/reference/options.md#15}}
+{{site/src/content/docs/reference/options.md#16}}

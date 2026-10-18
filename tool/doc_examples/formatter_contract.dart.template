@@ -1,2 +1,2 @@
 import 'package:mamba/registry.dart' show CommandRegistry;
-{{docs/src/content/docs/guides/help-formatter.md#1}}
+{{site/src/content/docs/guides/help-formatter.md#1}}

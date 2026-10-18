@@ -19,19 +19,19 @@ void main() {
   });
   test('documented converters consume real registry records', () {
     final registryRecord = CommandRegistry.create('tool', 'Tool.').toRecord();
-    {{docs/src/content/docs/guides/completions.md#1}}
+    {{site/src/content/docs/guides/completions.md#1}}
     for (final artifact in [bash, zsh, fish, powerShell, carapace]) {
       expect(artifact, contains('tool'));
     }
-    {{docs/src/content/docs/guides/completions.md#5}}
+    {{site/src/content/docs/guides/completions.md#5}}
   });
   test('documented preset writer and callback', () async {
     {
-      {{docs/src/content/docs/guides/completions.md#3}}
+      {{site/src/content/docs/guides/completions.md#3}}
       expect(completion.name, 'completion');
     }
     final store = ExampleStore();
-    {{docs/src/content/docs/guides/completions.md#4}}
+    {{site/src/content/docs/guides/completions.md#4}}
     final result = await Executor('tool', 'Tool.', '1.0.0', [completion])
       .fake().execute(['completion', 'bash', './tool.bash']);
     expect(result, isA<MambaSuccessResult>());
