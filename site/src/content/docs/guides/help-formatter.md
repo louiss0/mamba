@@ -66,11 +66,11 @@ rewraps its result. For deterministic custom composition, pass explicit
 presentation to the delegated `MambaHelpFormatter` and, when using inherited
 helpers, to the `HelpFormatter` superclass.
 
-### 1.0 fragment helper migration
+### Fragment helper behavior
 
-`FormattedString`, `RequiredString`, and `OptionalString` now accept plain text;
-SGR color is no longer a construction requirement. Required/optional wrappers
-still reject their own delimiters inside the fragment. The `formatInto...`
+`FormattedString`, `RequiredString`, and `OptionalString` accept plain text;
+SGR color is optional. Required/optional wrappers reject their own delimiters
+inside the fragment. The `formatInto...`
 helpers honor the formatter's presentation. Direct joining/title/description
 fragment constructors accept `color: false`; their historical default is color.
 `MambaColors` remains available for custom composition, but the default renderer

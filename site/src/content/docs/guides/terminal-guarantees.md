@@ -162,9 +162,5 @@ Versioned package archives contain the dependency source paths below:
   [`test/components_test.dart`](https://github.com/louiss0/mamba/blob/main/test/components_test.dart)
   and [`test/clix_process_test.dart`](https://github.com/louiss0/mamba/blob/main/test/clix_process_test.dart).
   These are narrow automated checks, not evidence of password safety or
-  concurrent-terminal ownership. The ticket 26 audit also records that its
-  combined process-test run and documentation test/build did not complete; see
-  the terminal verification record for
-  those specific outcomes. A later full package test run passed, but that does
-  not turn this source audit into terminal certification or expand the
-  guarantees stated here.
+  concurrent-terminal ownership. Passing tests do not establish terminal or
+  accessibility certification or expand the guarantees stated here.
