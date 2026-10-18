@@ -406,6 +406,8 @@ registration so declarations can also be const.
 | Input | Use |
 | --- | --- |
 | `NormalPositional` / `ChoicePositional` | Required or optional values in command order. |
+| `IntPositional` / `DoublePositional` | Required, optional, or defaulted typed numeric values with range bounds; decimals also support steps. |
+| `RepeatedIntPositional` / `RepeatedDoublePositional` | Bounded immutable numeric lists with range bounds, decimal steps, and optional uniqueness. |
 | `NormalVariadic` / `ChoiceVariadic` | Validate values supplied after `--`. |
 | `BooleanFlag` / `CountFlag` | Valueless switches, aliases, bundles, and verbosity counts. |
 | `StringOption`, `IntOption`, `DoubleOption`, `ChoiceOption` | Typed named values with optional aliases, defaults, ranges, or validation. |
@@ -446,8 +448,18 @@ empty and whitespace-containing argv values; explicit validators constrain
 content, and literal option-looking text requires inline supply.
 
 Repeated positionals have a positive finite `max` maximum and reserve one
-token for each following required positional. Validators check the assigned
-layout rather than discovering boundaries. `--` starts a separate immutable raw
+token for each following required positional. Numeric positional families
+include `IntPositional`, `DoublePositional`, `RepeatedIntPositional`, and
+`RepeatedDoublePositional`; numeric declarations support the corresponding
+required, optional, and defaulted forms. Integer and decimal bounds use `range`,
+decimals may also use `step`, and repeated numeric declarations use `max` for
+token capacity. Their values are assigned structurally; invalid values are not
+reallocated to a later positional. See the
+[arguments reference](https://mamba-docs.onrender.com/reference/arguments/#integer-and-decimal-positionals)
+for examples and the
+[numeric positional migration note](https://github.com/louiss0/mamba/blob/main/docs/migration/12-numeric-positionals.md)
+for migration details. Validators check the assigned layout rather than
+discovering boundaries. `--` starts a separate immutable raw
 trailing list, optionally validated by `Variadic`; it never supplies ordinary
 positionals. Trailing values are not read through `valueOf`.
 
@@ -650,7 +662,9 @@ Declare alternate command spellings with `Alias`, for example
 `super(aliases: const [Alias('r'), Alias('old-run', deprecated: true)])`
 on a command whose canonical `name` is `run`. Replace former string aliases
 with `Alias('spelling')`; mark a spelling deprecated when old scripts must keep
-working but new invocations should use the canonical name.
+working but new invocations should use the canonical name. See the [deprecated
+alias migration note](https://github.com/louiss0/mamba/blob/main/docs/migration/16-deprecated-aliases.md)
+for the API migration.
 
 An explicit `tool old-run` still runs `run`, but production execution writes:
 
@@ -721,7 +735,9 @@ completion command.
 
 When a selected command uses `HookRunner.preRun`, production execution buffers
 stdin from either a pipe or a redirected regular file to EOF, after persistent
-setup and before that pre-run hook. Interactive terminal stdin is ignored;
+setup and before that pre-run hook. See the [bounded buffered stdin migration
+note](https://github.com/louiss0/mamba/blob/main/docs/migration/19-bounded-buffered-stdin.md)
+for the API migration. Interactive terminal stdin is ignored;
 Mamba does not automatically wait for a person to type. An empty redirected
 stream is non-null `ProcessedStandardInput` with empty bytes, while absent
 input is `null`. Help/version requests and commands without that hook boundary

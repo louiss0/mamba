@@ -502,11 +502,11 @@ final class MambaHelpFormatter extends HelpFormatter {
         'choices: ${(input as ChoiceValidated).choices.cast<Enum>().map(choiceSpelling).join(', ')}',
       );
     }
-    if (input is NumericRangeValidated) {
-      final range = input as NumericRangeValidated;
-      if (range.min != null || range.max != null) {
+    if (input is NumericValueRangeValidated) {
+      final range = (input as NumericValueRangeValidated).range;
+      if (range?.min != null || range?.max != null) {
         details.add(
-          'range: ${range.min ?? "unbounded"}..${range.max ?? "unbounded"}',
+          'range: ${range?.min ?? "unbounded"}..${range?.max ?? "unbounded"}',
         );
       }
     }

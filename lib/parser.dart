@@ -132,6 +132,7 @@ final class Parser {
   }) {
     var scope = _registry;
     final effective = defaultTarget?.call(target) ?? target;
+    final selectedTokens = <SelectedCommandToken>[];
     final indices = <int>{};
     final values = <int>{};
     final supplies = <int, InvocationSupply>{};
@@ -172,8 +173,13 @@ final class Parser {
         }
         scope = child;
         indices.add(index);
+        selectedTokens.add(_selectedCommandToken(child, index, token));
       } else {
-        if (token.startsWith('-') && token != '-') return null;
+        if (token.startsWith('-') &&
+            token != '-' &&
+            !_isNumericPositionalCandidate(effective, token)) {
+          return null;
+        }
         if (identical(scope, _registry) && token == _registry.name) return null;
         positionalCount++;
       }
@@ -202,6 +208,7 @@ final class Parser {
         path: List.unmodifiable(target.relativePath),
         tokenIndices: Set.unmodifiable(indices),
         valueTokenIndices: Set.unmodifiable(values),
+        selectedTokens: selectedTokens,
       ),
       supplies,
     );
@@ -245,16 +252,7 @@ final class Parser {
         registry = child;
         path.add(child);
         indices.add(index);
-        selectedTokens.add(
-          SelectedCommandToken(
-            index,
-            token,
-            child.fullPath,
-            alias: child.commandAliases
-                ?.where((alias) => alias.name == token)
-                .firstOrNull,
-          ),
-        );
+        selectedTokens.add(_selectedCommandToken(child, index, token));
         continue;
       }
       if (path.isEmpty && token == _registry.name) {
@@ -272,6 +270,19 @@ final class Parser {
       supplies,
     );
   }
+
+  SelectedCommandToken _selectedCommandToken(
+    CommandRegistry child,
+    int index,
+    String token,
+  ) => SelectedCommandToken(
+    index,
+    token,
+    child.fullPath,
+    alias: child.commandAliases
+        ?.where((alias) => alias.name == token)
+        .firstOrNull,
+  );
 
   /// The explicitly resolved registry for [args], without default dispatch.
   CommandRegistry registryForArguments(List<String> args) =>
@@ -543,11 +554,16 @@ final class Parser {
       ...registry.mandatoryPositionals,
       ...registry.discretionaryPositionals,
     ];
-    return declarations.any((input) => switch (valueKindOf(input)) {
-      RegistryValueKind.integer => _matches(AccessorIntOption.syntax, token),
-      RegistryValueKind.decimal => _matches(AccessorDoubleOption.syntax, token),
-      _ => false,
-    });
+    return declarations.any(
+      (input) => switch (valueKindOf(input)) {
+        RegistryValueKind.integer => _matches(AccessorIntOption.syntax, token),
+        RegistryValueKind.decimal => _matches(
+          AccessorDoubleOption.syntax,
+          token,
+        ),
+        _ => false,
+      },
+    );
   }
 
   ValueOf _valueReader(Map<Object, Object?> values, Iterable<Object> known) {
@@ -695,7 +711,7 @@ final class Parser {
       );
     }
     _range(input, parsed, name);
-    if (input is NumericStepValidated && input is NumericRangeValidated) {
+    if (input is NumericStepValidated && input is NumericValueRangeValidated) {
       final stepped = input as NumericStepValidated;
       final range = (input as NumericValueRangeValidated).range;
       if (stepped.step != null && range?.min != null) {
@@ -714,10 +730,10 @@ final class Parser {
   }
 
   void _range(InputDefinition input, num value, String name) {
-    if (input is NumericRangeValidated) {
-      final range = input as NumericRangeValidated;
-      final min = range.min;
-      final max = range.max;
+    if (input is NumericValueRangeValidated) {
+      final range = (input as NumericValueRangeValidated).range;
+      final min = range?.min;
+      final max = range?.max;
       if ((min != null && value < min) || (max != null && value > max)) {
         throw MambaParseException(
           'Option $name is outside its accepted range.',

@@ -44,8 +44,18 @@ final class DeployCommand extends Command with HookRunner {
 ```
 
 Ordinary command hooks receive a read-only `MambaReadContext`. `preRun` also
-receives piped standard input when available. `postRun` runs only after all
-pre-hooks and the selected command's `run` completed successfully. Any pre-hook
+receives buffered standard input when available. The executor reads ordinary
+noninteractive stdin to EOF after persistent pre-hooks and before `preRun`; it
+does not read when the processed-input hook boundary is unused. Empty redirected
+input is distinct from absent input. Input is bounded by
+`Executor.standardInputLimitBytes` (default 32 MiB); overflow fails in the
+`preRun` phase without truncation and prevents `preRun`, `run`, and post-hooks.
+The overflow diagnostic does not echo input bytes. This is buffering, not
+streaming: a producer that stays under the limit but never closes can prevent
+execution from reaching `preRun`. `Executor.fake(standardInput: ...)` uses the
+same limit. See [bounded stdin migration](/migration/19-bounded-buffered-stdin/).
+`postRun` runs only after all pre-hooks and the selected command's `run`
+completed successfully. Any pre-hook
 or `run` failure skips both ordinary and persistent post-hooks. Pass
 `standardInput` to `Executor.fake()` to supply this value in a test.
 

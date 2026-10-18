@@ -1,31 +1,54 @@
-# Integration Status: framework-review-1-0 (27 tickets)
+# Integration status: framework-review-1-0
 
-**Baseline preserved:** `776efc89dce9860e14eea7e80c64a6787caa00b3`
-**Current main:** `5fb137b`
+## Current repository state
 
-## Completed & committed to main
-- 02 whole-value regex (`9539176`)
-- 03 context stdin key identity (`8b3f30e`)
-- 04 conflict graph validation (`26d9754`)
-- 13 file suffix / 25 diagnostics (present in `lib/src/input_validation.dart`)
-- 19 bounded stdin / 20 JSON object typing (`2c55d6a`)
-- 23 safe completion delivery (`f4bda33`) — `forceInput`, `_writeToFile` exclusive + atomic staged rename
-- Fixtures (`test/fixtures.dart`) — `super.conflicts` for `TestGroupCommand`
-- 05/21/22 scaffold baseline included
+The review baseline was `776efc89dce9860e14eea7e80c64a6787caa00b3`. The
+implementation streams have since been integrated into `main`; the current
+committed integration point when this status was updated is `ad3aa9e` (parser
+integration fix). This replaces the older `5fb137b` checkpoint and its pending
+list below.
 
-## Completed in isolated worktrees (committed separately)
-- 01 review-syntax: WIP `cc440f6` / `f6f9247` — token-supply characterization test (118 registry tests pass); library aligned to main (`13a7813`)
-- Completion command (`lib/completion_command.dart`) and stdin (`lib/processed_standard_input.dart`) verified with `dart analyze`
+The following ticket work is present in the committed history and current
+source:
 
-## Blocked / pending
-- 10/11 cardinality-range — 16K diff, needs baseline merge into `5ea4c30`
-- 14 url — baseline not merged
-- 15 alias — WIP typed `Alias` metadata (`affd583`)
-- 24 PowerShell trailing-choice — awaits full integration after 23
-- 06, 07, 08, 09, 12, 16, 17, 18, 26, 27 — depend on above streams
+- 01–09: token supply, validation, context identity, conflicts, scaffolding,
+  flag rules, option values, command-first inputs, and propagated lookahead.
+- 10–14: positional cardinality, numeric range records and positional families,
+  file suffix handling, and URL scheme handling.
+- 15–20: typed/deprecated aliases, help contract and presentation, bounded
+  buffered stdin, and JSON stdin typing.
+- 21–26: child-run naming, scaffolding names, safer completion delivery,
+  PowerShell trailing-choice handling, input diagnostics, and terminal
+  interaction documentation.
 
-## Verification status
-- Focused test suites pass (271+ in `command_test.dart`, 118 in `registry_test.dart`)
-- `dart analyze` — No issues found (lib + fixtures + key test files)
-- Full-suite deferred to quiet coordinator step per decision
-- No release / version bump / publish performed
+Relevant integration commits include `2ba22c5` (numeric positionals),
+`0f576b2` (deprecated aliases), `3a8ef5d` (bounded stdin), and `68546b8`
+(terminal documentation). Numeric positional public declarations are in
+`lib/command.dart`; parser handling is in `lib/parser.dart`. Alias warning
+delivery is in `lib/executor.dart`, and the configurable stdin cap is in the
+executor/process path. These are no longer absent or pending features.
+
+## Verification evidence and limits
+
+A full `dart test --reporter expanded` run was subsequently recorded as passing:
+**1,074 passed, 9 skipped**, ending with `All tests passed!`. The run log is
+`%TEMP%/mamba-fix-tests.log` (`$env:TEMP\mamba-fix-tests.log` in PowerShell).
+That run included uncommitted changes to `lib/help_formatter.dart`,
+`lib/parser.dart`, `test/help_formatter_test.dart`, `test/parser_test.dart`, and
+`test/registry_test.dart`. It is evidence about that working-tree run, not a
+claim that those fixes are already part of the committed `ad3aa9e` state.
+
+The terminal audit's own checks remain as recorded in
+[the ticket 26 verification note](26-terminal-verification.md): its focused
+component test passed, the process/documentation checks did not complete in
+that audit environment, and no terminal or accessibility certification was
+claimed. The later full-suite result does not rewrite those historical outcomes
+or establish broader guarantees than its tests cover.
+
+Ticket 27's former correction describes the earlier recovery state and must not
+be read as a current statement that numeric positionals, alias delivery, or
+bounded stdin are missing. Composed acceptance should be judged against the
+current code and verification evidence above; do not treat the existence of a
+merge commit alone as proof of every criterion.
+
+No release, version bump, tag, or publish is part of this status update.

@@ -242,6 +242,216 @@ Matcher matchRegistry(
 }
 
 void main() {
+  group('numeric positional registration', () {
+    test('invalid numeric defaults, bounds, steps, and capacities fail', () {
+      final invalidPositionals = <DiscretionaryPositional<Object?>>[
+        IntPositional.withDefault(
+          'n',
+          defaultValue: 3,
+          range: (min: 0, max: 2),
+        ),
+        DoublePositional.withDefault('n', defaultValue: double.nan),
+        DoublePositional.withDefault('n', defaultValue: double.infinity),
+        DoublePositional.withDefault(
+          'n',
+          defaultValue: 0.25,
+          range: (min: 0, max: 1),
+          step: 0.5,
+        ),
+        DoublePositional.optional('n', range: (min: 2, max: 1)),
+        DoublePositional.optional('n', range: (min: 0, max: double.infinity)),
+        DoublePositional.optional('n', step: 0.5),
+        DoublePositional.optional('n', range: (min: 0, max: 1), step: 0),
+        DoublePositional.optional(
+          'n',
+          range: (min: 0, max: 1),
+          step: double.nan,
+        ),
+        RepeatedIntPositional.optional('n', max: 0),
+        RepeatedDoublePositional.optional('n', max: -1),
+        RepeatedIntPositional.withDefault('n', max: 1, defaultValue: [1, 2]),
+        RepeatedIntPositional.withDefault(
+          'n',
+          max: 2,
+          unique: true,
+          defaultValue: [1, 1],
+        ),
+        RepeatedDoublePositional.withDefault(
+          'n',
+          max: 2,
+          unique: true,
+          defaultValue: [1, 1],
+        ),
+        RepeatedDoublePositional.withDefault(
+          'n',
+          max: 2,
+          defaultValue: [double.infinity],
+        ),
+        RepeatedDoublePositional.withDefault(
+          'n',
+          max: 2,
+          defaultValue: [1.5],
+          range: (min: 0, max: 1),
+        ),
+        RepeatedDoublePositional.withDefault(
+          'n',
+          max: 2,
+          defaultValue: [0.25],
+          range: (min: 0, max: 1),
+          step: 0.5,
+        ),
+      ];
+
+      for (final positional in invalidPositionals) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool.',
+            discretionaryPositionals: [positional],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: '${positional.runtimeType}',
+        );
+      }
+    });
+
+    test(
+      'paired and selected digit aliases conflict with numeric positionals',
+      () {
+        for (final selected in [false, true]) {
+          expect(
+            () => CommandRegistry.create(
+              'tool',
+              'Tool.',
+              discretionaryPositionals: [
+                RepeatedDoublePositional.optional('ratios', max: 2),
+              ],
+              pairedOptions: selected
+                  ? null
+                  : [
+                      PairedOptions<int>([
+                        const PairIntOption('one', short: '1'),
+                        const PairIntOption('two'),
+                      ]),
+                    ],
+              selectedOptions: selected
+                  ? [
+                      SelectedOptions<int>([
+                        const PairIntOption('one', short: '1'),
+                        const PairIntOption('two'),
+                      ]),
+                    ]
+                  : null,
+            ),
+            throwsA(isA<MambaRegistryError>()),
+          );
+        }
+      },
+    );
+
+    test(
+      'snapshots keep numeric bounds and steps separate from token maxima',
+      () {
+        final positional = RepeatedDoublePositional.withDefault(
+          'ratios',
+          max: 3,
+          range: (min: -1, max: 1),
+          step: 0.5,
+          unique: true,
+          defaultValue: [-0.5, 0.5],
+        );
+        final record = CommandRegistry.create(
+          'tool',
+          'Tool.',
+          commands: [
+            TestCommand(
+              'read',
+              'Read.',
+              discretionaryPositionals: [positional],
+            ),
+          ],
+        ).toRecord().commands!.single.positionals!.single;
+        expect(record.valueType, 'double');
+        expect(record.range, (min: -1.0, max: 1.0));
+        expect(record.step, 0.5);
+        expect(record.max, 3);
+        expect(record.required, false);
+        expect(record.repeatable, true);
+        expect(record.unique, true);
+        expect(record.defaultValue, '-0.5,0.5');
+      },
+    );
+
+    test(
+      'digit aliases conflict only in applicable numeric positional scopes',
+      () {
+        for (final input in <InputDefinition>[
+          const BooleanFlag('digit', short: '1'),
+          const IntOption('digit', short: '1'),
+        ]) {
+          expect(
+            () => CommandRegistry.create(
+              'tool',
+              'Tool.',
+              flags: input is Flag ? [input] : null,
+              options: input is Option ? [input] : null,
+              mandatoryPositionals: [const IntPositional('count')],
+            ),
+            throwsA(isA<MambaRegistryError>()),
+          );
+        }
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool.',
+            commands: [
+              TestGroupCommand(
+                'group',
+                [
+                  TestCommand(
+                    'run',
+                    'Run.',
+                    mandatoryPositionals: [const DoublePositional('ratio')],
+                  ),
+                ],
+                'Group.',
+                propagatedFlags: [const BooleanFlag('digit', short: '2')],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool.',
+            commands: [
+              TestGroupCommand(
+                'group',
+                [
+                  TestCommand(
+                    'run',
+                    'Run.',
+                    flags: [const BooleanFlag('letter', short: 'x')],
+                    mandatoryPositionals: [const DoublePositional('ratio')],
+                  ),
+                ],
+                'Group.',
+                flags: [const BooleanFlag('digit', short: '2')],
+              ),
+              TestCommand(
+                'other',
+                'Other.',
+                flags: [const BooleanFlag('digit', short: '3')],
+              ),
+            ],
+          ),
+          returnsNormally,
+        );
+      },
+    );
+  });
+
   group('command resolution metadata', () {
     test('snapshots selected token paths and resolution collections', () {
       final registry = CommandRegistry.create(

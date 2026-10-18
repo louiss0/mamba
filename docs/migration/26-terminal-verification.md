@@ -58,13 +58,13 @@ Claims are bounded to these versions and inspected paths. They do not assert
 accessibility certification, unconditional restoration, or process-wide
 terminal coordination.
 
-## Checks actually run
+## Checks actually run in the original audit
 
 - `dart test test/components_test.dart --reporter expanded`: **passed, 11 tests**.
 - Combined `dart test test/components_test.dart test/clix_process_test.dart`:
   **incomplete**. The first two process cases failed their built-in 15-second
   fixture deadline (`Clix fixture did not exit`); the overall command reached
-  the 120-second harness deadline during a subsequent case. No pass is claimed
+  the 120-second harness deadline during a subsequent case. No pass was claimed
   for the process suite, piped-input execution, or process cursor cleanup in
   this environment. The documented mechanisms were checked against source.
 - `pnpm --dir docs install --offline --frozen-lockfile`: failed because offline
@@ -76,7 +76,7 @@ terminal coordination.
   test-result output. The chained build did not run at that point.
 - Separately, `pnpm --dir docs build`: **unverified**, reached the 240-second
   harness deadline after Mermaid setup and Vite's `bundling dependencies...`.
-  No successful site build or full schema validation is claimed.
+  No successful site build or full schema validation was claimed.
 - A direct Node import of the Starlight schema failed with
   `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` under Node 24.18.0. A smaller
   `js-yaml` check **passed** for the three changed guide pages: parseable YAML,
@@ -84,8 +84,26 @@ terminal coordination.
   not a substitute for the full site build.
 - `git diff --check`: **passed**. New relative guide/migration links were checked
   against existing source pages, and the Guides sidebar autogenerates from the
-  content directory. No sidebar code change is needed.
+  content directory. No sidebar code change was needed.
 
-Remaining verification: rerun the documentation generator tests and production
-site build, and optionally the existing Clix child-process suite, in an
-environment where they complete. No widget hardening is implemented or claimed.
+## Subsequent full-suite result
+
+A later full `dart test --reporter expanded` run, recorded after the original
+audit, finished with exit code 0: **1,074 passed, 9 skipped**, ending in
+`All tests passed!`. Its log is `%TEMP%/mamba-fix-tests.log` (PowerShell:
+`$env:TEMP\mamba-fix-tests.log`). That run included uncommitted changes to
+`lib/help_formatter.dart`, `lib/parser.dart`, `test/help_formatter_test.dart`,
+`test/parser_test.dart`, and `test/registry_test.dart`. It is a later full-package
+test result for that working tree; it does not change what did or did not finish
+in the original isolated audit, and it does not establish terminal or
+accessibility guarantees beyond the executed tests.
+
+The subsequent documentation checks also completed successfully:
+
+- `pnpm --dir docs test`: **passed, 20 tests**.
+- `pnpm --dir docs build`: **passed**, including the new migration pages and
+  search index. The build warned about large JavaScript chunks and skipped the
+  sitemap because `PUBLIC_SITE_URL` was unset; neither prevented the build.
+
+These later results supersede the outstanding rerun tasks, not the original
+historical audit outcomes.

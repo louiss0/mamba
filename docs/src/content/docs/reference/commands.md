@@ -188,3 +188,30 @@ Accessor leaves use dotted names such as `server.auth.token`. Positional
 names, variadics, and accessor group names are not valid conflict entries. A
 required input cannot conflict with another input because the other input
 would become impossible to supply.
+
+
+## Command aliases
+
+Declare alternative spellings with `Alias`; aliases remain accepted command
+names. Mark aliases being phased out with `deprecated: true`:
+
+```dart
+final class DeployCommand extends Command {
+  new() : super(aliases: [
+    const Alias('publish', deprecated: true),
+    const Alias('release'),
+  ]);
+
+  // name, shortDescription, run ...
+}
+```
+
+Default help lists aliases and marks deprecated spellings so existing users can
+identify them. Deprecated aliases are not offered as new command-name
+completion candidates, but continue to resolve. An explicitly typed deprecated
+alias produces a non-fatal warning; canonical names and nondeprecated aliases
+remain quiet. Implicit selection through a configured default path does not
+produce a warning. See [deprecated-alias migration](/migration/16-deprecated-aliases/).
+
+
+For adopting typed numeric positionals, see the [numeric positional migration](/migration/12-numeric-positionals/).

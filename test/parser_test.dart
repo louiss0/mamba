@@ -138,44 +138,41 @@ String rejectionOf(List<String> args) {
 
 void main() {
   group('input diagnostics', () {
-    test(
-      'nested conversion and regex failures identify dotted leaves',
-      () {
-        final port = AccessorIntOption('port');
-        final ratio = AccessorDoubleOption('ratio', range: (min: 0, max: 1));
-        final label = AccessorStringOption('label', regex: RegExp('[a-z]+'));
-        final format = AccessorChoiceOption(
-          'format',
-          choices: DiagnosticFormat.values,
-        );
-        final subject = parser(
-          accessors: [
-            AccessorListOption('server', [
-              AccessorListOption('connection', [port, ratio, label, format]),
-            ]),
-          ],
-        );
-        for (final entry in {
-          'port': 'not-a-number',
-          'ratio': '2',
-          'label': '123',
-          'format': 'unknown',
-        }.entries) {
-          expect(
-            () => subject.parse([
-              '--server.connection.${entry.key}=${entry.value}',
-            ]),
-            throwsA(
-              isA<MambaParseException>().having(
-                (error) => error.message,
-                'message',
-                contains('--server.connection.${entry.key}'),
-              ),
+    test('nested conversion and regex failures identify dotted leaves', () {
+      final port = AccessorIntOption('port');
+      final ratio = AccessorDoubleOption('ratio', range: (min: 0, max: 1));
+      final label = AccessorStringOption('label', regex: RegExp('[a-z]+'));
+      final format = AccessorChoiceOption(
+        'format',
+        choices: DiagnosticFormat.values,
+      );
+      final subject = parser(
+        accessors: [
+          AccessorListOption('server', [
+            AccessorListOption('connection', [port, ratio, label, format]),
+          ]),
+        ],
+      );
+      for (final entry in {
+        'port': 'not-a-number',
+        'ratio': '2',
+        'label': '123',
+        'format': 'unknown',
+      }.entries) {
+        expect(
+          () => subject.parse([
+            '--server.connection.${entry.key}=${entry.value}',
+          ]),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'message',
+              contains('--server.connection.${entry.key}'),
             ),
-          );
-        }
-      },
-    );
+          ),
+        );
+      }
+    });
 
     test(
       'short and repeated numeric conversions use their long input identity',
@@ -242,21 +239,37 @@ void main() {
     );
 
     test('grouped and repeated choices offer only their offered spellings', () {
-      final repeated = RepeatableChoiceOption('format', DiagnosticFormat.values);
-      final grouped = PairChoiceOption('format', choices: DiagnosticFormat.values);
+      final repeated = RepeatableChoiceOption(
+        'format',
+        DiagnosticFormat.values,
+      );
+      final grouped = PairChoiceOption(
+        'format',
+        choices: DiagnosticFormat.values,
+      );
       final subjects = [
         parser(options: [repeated]),
-        parser(paired: [PairedOptions([grouped])]),
-        parser(selectedOptions: [SelectedOptions([grouped])]),
+        parser(
+          paired: [
+            PairedOptions([grouped]),
+          ],
+        ),
+        parser(
+          selectedOptions: [
+            SelectedOptions([grouped]),
+          ],
+        ),
       ];
       for (final subject in subjects) {
         expect(
           () => subject.parse(['--format=sourceJson']),
-          throwsA(isA<MambaParseException>().having(
-            (error) => error.message,
-            'message',
-            'Invalid choice for --format. Choose from: plain-text, wire-json.',
-          )),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'message',
+              'Invalid choice for --format. Choose from: plain-text, wire-json.',
+            ),
+          ),
         );
       }
     });
@@ -273,6 +286,144 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('pre-group propagated inputs', () {
+    test(
+      'sibling arities are ambiguous independently of validation and order',
+      () {
+        final left = TestGroupCommand(
+          'left',
+          [],
+          'Left.',
+          propagatedFlags: [BooleanFlag('input', short: 'i')],
+          mandatoryPositionals: [
+            NormalPositional('word', regex: RegExp('never')),
+          ],
+        );
+        final right = TestGroupCommand(
+          'right',
+          [],
+          'Right.',
+          propagatedOptions: [IntOption('input', short: 'i')],
+        );
+        for (final commands in [
+          [left, right],
+          [right, left],
+        ]) {
+          final subject = parser(commands: commands);
+          for (final spelling in ['--input', '-i']) {
+            expect(
+              () => subject.parse([spelling, 'left', 'right']),
+              throwsA(
+                isA<MambaParseException>().having(
+                  (error) => error.message,
+                  'guidance',
+                  contains('Name the group first'),
+                ),
+              ),
+            );
+          }
+          expect(
+            subject.resolveCommandPath(['left', '--input', 'anything']).path,
+            ['left'],
+          );
+        }
+      },
+    );
+
+    test('selected aliases preserve value tokens and diagnostic metadata', () {
+      final label = StringOption('label');
+      final subject = parser(
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand(
+                'run',
+                'Run.',
+                aliases: const [Alias('old-run', deprecated: true)],
+              ),
+            ],
+            'Group.',
+            aliases: const [Alias('old-group', deprecated: true)],
+            propagatedOptions: [label],
+          ),
+        ],
+      );
+      final argv = ['--label', 'old-group', 'old-group', 'old-run'];
+      final resolution = subject.resolveCommandPath(argv);
+      expect(resolution.path, ['group', 'run']);
+      expect(resolution.tokenIndices, {2, 3});
+      expect(resolution.valueTokenIndices, {1});
+      expect(resolution.selectedTokens.map((token) => token.spelling), [
+        'old-group',
+        'old-run',
+      ]);
+      expect(
+        resolution.selectedTokens.map((token) => token.alias?.deprecated),
+        [true, true],
+      );
+      expect(
+        resolution.tokenIndices.intersection(resolution.valueTokenIndices),
+        isEmpty,
+      );
+      expect(() => resolution.valueTokenIndices.add(2), throwsUnsupportedError);
+      expect(subject.parse(argv).$2(label), 'old-group');
+      expect(
+        () => subject.parse(['--label', 'old-group']),
+        throwsA(isA<MambaParseException>()),
+      );
+    });
+
+    test('leading propagated flag and negative numeric positionals retain ownership', () {
+      final trace = BooleanFlag('trace');
+      const count = IntPositional('count');
+      const ratio = DoublePositional('ratio');
+      final subject = parser(
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand('run', 'Run.', mandatoryPositionals: [count, ratio]),
+            ],
+            'Group.',
+            propagatedFlags: [trace],
+          ),
+        ],
+      );
+      final result = subject.parse(['--trace', 'group', 'run', '-7', '-0.25']);
+      expect(result.$1, ['group', 'run']);
+      expect(result.$2(trace), isTrue);
+      expect(result.$2(count), -7);
+      expect(result.$2(ratio), -0.25);
+    });
+
+    test('numeric structure selects groups without consulting ranges', () {
+      for (final minimum in [-10, 10]) {
+        final subject = parser(
+          commands: [
+            TestGroupCommand(
+              'left',
+              [],
+              'Left.',
+              propagatedFlags: [BooleanFlag('input')],
+            ),
+            TestGroupCommand(
+              'right',
+              [],
+              'Right.',
+              propagatedOptions: [
+                IntOption('input', range: (min: minimum, max: minimum + 1)),
+              ],
+            ),
+          ],
+        );
+        expect(subject.resolveCommandPath(['--input', 'left', 'right']).path, [
+          'right',
+        ]);
+      }
     });
   });
 
@@ -1042,6 +1193,167 @@ void main() {
           () => parser(options: [file]).parse(['--file=$value']),
           throwsA(isA<MambaParseException>()),
         );
+      }
+    });
+  });
+
+  group('Numeric positional allocation', () {
+    test('repeated integer ranges apply to every assigned value', () {
+      final required = RepeatedIntPositional.required(
+        'values',
+        max: 3,
+        range: (min: -2, max: 2),
+      );
+      final optional = RepeatedIntPositional.optional(
+        'values',
+        max: 3,
+        range: (min: -2, max: 2),
+      );
+      final defaulted = RepeatedIntPositional.withDefault(
+        'values',
+        max: 3,
+        defaultValue: [1],
+        range: (min: -2, max: 2),
+      );
+      expect(
+        parser(mandatory: [required]).parse(['-2', '0', '2']).$2(required),
+        [-2, 0, 2],
+      );
+      expect(parser(discretionary: [optional]).parse([]).$2(optional), isNull);
+      expect(parser(discretionary: [defaulted]).parse([]).$2(defaulted), [1]);
+      for (final input in [required, optional, defaulted]) {
+        final subject = parser(
+          mandatory: [if (input is MandatoryPositional<Object?>) input],
+          discretionary: [if (input is DiscretionaryPositional<Object?>) input],
+        );
+        for (final args in [
+          ['3'],
+          ['0', '3'],
+        ]) {
+          expect(
+            () => subject.parse(args),
+            throwsA(isA<MambaParseException>()),
+            reason: '${input.runtimeType}: $args',
+          );
+        }
+      }
+    });
+
+    test('repeated double ranges and anchored steps validate each value', () {
+      final required = RepeatedDoublePositional.required(
+        'values',
+        max: 3,
+        range: (min: -1, max: 1),
+        step: 0.5,
+      );
+      final optional = RepeatedDoublePositional.optional(
+        'values',
+        max: 3,
+        range: (min: -1, max: 1),
+        step: 0.5,
+      );
+      final defaulted = RepeatedDoublePositional.withDefault(
+        'values',
+        max: 3,
+        defaultValue: [0.5],
+        range: (min: -1, max: 1),
+        step: 0.5,
+      );
+      expect(
+        parser(mandatory: [required]).parse(['-0.5', '0.5', '1']).$2(required),
+        [-0.5, 0.5, 1.0],
+      );
+      expect(parser(discretionary: [optional]).parse([]).$2(optional), isNull);
+      expect(parser(discretionary: [defaulted]).parse([]).$2(defaulted), [0.5]);
+      for (final input in [required, optional, defaulted]) {
+        final subject = parser(
+          mandatory: [if (input is MandatoryPositional<Object?>) input],
+          discretionary: [if (input is DiscretionaryPositional<Object?>) input],
+        );
+        for (final args in [
+          ['-1.5'],
+          ['0.25'],
+          ['0', '1.5'],
+        ]) {
+          expect(
+            () => subject.parse(args),
+            throwsA(isA<MambaParseException>()),
+            reason: '${input.runtimeType}: $args',
+          );
+        }
+      }
+    });
+
+    test('range does not reallocate assigned repeated numeric values', () {
+      const values = RepeatedDoublePositional(
+        'values',
+        max: 3,
+        range: (min: -1, max: 1),
+        step: 0.5,
+      );
+      const tail = NormalPositional('tail');
+      final subject = parser(mandatory: [values, tail]);
+      final result = subject.parse(['-0.5', '0.5', 'end']);
+      expect(result.$2(values), [-0.5, 0.5]);
+      expect(result.$2(tail), 'end');
+      for (final args in [
+        ['-2', 'end'],
+        ['0.25', 'end'],
+        ['text', '0.5', 'end'],
+      ]) {
+        expect(
+          () => subject.parse(args),
+          throwsA(isA<MambaParseException>()),
+          reason: '$args',
+        );
+      }
+    });
+
+    test('negative integer and double positionals are lexical values', () {
+      const count = IntPositional('count');
+      const ratio = DoublePositional('ratio');
+      final subject = parser(mandatory: [count, ratio]);
+      final result = subject.parse(['-12', '-0.25']);
+      expect(result.$2(count), -12);
+      expect(result.$2(ratio), -0.25);
+      for (final malformed in ['-file.txt', '-1e2', '-0x10', '-.5', '-2.']) {
+        expect(
+          () => subject.parse([malformed, '1']),
+          throwsA(isA<MambaParseException>()),
+          reason: malformed,
+        );
+      }
+    });
+
+    test('structural lookahead is independent of range validation', () {
+      for (final range in [(min: -10, max: 10), (min: 20, max: 30)]) {
+        final trace = BooleanFlag('trace');
+        final count = IntPositional('count', range: range);
+        final subject = parser(
+          commands: [
+            TestGroupCommand(
+              'group',
+              [
+                TestCommand('run', 'Run.', mandatoryPositionals: [count]),
+              ],
+              'Group.',
+              propagatedFlags: [trace],
+            ),
+          ],
+        );
+        final argv = ['--trace', 'group', 'run', '-7'];
+        expect(subject.resolveCommandPath(argv).path, ['group', 'run']);
+        if (range.min <= -7) {
+          final result = subject.parse(argv);
+          expect(result.$1, ['group', 'run']);
+          expect(result.$2(trace), isTrue);
+          expect(result.$2(count), -7);
+        } else {
+          expect(
+            () => subject.parse(argv),
+            throwsA(isA<MambaParseException>()),
+          );
+        }
       }
     });
   });
@@ -3047,24 +3359,42 @@ void main() {
 
     test('effective overrides determine suggestion visibility and choices', () {
       final shared = ChoiceOption('format', choices: DiagnosticFormat.values);
-      final local = ChoiceOption('format', choices: [DiagnosticFormat.sourceJson], hidden: true);
-      final subject = parser(commands: [
-        TestGroupCommand('group', [
-          TestCommand('run', 'Run.', options: [local]),
-        ], 'Group.', propagatedOptions: [shared]),
-      ]);
+      final local = ChoiceOption(
+        'format',
+        choices: [DiagnosticFormat.sourceJson],
+        hidden: true,
+      );
+      final subject = parser(
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand('run', 'Run.', options: [local]),
+            ],
+            'Group.',
+            propagatedOptions: [shared],
+          ),
+        ],
+      );
       expect(
         () => subject.parse(['group', 'run', '--forma']),
-        throwsA(isA<MambaParseException>().having(
-          (error) => error.message, 'message', 'Unknown flag or option --forma.',
-        )),
+        throwsA(
+          isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            'Unknown flag or option --forma.',
+          ),
+        ),
       );
       expect(
         () => subject.parse(['group', 'run', '--format=plain-text']),
-        throwsA(isA<MambaParseException>().having(
-          (error) => error.message, 'message',
-          'Invalid choice for --format. Choose from: wire-json.',
-        )),
+        throwsA(
+          isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            'Invalid choice for --format. Choose from: wire-json.',
+          ),
+        ),
       );
       final result = subject.parse(['group', 'run', '--format=wire-json']);
       expect(result.$2(shared), DiagnosticFormat.sourceJson);

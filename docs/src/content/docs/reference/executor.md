@@ -187,6 +187,7 @@ Optional named parameters configure the root command surface:
 | `context` | Executor-scoped hook state. |
 | `helpFormatter` | Custom help rendering policy; authoritative over presentation overrides. |
 | `helpPresentation` | Explicit help color and/or positive prose width; unset fields use adapter defaults. |
+| `standardInputLimitBytes` | Maximum buffered stdin size in bytes (default 33,554,432); positive integer or `null` for unlimited. |
 
 The version must satisfy Mamba's Semantic Version 2.0.0-shaped validation,
 for example `1.2.3` or `1.2.3-rc.1`.
@@ -274,3 +275,25 @@ Nonzero statuses remain exception-driven. Execution catches `Exception`, not
 `Error`: Errors escape without a guarantee of remaining post-hooks. Post-hooks
 run only after successful setup and `run`, not as failure cleanup. Applications
 must handle their own resource cleanup on failed setup or execution.
+
+
+### Deprecated-alias warnings
+
+Fake execution keeps diagnostics separate from output and failures. Both
+`MambaSuccessResult` and `MambaFailureResult` expose an immutable `warnings`
+list of `MambaAliasWarning` values. Each warning provides `alias`, the canonical
+`commandPath` (including the application name), the original `tokenIndex`, and
+its standard `message`. Warnings do not change success, failure status, output,
+or control-path behavior. Production execution writes warnings to stderr; they
+do not contaminate stdout. See [deprecated-alias migration](/migration/16-deprecated-aliases/).
+
+### Bounded buffered standard input
+
+`standardInputLimitBytes` defaults to 32 MiB (33,554,432 bytes). Set a larger
+positive value to raise the bound, or explicitly pass `null` for unlimited
+buffering. This policy applies to ordinary noninteractive stdin and fake input
+supplied to `Executor.fake(standardInput: ...)`. Input is buffered completely,
+not streamed; an under-limit producer that never closes can still block
+execution. Overflow is a pre-run failure rather than truncation: the selected
+command's `preRun`, `run`, and post-hooks do not run. Configuration rejects
+zero and negative limits. See [bounded stdin migration](/migration/19-bounded-buffered-stdin/).

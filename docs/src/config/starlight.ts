@@ -11,4 +11,8 @@ export const starlightSidebar = [
 		label: 'Reference',
 		items: [{ autogenerate: { directory: 'reference' } }],
 	},
+	{
+		label: 'Migration',
+		items: [{ autogenerate: { directory: 'migration' } }],
+	},
 ];
