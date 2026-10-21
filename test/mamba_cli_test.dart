@@ -28,27 +28,45 @@ void main() {
       timeout: const Timeout(Duration(minutes: 2)),
     );
   });
-  group('positive-only setup flags', () {
-    test('rejects the removed negative skill spelling before setup', () async {
-      final scaffolder = FakeProjectScaffolder();
-      final install = FakeInstallPrompt(shouldInstall: true);
-      final git = FakeGitPrompt(shouldInitialize: true);
-      final maker = FakeCliMakerPrompt();
-      final result = await Executor('tool', 'Tool.', '1.0.0', [
-        CreateProjectCommand(
-          Directory.current,
-          projectScaffolder: scaffolder,
-          installPrompt: install,
-          gitPrompt: git,
-          cliMakerPrompt: maker,
-        ),
-      ]).fake().execute(['create', 'demo', '--no-cli-maker']);
+  group('removed CLI Maker integration', () {
+    for (final flag in ['--cli-maker', '--no-cli-maker']) {
+      test('rejects $flag before setup', () async {
+        final scaffolder = FakeProjectScaffolder();
+        final install = FakeInstallPrompt(shouldInstall: true);
+        final git = FakeGitPrompt(shouldInitialize: true);
+        final result = await Executor('tool', 'Tool.', '1.0.0', [
+          CreateProjectCommand(
+            Directory.current,
+            projectScaffolder: scaffolder,
+            installPrompt: install,
+            gitPrompt: git,
+          ),
+        ]).fake().execute(['create', 'demo', flag]);
 
-      expect(result, isA<MambaFailureResult>());
-      expect(install.questions, 0);
-      expect(git.questions, 0);
-      expect(maker.questions, 0);
-      expect(scaffolder.projects, isEmpty);
+        expect(result, isA<MambaFailureResult>());
+        expect(result.exitCode, 1);
+        expect((result as MambaFailureResult).message, contains('cli-maker'));
+        expect(install.questions, 0);
+        expect(git.questions, 0);
+        expect(scaffolder.projects, isEmpty);
+      });
+    }
+
+    test('create help offers only dependency and Git setup flags', () async {
+      final result = await Executor('tool', 'Tool.', '1.0.0', [
+        CreateProjectCommand(Directory.current),
+      ]).fake().execute(['create', '--help']);
+
+      expect(result, isA<MambaSuccessResult>());
+      expect(result.exitCode, 0);
+      expect(
+        (result as MambaSuccessResult).output,
+        allOf(
+          contains('--install'),
+          contains('--git'),
+          isNot(contains('cli-maker')),
+        ),
+      );
     });
   });
   group('syntax review regressions', () {
@@ -294,7 +312,7 @@ void main() {
           ..createSync(recursive: true)
           ..writeAsStringSync(
             "import 'package:demo/admin.dart' show UserCommand;\n"
-            "import 'package:mamba/executor.dart' show Executor, MambaSuccessResult, MambaFailureResult;\n"
+            "import 'package:mamba/executor.dart' show Executor, MambaSuccessResult, MambaFailureResult, MambaExecutionPhase;\n"
             "import 'package:test/test.dart' show group, test, expect, isA hide Timeout;\n"
             "void main() { group('existing', () {}); }\n",
           );
@@ -304,7 +322,8 @@ void main() {
         expect(result, isA<MambaSuccessResult>());
         expect(result.exitCode, 0);
         final output = suite.readAsStringSync();
-        expect(output, contains("group('UserCommand',"));
+        expect(output, contains("group('test',"));
+        expect(output, contains("group('user',"));
         expect(output, contains("group('existing',"));
         expect(output, contains('isA<MambaSuccessResult>()'));
         expect(output, contains('isA<MambaFailureResult>()'));
@@ -325,6 +344,7 @@ void main() {
           ('package:mamba/executor.dart', 'Executor'),
           ('package:mamba/executor.dart', 'MambaSuccessResult'),
           ('package:mamba/executor.dart', 'MambaFailureResult'),
+          ('package:mamba/executor.dart', 'MambaExecutionPhase'),
           ('package:test/test.dart', 'group'),
           ('package:test/test.dart', 'test'),
           ('package:test/test.dart', 'expect'),
@@ -1942,7 +1962,6 @@ void main() {
         await Executor('tool', 'Tool.', '1.0.0', [
           CreateProjectCommand(
             directory,
-            cliMakerPrompt: FakeCliMakerPrompt(),
             projectScaffolder: projectScaffolder,
             installPrompt: installPrompt,
             gitPrompt: gitPrompt,
@@ -2055,6 +2074,8 @@ void main() {
         contains('## What not to do'),
         contains(r'mamba command <name> --append <file>'),
         contains('throw `MambaException`'),
+        isNot(contains('cli-maker')),
+        isNot(contains('## CLI design')),
       ),
     );
     expect(
@@ -2130,7 +2151,6 @@ void main() {
     final result = await Executor('tool', 'Tool.', '1.0.0', [
       CreateProjectCommand(
         workspace,
-        cliMakerPrompt: FakeCliMakerPrompt(),
         projectScaffolder: projectScaffolder,
         installPrompt: FakeInstallPrompt(shouldInstall: true),
         gitPrompt: FakeGitPrompt(shouldInitialize: true),
@@ -2148,7 +2168,6 @@ void main() {
         await Executor('tool', 'Tool.', '1.0.0', [
           CreateProjectCommand(
             directory,
-            cliMakerPrompt: FakeCliMakerPrompt(),
             projectScaffolder: FakeProjectScaffolder(),
             installPrompt: FakeInstallPrompt(shouldInstall: true),
             gitPrompt: FakeGitPrompt(shouldInitialize: true),
@@ -2263,7 +2282,6 @@ void main() {
         await Executor('tool', 'Tool.', '1.0.0', [
           CreateProjectCommand(
             directory,
-            cliMakerPrompt: FakeCliMakerPrompt(),
             projectScaffolder: projectScaffolder,
             installPrompt: installPrompt,
             gitPrompt: gitPrompt,
@@ -2295,7 +2313,6 @@ void main() {
         await Executor('tool', 'Tool.', '1.0.0', [
           CreateProjectCommand(
             directory,
-            cliMakerPrompt: FakeCliMakerPrompt(),
             projectScaffolder: projectScaffolder,
             installPrompt: FakeInstallPrompt(shouldInstall: false),
             gitPrompt: FakeGitPrompt(shouldInitialize: true),
@@ -2320,7 +2337,6 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         await Executor('tool', 'Tool.', '1.0.0', [
           CreateProjectCommand(
             directory,
-            cliMakerPrompt: FakeCliMakerPrompt(),
             installPrompt: FakeInstallPrompt(shouldInstall: true),
             gitPrompt: FakeGitPrompt(shouldInitialize: false),
           ),
@@ -2344,7 +2360,6 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     final result = await Executor('tool', 'Tool.', '1.0.0', [
       CreateProjectCommand(
         directory,
-        cliMakerPrompt: FakeCliMakerPrompt(),
         projectScaffolder: projectScaffolder,
         installPrompt: FakeInstallPrompt(shouldInstall: true),
         gitPrompt: FakeGitPrompt(shouldInitialize: false),
@@ -2364,7 +2379,6 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     final result = await Executor('tool', 'Tool.', '1.0.0', [
       CreateProjectCommand(
         directory,
-        cliMakerPrompt: FakeCliMakerPrompt(),
         projectScaffolder: projectScaffolder,
         installPrompt: FakeInstallPrompt(shouldInstall: true),
         gitPrompt: FakeGitPrompt(shouldInitialize: false),
@@ -2383,7 +2397,6 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     final result = await Executor('tool', 'Tool.', '1.0.0', [
       CreateProjectCommand(
         tempDirectory(),
-        cliMakerPrompt: FakeCliMakerPrompt(),
         projectScaffolder: projectScaffolder,
       ),
     ]).fake().execute(['create', 'demo', 'Old positional description']);
@@ -2401,7 +2414,6 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       [
         CreateProjectCommand(
           tempDirectory(),
-          cliMakerPrompt: FakeCliMakerPrompt(),
           projectScaffolder: projectScaffolder,
         ),
       ],
@@ -2458,7 +2470,8 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       File('${directory.path}/test/greet_test.dart').readAsStringSync(),
       allOf(
         contains("import 'package:demo/greet.dart';"),
-        contains("group('GreetCommand'"),
+        contains("group('test'"),
+        contains("group('greet'"),
         contains("test('shows help'"),
         contains('.fake()'),
         contains("execute(['greet', '--help'])"),
@@ -2513,8 +2526,8 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       );
       final testSource = File('${directory.path}/test/admin_test.dart')
           .readAsStringSync();
-      expect(testSource, contains("group('AdminCommand'"));
-      expect(testSource, contains("group('UserCommand'"));
+      expect(testSource, contains("group('admin'"));
+      expect(testSource, contains("group('user'"));
       expect('void main() {'.allMatches(testSource), hasLength(1));
     },
   );
@@ -2552,7 +2565,13 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     expect(result.exitCode, 0);
     expect(
       File('${directory.path}/lib/demo.dart').readAsStringSync(),
-      allOf(contains('extends Command'), contains("'Completed demo.'")),
+      allOf(
+        contains('extends Command'),
+        contains('super(mandatoryPositionals: [_value])'),
+        contains('valueOf(_value).trim()'),
+        contains("throw MambaException('Value must not be blank.');"),
+        contains(r"'Completed demo: $value.'"),
+      ),
     );
   });
 
@@ -2567,13 +2586,18 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     expect(File('${directory.path}/lib/greet.dart').existsSync(), isTrue);
     expect(
       File('${directory.path}/test/greet_test.dart').readAsStringSync(),
-      allOf(
+      allOf([
         contains("import 'package:demo/greet.dart';"),
-        contains("group('GreetCommand'"),
-        contains('A floor, not coverage'),
+        contains("group('test'"),
+        contains("group('greet'"),
+        contains('Starter behavior tests'),
         contains("test('rejects an input it does not declare'"),
+        contains("test('processes a nonblank value'"),
+        contains("test('rejects \$label input in run'"),
+        contains('MambaExecutionPhase.run'),
+        contains("expect(failure.message, 'Value must not be blank.');"),
         contains('isA<MambaFailureResult>()'),
-      ),
+      ]),
     );
   });
 
@@ -2607,6 +2631,22 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       ]).fake().execute(['command', 'greet', '--test']);
 
       expect(result.exitCode, 0);
+      for (final arguments in [
+        ['command', 'admin', '--group', '--test'],
+        [
+          'command',
+          'user',
+          '${directory.path}/lib/admin.dart',
+          '--append',
+          '--test',
+        ],
+      ]) {
+        final generated = await Executor('tool', 'Tool.', '1.0.0', [
+          ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+        ]).fake().execute(arguments);
+        expect(generated, isA<MambaSuccessResult>());
+        expect(generated.exitCode, 0);
+      }
       final install = Process.runSync('dart', [
         'pub',
         'get',
@@ -2622,7 +2662,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
 
       final analysis = Process.runSync('dart', [
         'analyze',
-        '${directory.path}/test/greet_test.dart',
+        '${directory.path}/test',
       ]);
       expect(
         analysis.exitCode,
@@ -2634,18 +2674,24 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         'test',
         '--reporter',
         'expanded',
-        'test/greet_test.dart',
+        'test',
       ], workingDirectory: directory.path);
       expect(
         run.exitCode,
         0,
         reason: 'generated suite does not pass:\n${run.stdout}${run.stderr}',
       );
-      // Both generated tests must appear by name: a suite that silently ran
-      // nothing would still report that it passed.
+      // Behavior tests must actually run, not just smoke tests or skipped
+      // placeholders that would pass with a broken command implementation.
       for (final name in [
         'shows help',
         'rejects an input it does not declare',
+        'processes a nonblank value',
+        'rejects empty input in run',
+        'rejects whitespace input in run',
+        'test admin shows help',
+        'test user processes a nonblank value',
+        'test user rejects whitespace input in run',
       ]) {
         expect(
           run.stdout,
@@ -2653,6 +2699,31 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
           reason: 'generated suite did not run "$name":\n${run.stdout}',
         );
       }
+
+      // Prove the generated validation tests catch returning an error message
+      // as success instead of throwing from the command's run method.
+      final commandFile = File('${directory.path}/lib/greet.dart');
+      final original = commandFile.readAsStringSync();
+      final broken = original.replaceFirst(
+        "throw MambaException('Value must not be blank.');",
+        "return 'Value must not be blank.';",
+      );
+      expect(broken, isNot(original), reason: 'mutation must reach validation');
+      commandFile.writeAsStringSync(broken);
+      final regression = Process.runSync('dart', [
+        'test',
+        '--reporter',
+        'expanded',
+        'test/greet_test.dart',
+        '--name',
+        'input in run',
+      ], workingDirectory: directory.path);
+      expect(
+        regression.exitCode,
+        isNot(0),
+        reason:
+            'generated tests missed broken validation:\n${regression.stdout}',
+      );
     },
   );
 
@@ -2816,8 +2887,10 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     expect(
       File('${directory.path}/test/admin_test.dart').readAsStringSync(),
       allOf(
-        contains("group('AdminCommand'"),
+        contains("group('admin'"),
         contains("execute(['admin', '--help'])"),
+        isNot(contains('processes a nonblank value')),
+        isNot(contains('input in run')),
       ),
     );
   });
@@ -2861,7 +2934,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       allOf(
         contains('class AdminCommand extends GroupCommand'),
         contains('class UserCommand extends Command'),
-        contains("'Completed user.'"),
+        contains(r"'Completed user: $value.'"),
       ),
     );
   });
@@ -2901,7 +2974,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       File('${directory.path}/test/admin_test.dart').readAsStringSync(),
       allOf(
         contains("import 'package:demo/admin.dart';"),
-        contains("group('UserCommand'"),
+        contains("group('user'"),
       ),
     );
   });

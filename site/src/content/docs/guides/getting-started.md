@@ -50,7 +50,6 @@ cd ~/code
 mamba create my_app --description "Manage my application."
 # Install dependencies? [Y/n]
 # Initialize a Git repository? [y/N]
-# Install the cli-maker design skill? [y/N]
 cd my_app
 ```
 
@@ -66,18 +65,16 @@ cd ~/code
 mamba create my_app
 # Install dependencies? [Y/n]
 # Initialize a Git repository? [y/N]
-# Install the cli-maker design skill? [y/N]
 ```
 
-The three setup questions default to installing dependencies, declining Git,
-and declining the optional CLI-design skill. `--install` and `--git` answer
-their respective questions with yes. `--cli-maker` likewise accepts the optional
-skill without prompting. These flags are positive-only; omit a flag to answer
-its question interactively or through piped input. Negative counterparts such
-as `--no-cli-maker` are not supported. To select every action without prompts:
+The two setup questions default to installing dependencies and declining Git.
+`--install` and `--git` answer their respective questions with yes. These flags
+are positive-only; omit a flag to answer its question interactively or through
+piped input. Negative counterparts are not supported. To select both actions
+without prompts:
 
 ```sh
-mamba create my_app --install --git --cli-maker
+mamba create my_app --install --git
 ```
 
 Closed input fails instead of accepting an Enter default.
@@ -87,12 +84,13 @@ If the `mamba` executable is not on your `PATH`, replace
 `dart pub global run mamba create my_app --description "Manage my application."`.
 
 All answers are collected before the project is written. The command then
-runs `dart pub get` only if accepted, installs `mamba-framework` for generic
-agents and Claude, and runs `git init` only if requested. Skill installation
-uses `dart run skills@ get -p mamba --skill mamba-framework --agent generic`
-and the equivalent `--agent claude` command, adding `--skill mamba-cli-maker`
-only when selected. Skills are installed even when dependencies are declined;
-setup still runs external commands and is not an offline mode.
+runs `dart pub get` only if accepted, always installs `mamba-framework` for
+generic agents and Claude, and runs `git init` only if requested. Skill
+installation uses
+`dart run skills@ get -p mamba --skill mamba-framework --agent generic`
+and the equivalent `--agent claude` command. Skills are installed even when
+dependencies are declined; setup still runs external commands and is not an
+offline mode.
 
 The generated project initially contains:
 
@@ -129,30 +127,50 @@ From the root of the generated project, create a command skeleton with
 mamba command greet
 ```
 
-This creates `lib/greet.dart` with a typed `Command` class. The generated
-command is intentionally small: edit its description and `run` method to
-implement your behavior.
+This creates `lib/greet.dart` with a typed `Command` class. The action skeleton
+declares a required positional `value`, retaining its private handle `_value`.
+In `run`, it trims the supplied value, throws
+`MambaException('Value must not be blank.')` for empty or whitespace-only input,
+and otherwise returns `'Completed greet: $value.'`. Once registered with your
+executor, invoke the unmodified scaffold with a value:
 
-Pass `--group` to scaffold an empty `GroupCommand` for nesting children:
+```sh
+dart run bin/my_app.dart greet "example"
+# Completed greet: example.
+```
+
+Omitting `value` fails in the parser; supplying an empty or whitespace-only
+value reaches `run` and fails there. Edit the description, inputs, and `run`
+method to implement your own behavior.
+
+Pass `--group` to scaffold an empty `GroupCommand` for nesting children. It
+shows help and does not declare a required `value`:
 
 ```sh
 mamba command admin --group
 ```
 
-Pass `--test` to create a matching grouped test suite that checks help and
-rejection of an undeclared input through `Executor.fake()`. Add a valid
-invocation to test actual command behavior:
+Pass `--test` to create a matching grouped suite using `Executor.fake()`.
+For an action command, it checks help and parser rejection, plus live success
+with trimmed output and run-phase validation of empty or whitespace-only values
+for the known generated skeleton. Group scaffolds keep generic help and
+parser-rejection smoke tests, without an invented required positional:
 
 ```sh
 mamba command greet --test
 mamba command admin --group --test
 ```
 
-Use `mamba test` when the command already exists:
+Use `mamba test` when the command already exists. It generates only generic
+help/parser smoke tests because it cannot infer custom command behavior:
 
 ```sh
 mamba test greet
 ```
+
+Add real behavior tests with valid invocations and assertions about output,
+effects, and command-specific failures. When customizing a command generated
+with `--test`, update its skeleton-specific behavior tests to match.
 
 Both scaffolders support appending related declarations to mirrored files.
 For example, these commands append `UserCommand` to `lib/admin.dart` and its
@@ -171,7 +189,9 @@ mamba binary worker
 
 This creates `bin/worker.dart` with a call to `Executor.create()`.
 
-For example, update the generated file to:
+For a custom greeting example, replace the generated action skeleton with the
+following implementation. This version takes no positional value and returns a
+fixed greeting; it is not the generated code:
 
 ```dart
 import 'package:mamba/mamba.dart';
@@ -215,7 +235,7 @@ Future<void> main(List<String> args) => Executor(
 ).create().execute(args);
 ```
 
-Now run the command:
+Now run the customized greeting command (without the scaffold's `value`):
 
 ```sh
 dart run bin/my_app.dart greet
@@ -383,7 +403,7 @@ analysis and behavior tests after filling in the scaffolds.
 
 Only `class` and `service` also use the in-process `dart_style` formatter; their
 generation paths launch no subprocesses. Existing generators retain their CLI
-interfaces, naming, templates, output locations, and formatter behavior,
+interfaces, naming, output locations, and formatter behavior,
 including `dart format` subprocesses. Parser checks do not automatically supply
 application-owned imports or wiring.
 

@@ -30,7 +30,6 @@ abstract interface class ProjectScaffolder {
     String shortDescription, {
     required bool installDependencies,
     required bool initializeGitRepository,
-    bool installCliMaker = false,
   });
 }
 
@@ -55,11 +54,6 @@ abstract interface class InstallPrompt {
 /// Asks whether a new project should be initialized as a Git repository.
 abstract interface class GitPrompt {
   FutureOr<bool> confirmsInitialization();
-}
-
-/// Asks whether to install the optional CLI-design skill in a new project.
-abstract interface class CliMakerPrompt {
-  FutureOr<bool> confirmsInstallation();
 }
 
 /// Runtime names must also be lowercase Dart package/file names.
@@ -186,6 +180,13 @@ outside `lib/`. Syntax-aware append rejects invalid Dart, duplicate top-level
 names, part layouts, and unsupported test suites before changing files.
 This checks syntax, not types or dependency resolution.
 
+An action-command skeleton requires a `value` positional, trims it, and throws
+`MambaException` for blank input. Replace that example with your command's real
+contract. With `mamba command <name> --test`, runnable tests exercise success
+and command-level validation as well as help and parser rejection. Standalone
+`mamba test` and empty group scaffolds provide only generic smoke tests; add
+application behavior tests yourself.
+
 ## Classes and services
 
 Run these commands from the package root with a valid `pubspec.yaml` declaring
@@ -227,16 +228,8 @@ service `auth` or `auth_service` becomes `AuthService` in `auth_service.dart`.
   honoured.
 - **Do not expect scaffolding to run the application.** `mamba create` runs
   `dart pub get` only when installation is accepted, always installs the
-  framework skill, and optionally installs the CLI-design skill and initializes
-  Git. Every other command only writes files.
-''';
-
-const _cliMakerInstructions = '''
-## CLI design
-
-The optional `mamba-cli-maker` skill helps design command hierarchies, help,
-validation, and automation-friendly workflows. Use it for CLI design decisions;
-the `mamba` skill documents Mamba's declaration and execution APIs.
+  framework skill, and optionally initializes Git. Every other command only
+  writes files.
 ''';
 
 final class DirectoryProjectScaffolder implements ProjectScaffolder {
@@ -257,7 +250,6 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
     String shortDescription, {
     required bool installDependencies,
     required bool initializeGitRepository,
-    bool installCliMaker = false,
   }) {
     if (!matchesEntireValue(RegExp(_runtimeNamePattern), packageName)) {
       throw MambaException(
@@ -271,12 +263,7 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
     );
     final target = _createTarget(packageName);
 
-    _createProjectFiles(
-      target,
-      packageName,
-      shortDescription,
-      installCliMaker: installCliMaker,
-    );
+    _createProjectFiles(target, packageName, shortDescription);
 
     if (installDependencies) {
       _installDependencies(target);
@@ -284,7 +271,7 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
 
     // Agent skills are installed for whoever reads the project next, so they
     // follow the project rather than its Dart dependency graph.
-    _installMambaSkills(target, installCliMaker: installCliMaker);
+    _installMambaSkills(target);
 
     if (initializeGitRepository) {
       _initializeGitRepository(target);
@@ -311,9 +298,8 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
   void _createProjectFiles(
     Directory target,
     String packageName,
-    String shortDescription, {
-    required bool installCliMaker,
-  }) {
+    String shortDescription,
+  ) {
     final projectRoot = target.path;
 
     Directory('$projectRoot${Platform.pathSeparator}bin').createSync();
@@ -341,9 +327,8 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
         .writeAsStringSync(_analysisOptions);
     File('$projectRoot${Platform.pathSeparator}.gitignore')
         .writeAsStringSync(_gitignore);
-    File('$projectRoot${Platform.pathSeparator}AGENTS.md').writeAsStringSync(
-      '$_agentInstructions${installCliMaker ? _cliMakerInstructions : ''}',
-    );
+    File('$projectRoot${Platform.pathSeparator}AGENTS.md')
+        .writeAsStringSync(_agentInstructions);
     File('$projectRoot${Platform.pathSeparator}CLAUDE.md')
         .writeAsStringSync(_claudeInstructionsPointer);
   }
@@ -352,10 +337,7 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
     _processRunner.run('dart', ['pub', 'get'], projectDirectory.path);
   }
 
-  void _installMambaSkills(
-    Directory projectDirectory, {
-    required bool installCliMaker,
-  }) {
+  void _installMambaSkills(Directory projectDirectory) {
     for (final agent in ['generic', 'claude']) {
       _processRunner.run('dart', [
         'run',
@@ -365,7 +347,6 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
         'mamba',
         '--skill',
         'mamba-framework',
-        if (installCliMaker) ...['--skill', 'mamba-cli-maker'],
         '--agent',
         agent,
       ], projectDirectory.path);
@@ -449,34 +430,21 @@ final class ClixGitPrompt({clix.CliIO? io}) implements GitPrompt {
 }
 
 /// Creates a small Dart package using the current typed command API.
-/// A line-based confirmation that defaults to declining optional CLI guidance.
-final class ClixCliMakerPrompt({clix.CliIO? io}) implements CliMakerPrompt {
-  final clix.CliIO _io = io ?? _ClixConsoleIO();
-
-  @override
-  Future<bool> confirmsInstallation() => clix.Confirm(
-    prompt: 'Install the cli-maker design skill?',
-    defaultValue: false,
-  ).interact(_io);
-}
-
 final class CreateProjectCommand extends Command {
   new(
     Directory parentDirectory, {
     ProjectScaffolder? projectScaffolder,
     InstallPrompt? installPrompt,
     GitPrompt? gitPrompt,
-    CliMakerPrompt? cliMakerPrompt,
   }) : _parentDirectory = parentDirectory,
        _projectScaffolder =
            projectScaffolder ?? DirectoryProjectScaffolder(parentDirectory),
        _installPrompt = installPrompt ?? ClixInstallPrompt(),
        _gitPrompt = gitPrompt ?? ClixGitPrompt(),
-       _cliMakerPrompt = cliMakerPrompt ?? ClixCliMakerPrompt(),
        super(
          mandatoryPositionals: [packageName],
          options: [projectDescription],
-         flags: [install, initializeGit, cliMaker],
+         flags: [install, initializeGit],
        );
 
   static final packageName = NormalPositional(
@@ -498,16 +466,10 @@ final class CreateProjectCommand extends Command {
     description: 'Initialize a Git repository without prompting.',
   );
 
-  static const cliMaker = BooleanFlag(
-    'cli-maker',
-    description: 'Install the optional CLI-design skill without prompting.',
-  );
-
   final Directory _parentDirectory;
   final ProjectScaffolder _projectScaffolder;
   final InstallPrompt _installPrompt;
   final GitPrompt _gitPrompt;
-  final CliMakerPrompt _cliMakerPrompt;
 
   @override
   String get name => 'create';
@@ -528,15 +490,11 @@ final class CreateProjectCommand extends Command {
         valueOf(install) || await _installPrompt.confirmsInstallation();
     final initializesGitRepository =
         valueOf(initializeGit) || await _gitPrompt.confirmsInitialization();
-    final installsCliMaker =
-        valueOf(cliMaker) || await _cliMakerPrompt.confirmsInstallation();
-
     _projectScaffolder.scaffold(
       name,
       description,
       installDependencies: installsDependencies,
       initializeGitRepository: initializesGitRepository,
-      installCliMaker: installsCliMaker,
     );
 
     final projectPath =
@@ -662,6 +620,7 @@ final class ScaffoldTestCommand extends Command {
     String name,
     File sourceFile, {
     required bool appendToSuite,
+    bool includeScaffoldBehavior = false,
   }) {
     if (!sourceFile.existsSync()) {
       throw MambaException(
@@ -720,24 +679,72 @@ final class ScaffoldTestCommand extends Command {
     }
 
     final className = '${name[0].toUpperCase()}${name.substring(1)}Command';
-    // Two tests, both of which hold whatever the command does: one that asks
-    // for help, and one that supplies an input the command cannot accept. A
-    // smoke test that only asks for help can pass without the command ever
-    // running, so the generated guidance asks for a real invocation too.
+    // Smoke tests apply to existing commands without inventing their inputs.
+    // A newly generated action has a known example contract, so exercise its
+    // run method too; an empty group has no application behavior to invent.
+    final behaviorSuite = includeScaffoldBehavior
+        ? '''
+
+    test('processes a nonblank value', () async {
+      final result = await Executor('test', 'Test.', '1.0.0', [
+        $className(),
+      ]).fake().execute(['$name', ' example ']);
+
+      expect(
+        result,
+        isA<MambaSuccessResult>()
+            .having((value) => value.exitCode, 'exit code', 0)
+            .having((value) => value.output, 'output', 'Completed $name: example.'),
+      );
+    });
+
+    for (final (label, input) in [('empty', ''), ('whitespace', '   ')]) {
+      test('rejects \$label input in run', () async {
+        final result = await Executor('test', 'Test.', '1.0.0', [
+          $className(),
+        ]).fake().execute(['$name', input]);
+
+        expect(result, isA<MambaFailureResult>());
+        final failure = result as MambaFailureResult;
+        expect(failure.exitCode, 1);
+        expect(failure.message, 'Value must not be blank.');
+        expect(failure.output, null);
+        expect(failure.error.phase, MambaExecutionPhase.run);
+        expect(failure.error.commandPath, ['test', '$name']);
+      });
+    }
+'''
+        : '';
     final suite =
-        "  group('$className', () {\n"
+        "  group('test', () {\n"
+        "    group('$name', () {\n"
         "    test('shows help', () async {\n"
         "      final result = await Executor('test', 'Test.', '1.0.0', [\n"
         '        $className(),\n'
         "      ]).fake().execute(['$name', '--help']);\n\n"
-        '      expect(result, isA<MambaSuccessResult>());\n'
+        '      expect(\n'
+        '        result,\n'
+        '        isA<MambaSuccessResult>()\n'
+        "            .having((value) => value.exitCode, 'exit code', 0)\n"
+        "            .having((value) => value.output?.contains('$name'), 'help includes command', true),\n"
+        '      );\n'
         '    });\n'
         '\n'
         "    test('rejects an input it does not declare', () async {\n"
         "      final result = await Executor('test', 'Test.', '1.0.0', [\n"
         '        $className(),\n'
         "      ]).fake().execute(['$name', '--not-an-input']);\n\n"
-        '      expect(result, isA<MambaFailureResult>());\n'
+        '      expect(\n'
+        '        result,\n'
+        '        isA<MambaFailureResult>()\n'
+        "            .having((value) => value.exitCode, 'exit code', 1)\n"
+        "            .having((value) => value.message.contains('--not-an-input'), 'diagnostic names rejected input', true)\n"
+        "            .having((value) => value.output, 'output', null)\n"
+        "            .having((value) => value.error.phase, 'phase', MambaExecutionPhase.parse)\n"
+        "            .having((value) => value.error.commandPath, 'command path', ['test', '$name']),\n"
+        '      );\n'
+        '    });\n'
+        '$behaviorSuite'
         '    });\n'
         '  });\n';
 
@@ -747,6 +754,12 @@ final class ScaffoldTestCommand extends Command {
       'package:mamba/executor.dart',
       'package:test/test.dart',
     ]..sort();
+    final guidance = includeScaffoldBehavior
+        ? '// Starter behavior tests: replace the example input, validation, and output\n'
+              '// with the real command contract as you implement it.\n'
+        : '// A floor, not coverage: these two tests hold for any command. Add a\n'
+              '// valid invocation with observable output or effects, and a case for\n'
+              '// each way this command is meant to reject an invocation.\n';
     final source = appendToSuite && testFile.existsSync()
         ? appendScaffoldTestGroup(
             testFile.readAsStringSync(),
@@ -760,6 +773,7 @@ final class ScaffoldTestCommand extends Command {
                 'Executor',
                 'MambaSuccessResult',
                 'MambaFailureResult',
+                'MambaExecutionPhase',
               }),
               ScaffoldTestImport('package:test/test.dart', {
                 'group',
@@ -771,9 +785,7 @@ final class ScaffoldTestCommand extends Command {
           )
         : '${directives.map(scaffoldImportDirective).join('\n')}'
               '\n\n'
-              '// A floor, not coverage: these two tests hold for any command. Add a\n'
-              '// valid invocation with observable output or effects, and a case for\n'
-              '// each way this command is meant to reject an invocation.\n'
+              '$guidance'
               'void main() {\n'
               '$suite}\n';
     validateScaffoldSource(source, testFile.path);
@@ -869,17 +881,30 @@ final class ScaffoldCommand extends Command {
               '  @override\n'
               "  String get shortDescription => 'Describe $name.';\n"
               '}\n'
-        : 'final class $className extends Command {\n'
-              '  @override\n'
-              "  String get name => '$name';\n"
-              '\n'
-              '  @override\n'
-              "  String get shortDescription => 'Describe $name.';\n"
-              '\n'
-              '  @override\n'
-              '  String run(ValueOf valueOf, List<String> args) =>\n'
-              "      'Completed $name.';\n"
-              '}\n';
+        : '''final class $className extends Command {
+  new() : super(mandatoryPositionals: [_value]);
+
+  static const _value = NormalPositional(
+    'value',
+    description: 'Value to process.',
+  );
+
+  @override
+  String get name => '$name';
+
+  @override
+  String get shortDescription => 'Describe $name.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) {
+    final value = valueOf(_value).trim();
+    if (value.isEmpty) {
+      throw MambaException('Value must not be blank.');
+    }
+    return 'Completed $name: \$value.';
+  }
+}
+''';
 
     final previousSource = shouldAppend ? file.readAsStringSync() : null;
     final proposedSource = previousSource == null
@@ -894,7 +919,12 @@ final class ScaffoldCommand extends Command {
         ScaffoldTestCommand(
           _parentDirectory,
           sourceFormatter: _sourceFormatter,
-        )._createTestSuiteFile(name, file, appendToSuite: shouldAppend);
+        )._createTestSuiteFile(
+          name,
+          file,
+          appendToSuite: shouldAppend,
+          includeScaffoldBehavior: !isGroup,
+        );
       }
 
       _sourceFormatter.formatSource(file.path);

@@ -69,13 +69,13 @@ void main() {
     expect(result.errors, isEmpty);
   });
 
-  test('Clix setup can consume the three confirmation answers', () async {
-    final result = await runClixFixture('create', input: 'n\ny\nn\n');
+  test('Clix setup consumes exactly two confirmation answers', () async {
+    final result = await runClixFixture('create', input: 'n\ny\n');
     expect(result.exitCode, 0);
     expect(
       result.output,
       contains(
-        'CLIX_RESULT={"description":"This is a CLI app","install":false,"git":true,"cliMaker":false}',
+        'CLIX_RESULT={"description":"This is a CLI app","install":false,"git":true}',
       ),
     );
     expect(result.errors, isEmpty);
@@ -84,12 +84,12 @@ void main() {
   test(
     'create uses a custom description without reading it from input',
     () async {
-      final result = await runClixFixture('create-custom', input: 'n\ny\nn\n');
+      final result = await runClixFixture('create-custom', input: 'n\ny\n');
       expect(result.exitCode, 0);
       expect(
         result.output,
         contains(
-          'CLIX_RESULT={"description":"Custom description","install":false,"git":true,"cliMaker":false}',
+          'CLIX_RESULT={"description":"Custom description","install":false,"git":true}',
         ),
       );
       expect(result.output, isNot(contains('Short description')));
@@ -97,21 +97,27 @@ void main() {
     },
   );
 
-  test(
-    'create rejects closed input at the optional skill confirmation',
-    () async {
-      final result = await runClixFixture('create', input: 'n\ny\n');
-      expect(result.exitCode, 1);
-      expect(result.output, contains('Install the cli-maker design skill?'));
-      expect(result.output, contains('No input available'));
-      expect(result.errors, isEmpty);
-    },
-  );
-
-  test('create accepts the optional skill through piped input', () async {
-    final result = await runClixFixture('create', input: 'n\ny\ny\n');
+  test('create preserves both defaults through piped bare Enter', () async {
+    final result = await runClixFixture('create', input: '\n\n');
     expect(result.exitCode, 0);
-    expect(result.output, contains('"cliMaker":true'));
+    expect(
+      result.output,
+      contains(
+        'CLIX_RESULT={"description":"This is a CLI app","install":true,"git":false}',
+      ),
+    );
+    expect(result.errors, isEmpty);
+  });
+
+  test('create can install dependencies without initializing Git', () async {
+    final result = await runClixFixture('create', input: 'y\nn\n');
+    expect(result.exitCode, 0);
+    expect(
+      result.output,
+      contains(
+        'CLIX_RESULT={"description":"This is a CLI app","install":true,"git":false}',
+      ),
+    );
     expect(result.errors, isEmpty);
   });
 
@@ -121,16 +127,12 @@ void main() {
     expect(
       result.output,
       contains(
-        'CLIX_RESULT={"description":"This is a CLI app","install":true,"git":true,"cliMaker":true}',
+        'CLIX_RESULT={"description":"This is a CLI app","install":true,"git":true}',
       ),
     );
     expect(result.output, isNot(contains('Short description')));
     expect(result.output, isNot(contains('Install dependencies?')));
     expect(result.output, isNot(contains('Initialize a Git repository?')));
-    expect(
-      result.output,
-      isNot(contains('Install the cli-maker design skill?')),
-    );
     expect(result.errors, isEmpty);
   });
 

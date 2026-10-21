@@ -120,14 +120,14 @@ I/O and prompt you use:
 | --- | --- |
 | Direct Clix `ConsoleIO` line prompts | `stdin.readLineSync() ?? ''` makes EOF indistinguishable from a blank line. `ClixInput` trims it, uses a default when configured, or returns an empty string; a rejecting validator can keep retrying at EOF. `Confirm` uses its default, or returns false without one. Available piped lines can supply answers. |
 | Mamba selector/picker and generated text prompt | A blank answer cancels with `null`; EOF through default Clix line I/O can therefore look like cancellation. A generated text prompt has no default/validator. |
-| `mamba create` default setup I/O | Throws `MambaException` on a read that reaches EOF instead of silently accepting a default. Actual blank lines still select defaults: install yes, Git no, optional CLI-design skill no. Piped answers are supported. |
+| `mamba create` default setup I/O | Throws `MambaException` on a read that reaches EOF instead of silently accepting a default. Actual blank lines still select defaults: install yes, Git no. Piped answers are supported. |
 | Clix password/raw-key widgets | Do not assume line-prompt EOF or piping behavior applies; these can read bytes and modify real stdin modes. See the password limitations above. |
 
-For `mamba create`, the unanswered steps are asked in install, Git, then optional
-skill order. Each of `--install`, `--git`, and `--cli-maker` positively selects
-its own action and skips only that confirmation. Supplying all three skips all
-setup reads, even with closed stdin; supplying fewer means the remaining steps
-still need answers. There are no negative versions of these setup flags.
+For `mamba create`, the unanswered steps are asked in install, then Git order.
+Each of `--install` and `--git` positively selects its own action and skips only
+that confirmation. Supplying both skips all setup reads, even with closed stdin;
+supplying fewer means the remaining steps still need answers. There are no
+negative versions of these setup flags.
 
 A fake executor does not intercept command-owned terminal effects. Inject
 application prompt services and explicit I/O in tests, and choose your own

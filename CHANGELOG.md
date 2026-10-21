@@ -2,8 +2,7 @@
 
 ## 1.0.0
 
-Unreleased release-note draft. The package and scaffolding executable are still
-versioned 0.18.0; this section does not announce publication.
+Unreleased release-note draft. The package and scaffolding executable are versioned 1.0.0.
 
 Changes since 0.18.0 are listed below. For upgrades from older prereleases,
 see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
@@ -11,6 +10,18 @@ see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
 
 ### Breaking
 
+- Generated action commands now require a `value` positional and demonstrate
+  command-level validation: blank input throws `MambaException` instead of
+  returning a successful message. `mamba command --test` generates runnable
+  success and run-phase failure tests for that starter contract. Standalone
+  `mamba test` and empty group scaffolds keep generic smoke tests because their
+  application behavior is not known to the generator.
+- Remove the optional `mamba-cli-maker` skill and its `mamba create --cli-maker`
+  setup flag/prompt. Remove `CliMakerPrompt`, `ClixCliMakerPrompt`,
+  `CreateProjectCommand.cliMaker` and `cliMakerPrompt`, and the
+  `ProjectScaffolder.scaffold` / `DirectoryProjectScaffolder.scaffold`
+  `installCliMaker` parameter. Project creation still installs the Mamba
+  framework skill for generic agents and Claude Code; all CLI generators remain.
 - Retain supplied declaration/application configuration lists instead of copying
   them. Validate at registration; callers must not mutate them afterwards.
   Parsed results and generated snapshots remain immutable. Repeated positional

@@ -60,7 +60,6 @@ skeletons:
 mamba create my_app --description "Manage my application."
 # Install dependencies? [Y/n]
 # Initialize a Git repository? [y/N]
-# Install the cli-maker design skill? [y/N]
 cd my_app
 dart run bin/my_app.dart
 mamba command greet
@@ -69,29 +68,33 @@ mamba binary worker
 mamba command status --test
 ```
 
-`mamba create` asks about dependency installation (Enter means yes), Git
-initialization (Enter means no), and the optional CLI-design skill (Enter means
-no), in that order, before creating the project. `--install` and `--git` answer
-their respective questions with yes. `--cli-maker` likewise installs the optional
-skill without prompting. All three flags are positive-only: omit a flag to answer
-its question interactively (or through piped input); negative flags are not
-supported. For setup without prompts, select all three actions with
-`mamba create my_app --install --git --cli-maker`.
+`mamba create` asks about dependency installation (Enter means yes) and Git
+initialization (Enter means no), in that order, before creating the project.
+`--install` and `--git` answer their respective questions with yes. Both flags
+are positive-only: omit a flag to answer its question interactively (or through
+piped input); negative flags are not supported. For setup without prompts,
+select both actions with `mamba create my_app --install --git`.
 
 After collecting the answers, it writes the project, runs `dart pub get` only
-if installation was accepted, installs `mamba-framework` for generic agents
-and Claude, and runs `git init` only if requested. Skill installation uses
+if installation was accepted, always installs `mamba-framework` for generic
+agents and Claude, and runs `git init` only if requested. Skill installation uses
 `dart run skills@ get -p mamba --skill mamba-framework --agent generic` and
-the equivalent `--agent claude` command, adding `--skill mamba-cli-maker` only
-when selected. Skills are installed even if dependency installation is declined;
-this is not an offline mode. Closed setup input fails rather than accepting
-defaults. Set the optional `--description` option to provide a short
+the equivalent `--agent claude` command. Skills are installed even if dependency
+installation is declined; this is not an offline mode. Closed setup input fails
+rather than accepting defaults. Set the optional `--description` option to provide a short
 description; if omitted, it defaults to `This is a CLI app` without prompting.
 The generated command file still needs to be registered in the
-application's command list. `--group` generates an empty `GroupCommand` for
-nesting child commands. `mamba binary <name>` creates another executable in
-`bin/`, while `mamba test <name>` creates a grouped test suite for the matching
-`lib/<name>.dart` command. Pass `--test` to `mamba command` to create the
+application's command list. An action scaffold such as `mamba command greet`
+declares a required positional `value` and retains its private handle `_value`.
+Its `run` method trims the supplied value, throws
+`MambaException('Value must not be blank.')` for empty or whitespace-only input,
+and otherwise returns `'Completed greet: $value.'`. Once registered, run it with
+`dart run bin/my_app.dart greet "example"` to get `Completed greet: example.`.
+Omitting `value` is a parser failure; a supplied blank value fails during `run`.
+`--group` instead generates an empty `GroupCommand` for nesting child commands:
+it shows help and has no required `value`. `mamba binary <name>` creates another
+executable in `bin/`, while `mamba test <name>` creates a grouped test suite for
+the matching `lib/<name>.dart` command. Pass `--test` to `mamba command` to create the
 matching suite at the same time:
 
 ```sh
@@ -102,10 +105,15 @@ mamba test role lib/admin.dart --append
 ```
 
 Appended commands and suites share mirrored files: `lib/admin.dart` maps to
-`test/admin_test.dart`. Generated tests call `Executor.fake()` and check help
-and rejection of an undeclared input, so the starter suite works for both
-`Command` and `GroupCommand`. Add a valid invocation and assertions about the
-command's output or effects: the starter tests do not execute its `run` method.
+`test/admin_test.dart`. Generated tests use `Executor.fake()`. For an action,
+`mamba command greet --test` checks help and parser rejection, plus live success
+with trimmed output and run-phase validation of empty or whitespace-only values
+for the known generated skeleton. Group scaffolds keep generic help and
+parser-rejection smoke tests, with no invented required positional.
+Standalone `mamba test` also generates only generic help/parser smoke tests: it
+cannot infer a custom command's behavior. Add real behavior tests with valid
+invocations and assertions about output, effects, and command-specific failures.
+Update the scaffold's behavior tests as you customize its implementation.
 Run `mamba --help`, `mamba command --help`, or `mamba test --help` for all
 scaffolding options.
 
@@ -155,8 +163,8 @@ safe source/test append handling; this does not resolve dependencies or prove
 that a package compiles. Unsafe append structures, syntax errors, and
 conflicting top-level names are rejected. Only the new class/service generators
 also format in-process with `dart_style` and run no subprocesses. Existing
-generators keep their CLI interfaces, naming, templates, output locations, and
-formatter behavior, including `dart format` subprocesses. See the
+generators keep their CLI interfaces, naming, output locations, and formatter
+behavior, including `dart format` subprocesses. See the
 [scaffolding guide](https://mamba-docs.onrender.com/guides/getting-started/#scaffold-classes-and-services)
 for placement and append details, or run `mamba class --help` and
 `mamba service --help`.

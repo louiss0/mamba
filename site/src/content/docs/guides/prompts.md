@@ -57,7 +57,7 @@ Future<bool> confirmDeployment(CliIO io) => Confirm(
 In Clix 1.2, `y` and `yes` (case-insensitive, after trimming) mean yes; an empty
 line uses the configured default. Other answers mean no rather than retrying.
 Use a default of `false` for a potentially destructive action. Mamba's setup
-prompts default to install yes, Git no, and optional CLI-design skill no.
+prompts default to install yes and Git no.
 
 ## Line-based selection and directory browsing
 
