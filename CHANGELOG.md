@@ -2,11 +2,9 @@
 
 ## 1.0.0
 
-Unreleased release-note draft. The package and scaffolding executable are versioned 1.0.0.
+First stable release. The package and scaffolding executable are versioned 1.0.0.
 
-Changes since 0.18.0 are listed below. For upgrades from older prereleases,
-see [MIGRATION.md](MIGRATION.md), including the 0.18.0 `ValueOf` migration and
-0.17.0 Terminice-to-Clix migration.
+Changes since 0.18.0 are listed below.
 
 ### Breaking
 
