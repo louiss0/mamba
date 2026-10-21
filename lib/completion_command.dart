@@ -60,11 +60,8 @@ class CompletionCommand extends Command {
   ///
   /// A null [createFile] writes directly to a required destination path. The
   /// script is generated before writing; parent directories are not created.
-  new({
-    CompletionFileWriter? createFile,
-    super.longDescription,
-    super.aliases,
-  }) : createFile = createFile ?? _writeToFile,
+  new({CompletionFileWriter? createFile, super.longDescription, super.aliases})
+    : createFile = createFile ?? _writeToFile,
       super(
         mandatoryPositionals: [shellInput],
         discretionaryPositionals: [pathInput],
@@ -137,6 +134,7 @@ class CompletionCommand extends Command {
   /// The retained optional destination, required by the default filesystem writer.
   static final DiscretionaryPositional<String?> pathInput =
       NormalPositional.optional('path');
+
   /// Opts into staged replacement for the built-in filesystem writer only.
   static const BooleanFlag forceInput = BooleanFlag(
     'force',
@@ -178,10 +176,9 @@ class CompletionCommand extends Command {
       4,
       (_) => random.nextInt(0x100000000).toRadixString(16),
     ).join('-');
-    final staged = File(p.join(
-      destination.parent.path,
-      '.${p.basename(path)}.$nonce.tmp',
-    ));
+    final staged = File(
+      p.join(destination.parent.path, '.${p.basename(path)}.$nonce.tmp'),
+    );
     staged.createSync(exclusive: true);
     try {
       staged.writeAsStringSync(contents, flush: true);

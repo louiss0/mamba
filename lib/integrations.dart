@@ -87,14 +87,19 @@ List<String> _positionalValues(RegistryPositional positional) {
   if (positional.valueType == 'int' && min is int && max is int) {
     // BigInt iteration also terminates when max is the largest machine int.
     return [
-      for (var value = BigInt.from(min);
-          value <= BigInt.from(max);
-          value += BigInt.one)
+      for (
+        var value = BigInt.from(min);
+        value <= BigInt.from(max);
+        value += BigInt.one
+      )
         '$value',
     ];
   }
   final step = positional.step;
-  if (positional.valueType == 'double' && min != null && max != null && step != null) {
+  if (positional.valueType == 'double' &&
+      min != null &&
+      max != null &&
+      step != null) {
     return _steppedDoubleValues(min.toDouble(), max.toDouble(), step);
   }
   return _separateStringChoices(_stringList(positional.choices)).toList();

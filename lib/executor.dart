@@ -17,6 +17,7 @@ final class MambaAliasWarning(
   /// The deprecated spelling used by this explicit command token.
   final String alias,
   List<String> commandPath,
+
   /// The zero-based index of the command token in the original argv list.
   final int tokenIndex,
 ) {

@@ -330,83 +330,166 @@ Parser _typedPositionalParser({
 void main() {
   group('Numeric positionals', () {
     test('all scalar presence forms share conversion and omission rules', () {
-      final requiredInt = IntPositional.required('count', range: (min: -2, max: 2));
-      final optionalDouble = DoublePositional.optional('ratio', range: (min: -1, max: 1));
+      final requiredInt = IntPositional.required(
+        'count',
+        range: (min: -2, max: 2),
+      );
+      final optionalDouble = DoublePositional.optional(
+        'ratio',
+        range: (min: -1, max: 1),
+      );
       final defaultInt = IntPositional.withDefault('count', defaultValue: 2);
-      final supplied = _typedPositionalParser(mandatory: [requiredInt],
-        discretionary: [optionalDouble]).parse(['read', '-2', '-0.5']);
+      final supplied = _typedPositionalParser(
+        mandatory: [requiredInt],
+        discretionary: [optionalDouble],
+      ).parse(['read', '-2', '-0.5']);
       expect(supplied.$2(requiredInt), -2);
       expect(supplied.$2(optionalDouble), -0.5);
-      expect(_typedPositionalParser(discretionary: [optionalDouble])
-        .parse(['read']).$2(optionalDouble), isNull);
-      expect(_typedPositionalParser(discretionary: [defaultInt])
-        .parse(['read']).$2(defaultInt), 2);
-      expect(_typedPositionalParser(discretionary: [defaultInt])
-        .parse(['read', '1']).$2(defaultInt), 1);
+      expect(
+        _typedPositionalParser(discretionary: [optionalDouble])
+            .parse(['read'])
+            .$2(optionalDouble),
+        isNull,
+      );
+      expect(
+        _typedPositionalParser(discretionary: [defaultInt])
+            .parse(['read'])
+            .$2(defaultInt),
+        2,
+      );
+      expect(
+        _typedPositionalParser(discretionary: [defaultInt])
+            .parse(['read', '1'])
+            .$2(defaultInt),
+        1,
+      );
     });
 
-    test('all repeated forms are typed, optional or defaulted immutable lists', () {
-      final optionalInts = RepeatedIntPositional.optional('counts', max: 2);
-      final defaultInts = RepeatedIntPositional.withDefault('counts', max: 2,
-        defaultValue: [1, 2]);
-      final optionalDoubles = RepeatedDoublePositional.optional('ratios', max: 2);
-      final requiredInts = RepeatedIntPositional.required('counts', max: 2);
-      final requiredDoubles = RepeatedDoublePositional.required('ratios', max: 2);
-      for (final input in <DiscretionaryPositional<Object?>>[optionalInts, optionalDoubles]) {
-        expect(_typedPositionalParser(discretionary: [input])
-          .parse(['read']).$2(input), isNull);
-      }
-      expect(_typedPositionalParser(discretionary: [optionalInts])
-        .parse(['read', '-1', '2']).$2(optionalInts), [-1, 2]);
-      expect(_typedPositionalParser(discretionary: [optionalDoubles])
-        .parse(['read', '-0.5', '1']).$2(optionalDoubles), [-0.5, 1.0]);
-      final defaults = _typedPositionalParser(discretionary: [defaultInts])
-        .parse(['read']).$2(defaultInts);
-      expect(defaults, [1, 2]);
-      expect(() => defaults.clear(), throwsUnsupportedError);
-      expect(_typedPositionalParser(discretionary: [defaultInts])
-        .parse(['read', '3']).$2(defaultInts), [3]);
-      expect(_typedPositionalParser(mandatory: [requiredInts])
-        .parse(['read', '1']).$2(requiredInts), [1]);
-      expect(_typedPositionalParser(mandatory: [requiredDoubles])
-        .parse(['read', '0.5']).$2(requiredDoubles), [0.5]);
-    });
-    test('repeated numeric families have independent token and value bounds', () {
-      const counts = RepeatedIntPositional('counts', max: 3,
-        range: (min: 1, max: 5), unique: true);
-      final end = DoublePositional.required('end', range: (min: 0, max: 1));
-      final result = _typedPositionalParser(mandatory: [counts, end])
-          .parse(['read', '2', '3', '0.5']);
-      final List<int> values = result.$2(counts);
-      expect(values, [2, 3]);
-      expect(counts.max, 3);
-      expect(counts.range?.max, 5);
-      expect(result.$2(end), 0.5);
-      expect(() => values.add(4), throwsUnsupportedError);
-      final ratios = RepeatedDoublePositional.withDefault('ratios', max: 3,
-        range: (min: 0, max: 1), step: 0.25, defaultValue: [0.25, 0.5]);
-      final defaults = _typedPositionalParser(discretionary: [ratios])
-          .parse(['read']).$2(ratios);
-      expect(defaults, [0.25, 0.5]);
-      expect(() => defaults.clear(), throwsUnsupportedError);
-    });
+    test(
+      'all repeated forms are typed, optional or defaulted immutable lists',
+      () {
+        final optionalInts = RepeatedIntPositional.optional('counts', max: 2);
+        final defaultInts = RepeatedIntPositional.withDefault(
+          'counts',
+          max: 2,
+          defaultValue: [1, 2],
+        );
+        final optionalDoubles = RepeatedDoublePositional.optional(
+          'ratios',
+          max: 2,
+        );
+        final requiredInts = RepeatedIntPositional.required('counts', max: 2);
+        final requiredDoubles = RepeatedDoublePositional.required(
+          'ratios',
+          max: 2,
+        );
+        for (final input in <DiscretionaryPositional<Object?>>[
+          optionalInts,
+          optionalDoubles,
+        ]) {
+          expect(
+            _typedPositionalParser(discretionary: [input])
+                .parse(['read'])
+                .$2(input),
+            isNull,
+          );
+        }
+        expect(
+          _typedPositionalParser(discretionary: [optionalInts])
+              .parse(['read', '-1', '2'])
+              .$2(optionalInts),
+          [-1, 2],
+        );
+        expect(
+          _typedPositionalParser(discretionary: [optionalDoubles])
+              .parse(['read', '-0.5', '1'])
+              .$2(optionalDoubles),
+          [-0.5, 1.0],
+        );
+        final defaults = _typedPositionalParser(discretionary: [defaultInts])
+            .parse(['read'])
+            .$2(defaultInts);
+        expect(defaults, [1, 2]);
+        expect(() => defaults.clear(), throwsUnsupportedError);
+        expect(
+          _typedPositionalParser(discretionary: [defaultInts])
+              .parse(['read', '3'])
+              .$2(defaultInts),
+          [3],
+        );
+        expect(
+          _typedPositionalParser(mandatory: [requiredInts])
+              .parse(['read', '1'])
+              .$2(requiredInts),
+          [1],
+        );
+        expect(
+          _typedPositionalParser(mandatory: [requiredDoubles])
+              .parse(['read', '0.5'])
+              .$2(requiredDoubles),
+          [0.5],
+        );
+      },
+    );
+    test(
+      'repeated numeric families have independent token and value bounds',
+      () {
+        const counts = RepeatedIntPositional(
+          'counts',
+          max: 3,
+          range: (min: 1, max: 5),
+          unique: true,
+        );
+        final end = DoublePositional.required('end', range: (min: 0, max: 1));
+        final result = _typedPositionalParser(mandatory: [counts, end])
+            .parse(['read', '2', '3', '0.5']);
+        final List<int> values = result.$2(counts);
+        expect(values, [2, 3]);
+        expect(counts.max, 3);
+        expect(counts.range?.max, 5);
+        expect(result.$2(end), 0.5);
+        expect(() => values.add(4), throwsUnsupportedError);
+        final ratios = RepeatedDoublePositional.withDefault(
+          'ratios',
+          max: 3,
+          range: (min: 0, max: 1),
+          step: 0.25,
+          defaultValue: [0.25, 0.5],
+        );
+        final defaults = _typedPositionalParser(discretionary: [ratios])
+            .parse(['read'])
+            .$2(ratios);
+        expect(defaults, [0.25, 0.5]);
+        expect(() => defaults.clear(), throwsUnsupportedError);
+      },
+    );
     test('integer and decimal forms preserve omission and typed defaults', () {
       final optional = IntPositional.optional('count');
-      final defaulted = DoublePositional.withDefault('ratio',
-        defaultValue: 0.5, range: (min: 0, max: 1), step: 0.25);
-      final result = _typedPositionalParser(discretionary: [optional, defaulted])
-          .parse(['read']);
+      final defaulted = DoublePositional.withDefault(
+        'ratio',
+        defaultValue: 0.5,
+        range: (min: 0, max: 1),
+        step: 0.25,
+      );
+      final result = _typedPositionalParser(
+        discretionary: [optional, defaulted],
+      ).parse(['read']);
       final int? count = result.$2(optional);
       final double ratio = result.$2(defaulted);
       expect(count, isNull);
       expect(ratio, 0.5);
       const required = DoublePositional('ratio');
-      expect(_typedPositionalParser(mandatory: [required])
-          .parse(['read', '1.25']).$2(required), 1.25);
+      expect(
+        _typedPositionalParser(mandatory: [required])
+            .parse(['read', '1.25'])
+            .$2(required),
+        1.25,
+      );
     });
     test('required integers are typed retained handles', () {
       const count = IntPositional('count', range: (min: 1, max: 4));
-      final result = _typedPositionalParser(mandatory: [count]).parse(['read', '3']);
+      final result = _typedPositionalParser(mandatory: [count])
+          .parse(['read', '3']);
       final int value = result.$2(count);
       expect(value, 3);
     });
@@ -2648,7 +2731,10 @@ void main() {
 
     test('repeatable option factories append immutable typed values', () {
       final optional = RepeatableStringOption('tag');
-      final required = RepeatableIntOption.required('port', range: (min: 1, max: 10));
+      final required = RepeatableIntOption.required(
+        'port',
+        range: (min: 1, max: 10),
+      );
       final defaulted = RepeatableDoubleOption.withDefault(
         'ratio',
         defaultValue: [1.0],
@@ -2788,7 +2874,10 @@ void main() {
           'default-weight',
           defaultValue: [1],
         );
-        final optionalInt = RepeatableIntOption('port', range: (min: 1, max: 10));
+        final optionalInt = RepeatableIntOption(
+          'port',
+          range: (min: 1, max: 10),
+        );
         final optionalDouble = RepeatableDoubleOption(
           'weight',
           range: (min: 0, max: 2),
@@ -2811,9 +2900,16 @@ void main() {
         final port = PairIntOption('port');
         final optional = PairedOptions<Object>([host, port]);
         final required = PairedOptions<Object>.required([host, port]);
-        final ratio = PairDoubleOption('ratio', range: (min: 0, max: 1), step: 0.1);
+        final ratio = PairDoubleOption(
+          'ratio',
+          range: (min: 0, max: 1),
+          step: 0.1,
+        );
         final tags = RepeatablePairStringOption('tag');
-        final ports = RepeatablePairIntOption('ports', range: (min: 1, max: 10));
+        final ports = RepeatablePairIntOption(
+          'ports',
+          range: (min: 1, max: 10),
+        );
         final ratios = RepeatablePairDoubleOption(
           'ratios',
           range: (min: 0, max: 2),

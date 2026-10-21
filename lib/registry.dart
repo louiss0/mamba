@@ -231,7 +231,8 @@ RegistryValueKind valueKindOf(InputDefinition input) {
   if (input is AccessorIntOption || input is NumericValueRangeValidated<int>) {
     return RegistryValueKind.integer;
   }
-  if (input is AccessorDoubleOption || input is NumericValueRangeValidated<double>) {
+  if (input is AccessorDoubleOption ||
+      input is NumericValueRangeValidated<double>) {
     return RegistryValueKind.decimal;
   }
   return RegistryValueKind.string;
@@ -1031,8 +1032,10 @@ final class CommandRegistry {
       final short = _shortOf(input);
       if (short == null) continue;
       if (RegExp(r'^[0-9]$').hasMatch(short) &&
-          [...mandatoryPositionals, ...discretionaryPositionals]
-              .any((positional) => positional is NumericValueRangeValidated)) {
+          [
+            ...mandatoryPositionals,
+            ...discretionaryPositionals,
+          ].any((positional) => positional is NumericValueRangeValidated)) {
         throw MambaRegistryError(
           'Digit short alias -$short conflicts with numeric positionals in $name.',
         );
@@ -1634,7 +1637,9 @@ final class CommandRegistry {
             (range?.max != null && !range!.max!.isFinite)) {
           throw MambaRegistryError('Bounds must be finite for ${input.name}.');
         }
-        if (range?.min != null && range?.max != null && range!.min! > range.max!) {
+        if (range?.min != null &&
+            range?.max != null &&
+            range!.min! > range.max!) {
           throw MambaRegistryError(
             'Minimum must not exceed maximum for ${input.name}.',
           );
@@ -1662,7 +1667,8 @@ final class CommandRegistry {
         final defaults = defaulted.defaultValue is List
             ? defaulted.defaultValue as List
             : [defaulted.defaultValue];
-        if ((input is PathValidated || input is UrlValidated ||
+        if ((input is PathValidated ||
+                input is UrlValidated ||
                 input is NumericValueRangeValidated) &&
             ((input is RepeatableOptionDefinition && input.unique) ||
                 (input is PositionalUniqueness &&

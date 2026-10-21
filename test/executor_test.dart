@@ -88,10 +88,17 @@ final class Persistent extends GroupCommand with PersistentHookRunner {
 }
 
 final class NumericReadCommand extends Command {
-  new() : super(mandatoryPositionals: [counts, ratio],
-    discretionaryPositionals: [scale]);
+  new()
+    : super(
+        mandatoryPositionals: [counts, ratio],
+        discretionaryPositionals: [scale],
+      );
   static const counts = RepeatedIntPositional('counts', max: 3);
-  static const ratio = DoublePositional('ratio', range: (min: -1, max: 1), step: 0.5);
+  static const ratio = DoublePositional(
+    'ratio',
+    range: (min: -1, max: 1),
+    step: 0.5,
+  );
   static final scale = IntPositional.withDefault('scale', defaultValue: 2);
   @override
   String get name => 'numbers';
@@ -99,7 +106,7 @@ final class NumericReadCommand extends Command {
   String get shortDescription => 'Read numeric positionals.';
   @override
   String run(ValueOf valueOf, List<String> args) =>
-    '${valueOf(counts)}:${valueOf(ratio)}:${valueOf(scale)}:$args';
+      '${valueOf(counts)}:${valueOf(ratio)}:${valueOf(scale)}:$args';
 }
 
 final _contextValue = MambaContextKey<String>();
@@ -1865,15 +1872,27 @@ void main() {
     test('URL conversion failures retain parse metadata without leaking URL text', () async {
       final endpoint = UrlOption('endpoint', allowedSchemes: ['https']);
       const userInfo = 'test-user:test-password';
-      final result = await Executor('tool', 'Tool.', '1.0.0', [
-        TestCommand('run', 'Run.', options: [endpoint]),
-      ]).fake().execute(['run', '--endpoint=http://$userInfo@example.com/private?token=test-token']);
+      final result =
+          await Executor('tool', 'Tool.', '1.0.0', [
+            TestCommand('run', 'Run.', options: [endpoint]),
+          ]).fake().execute([
+            'run',
+            '--endpoint=http://$userInfo@example.com/private?token=test-token',
+          ]);
       expect(
         result,
         isA<MambaFailureResult>()
-            .having((value) => value.error.phase, 'phase', MambaExecutionPhase.parse)
+            .having(
+              (value) => value.error.phase,
+              'phase',
+              MambaExecutionPhase.parse,
+            )
             .having((value) => value.error.commandPath, 'path', ['tool', 'run'])
-            .having((value) => value.error.exception.message, 'message', 'Invalid URL for --endpoint.')
+            .having(
+              (value) => value.error.exception.message,
+              'message',
+              'Invalid URL for --endpoint.',
+            )
             .having((value) => value.error.exception.exitCode, 'exit code', 1),
       );
     });

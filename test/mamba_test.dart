@@ -64,8 +64,11 @@ void main() {
       const ratio = DoublePositional('ratio');
       const counts = RepeatedIntPositional('counts', max: 2);
       const ratios = RepeatedDoublePositional('ratios', max: 2);
-      final registry = CommandRegistry.create('tool', 'Tool.',
-        mandatoryPositionals: [count, ratio, counts, ratios]);
+      final registry = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        mandatoryPositionals: [count, ratio, counts, ratios],
+      );
       final result = Parser(registry).parse(['1', '0.5', '2', '0.75']);
       expect(result.$2(count), 1);
       expect(result.$2(ratio), 0.5);

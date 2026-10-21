@@ -325,7 +325,10 @@ foreach (\$case in @(
           DoubleOption('tiny', range: (min: 1e-7, max: 3e-7), step: 1e-7),
           ['0.0000001', '0.0000002', '0.0000003'],
         ),
-        (DoubleOption('shifted', range: (min: 1, max: 1.0000002), step: 1e-7), ['1.0']),
+        (
+          DoubleOption('shifted', range: (min: 1, max: 1.0000002), step: 1e-7),
+          ['1.0'],
+        ),
         (
           DoubleOption('signed', range: (min: -0.3, max: 0), step: 0.1),
           ['-0.3', '-0.2', '-0.1', '0.0'],
