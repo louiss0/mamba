@@ -1,18 +1,18 @@
 ## Agent skills
 
-Public-facing documentation lives in `site/`; internal task and agent documentation lives in `docs/`.
+Public-facing documentation lives in `site/`; internal task and agent documentation lives in `doc/`.
 
 ### Issue tracker
 
-Issues and specs live as Markdown under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+Issues and specs live as Markdown under `.scratch/<feature-slug>/`. See `doc/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Use the canonical labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+Use the canonical labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `doc/agents/triage-labels.md`.
 
 ### Domain docs
 
-Use the single-context layout: root `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
+Use the single-context layout: root `CONTEXT.md` and `doc/adr/`. See `doc/agents/domain.md`.
 
 ## Test organization
 
