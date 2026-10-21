@@ -979,7 +979,7 @@ void main() {
           _scaffoldFailure(
             'class',
             allOf(
-              contains('Cannot create'),
+              contains('Creation failed'),
               contains('test${Platform.pathSeparator}src'),
             ),
           ),
@@ -1369,7 +1369,7 @@ void main() {
           _scaffoldFailure(
             'class',
             allOf(
-              contains('Cannot create'),
+              contains('Creation failed'),
               contains('test${Platform.pathSeparator}src'),
             ),
           ),
