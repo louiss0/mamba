@@ -2670,10 +2670,14 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         reason: 'generated suite does not analyze:\n${analysis.stdout}',
       );
 
+      // The expanded reporter can coalesce concurrent suites' test names.
+      // Run serially so every behavior asserted below is visible in stdout.
       final run = Process.runSync('dart', [
         'test',
         '--reporter',
         'expanded',
+        '--concurrency',
+        '1',
         'test',
       ], workingDirectory: directory.path);
       expect(
