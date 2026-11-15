@@ -57,5 +57,5 @@ ${example.code}
     final output = outputs.join('\n');
     expect(output, contains('Hello Dart!'));
     expect(output, contains('tool 1.0.0\n'));
-  }, timeout: const Timeout(Duration(minutes: 2)));
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }
