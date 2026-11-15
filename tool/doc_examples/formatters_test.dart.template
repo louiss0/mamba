@@ -16,8 +16,11 @@ void main() {
   });
   test('branded formatter delegates the default rendering', () {
     final registry = CommandRegistry.create('tool', 'Tool.');
+    final defaultFormatter = MambaHelpFormatter(
+      presentation: HelpPresentation(color: false, width: 72),
+    );
     expect(BrandedHelpFormatter().format(registry),
-      'My CLI\n${MambaHelpFormatter().format(registry)}');
+      'My CLI\n${defaultFormatter.format(registry)}');
     final buffer = StringBuffer();
     BrandedHelpFormatter().formatLongDescription(buffer, 'Long help.');
     expect(buffer.toString(), contains('Long help.'));
