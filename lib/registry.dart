@@ -201,7 +201,7 @@ enum RegistryValueKind {
   /// An exact offered enum spelling.
   choice('choice'),
 
-  /// An unchanged, extension-bearing file path.
+  /// An unchanged lexical file path.
   file('file'),
 
   /// An unchanged, separator-terminated folder path.

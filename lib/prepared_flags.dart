@@ -27,8 +27,8 @@ abstract final class MambaPreparedFlags {
 /// Each call creates a new declaration identity. Use the ordinary option
 /// factories for required, defaulted, or repeated declarations.
 abstract final class MambaPreparedOptions {
-  /// Declares `--file` / `-f`, with optional Carapace suffix filters.
-  /// Each filter requires a leading dot, such as `.txt`, validated at registration.
+  /// Declares `--file` / `-f`, with optional literal file suffix restrictions and Carapace filters.
+  /// Each suffix requires a leading dot, such as `.txt`, validated at registration.
   static FilePathOption file({List<String> suffixes = const []}) =>
       FilePathOption(
         'file',

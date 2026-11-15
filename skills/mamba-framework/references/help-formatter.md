@@ -118,8 +118,8 @@ Check every family used by the application:
   required/optional/defaulted leaves.
 - **Visibility and safe display:** hidden declarations stay out of help while
   remaining parseable; URL defaults remain redacted rather than exposing
-  `.original` or `.uri` secrets. File suffix hints are completion metadata,
-  not an advertised restriction on manually supplied extensions.
+  `.original` or `.uri` secrets; declared file `suffixes` restrictions remain
+  accurate when shown.
 - **Intrinsic controls:** help/version come from `Parser.controlFlags`, not the
   registry's ordinary declared flags. A replacement must account for them.
 

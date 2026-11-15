@@ -195,8 +195,9 @@ original strings, not normalized paths or equivalent URI spellings. Parsed
 lists remain immutable.
 
 Every file form accepts `suffixes`, including repeated/optional/defaulted
-forms. These filter Carapace suggestions only, not accepted values or defaults;
-see [File suffix hints](options.md#file-suffix-hints).
+forms. Nonempty suffixes restrict accepted filenames and defaults as literal,
+case-sensitive endings and filter Carapace suggestions; see
+[File suffixes](options.md#file-suffixes).
 
 ```dart
 final class UploadCommand extends Command {
@@ -234,9 +235,10 @@ final class UploadCommand extends Command {
 }
 ```
 
-For `upload one.json two.txt https://example.com/upload`, the repeated source
-reserves the final mandatory destination token. `two.txt` is accepted despite
-the `.json` completion hint. The folder defaults to `./cache/`; the URL remains
+For `upload one.json two.json https://example.com/upload`, the repeated source
+reserves the final mandatory destination token. Non-`.json` sources such as
+`two.txt` or `one.JSON` are rejected by the `.json` suffix restriction without
+moving to a later positional. The folder defaults to `./cache/`; the URL remains
 a typed value, and the example displays only its host. To supply the optional
 folder in this layout, first fill all three source slots: repeated allocation
 reserves mandatory suffixes, not discretionary ones, and never backtracks on

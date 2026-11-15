@@ -276,8 +276,10 @@ one accepted shape and every user-visible rejection rule configured by the
 command. For typed file/folder/URL inputs, cover the relevant lexical rejection
 rules, exact-text preservation, nullable/defaulted reads, and repeated capacity,
 uniqueness, order, and default replacement. Path parsing must not require a
-real file or folder. Suffixes filter completions only: include an otherwise
-valid different-extension value when this distinction matters. Use real
+real file or folder. Nonempty `suffixes` restrict accepted filenames and
+defaults case-sensitively: include an otherwise valid non-matching or
+different-case suffix when testing suffix-restricted files, and an extensionless
+filename when testing unrestricted files. Use real
 `UrlValue.parse` values for defaults and assert intentional safe output rather
 than accidentally publishing raw credentials or query secrets.
 

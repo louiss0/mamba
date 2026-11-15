@@ -10,13 +10,25 @@ import 'skill_context.dart' as state;
 void main() {
   group('acme', () {
     group('upload', () {
-      test('reserves the destination and treats suffixes as completion hints', () async {
+      test('reserves the destination and enforces declared file suffixes', () async {
+        final result = await Executor('acme', 'Upload tools.', '1.0.0', [
+          positionals.UploadCommand(),
+        ]).fake().execute(['upload', 'one.json', 'two.json', 'https://example.com/upload']);
+        expect(result, isA<MambaSuccessResult>()
+          .having((value) => value.exitCode, 'exit code', 0)
+          .having((value) => value.output, 'output', 'one.json,two.json -> example.com (./cache/)'));
+      });
+
+      test('rejects a source that does not match the declared suffixes', () async {
         final result = await Executor('acme', 'Upload tools.', '1.0.0', [
           positionals.UploadCommand(),
         ]).fake().execute(['upload', 'one.json', 'two.txt', 'https://example.com/upload']);
-        expect(result, isA<MambaSuccessResult>()
-          .having((value) => value.exitCode, 'exit code', 0)
-          .having((value) => value.output, 'output', 'one.json,two.txt -> example.com (./cache/)'));
+        expect(result, isA<MambaFailureResult>()
+          .having((value) => value.exitCode, 'exit code', 1)
+          .having((value) => value.message, 'message', 'Invalid path for source.')
+          .having((value) => value.output, 'output', isNull)
+          .having((value) => value.error.phase, 'phase', MambaExecutionPhase.parse)
+          .having((value) => value.error.commandPath, 'path', ['acme', 'upload']));
       });
 
       test('reads an explicit folder after a full repeated source list', () async {
@@ -47,10 +59,10 @@ void main() {
       test('uses the typed default URL without displaying the raw value', () async {
         final result = await Executor('acme', 'Publishing tools.', '1.0.0', [
           options.PublishCommand(),
-        ]).fake().execute(['publish', '--source', './report.txt']);
+        ]).fake().execute(['publish', '--source', './report.json']);
         expect(result, isA<MambaSuccessResult>()
           .having((value) => value.exitCode, 'exit code', 0)
-          .having((value) => value.output, 'output', './report.txt -> example.com (0 mirrors)'));
+          .having((value) => value.output, 'output', './report.json -> example.com (0 mirrors)'));
       });
 
       test('keeps distinct URL spellings and displays only the host', () async {
@@ -105,11 +117,11 @@ void main() {
       test('reads the registered prepared handles through their short aliases', () async {
         final result = await Executor('acme', 'Inspection tools.', '1.0.0', [
           options.InspectCommand(),
-        ]).fake().execute(['inspect', '-f', './report.txt', '-F', './folder/',
+        ]).fake().execute(['inspect', '-f', './report.json', '-F', './folder/',
           '-u', 'https://example.com/path']);
         expect(result, isA<MambaSuccessResult>()
           .having((value) => value.exitCode, 'exit code', 0)
-          .having((value) => value.output, 'output', './report.txt | ./folder/ | example.com'));
+          .having((value) => value.output, 'output', './report.json | ./folder/ | example.com'));
       });
     });
 
@@ -120,7 +132,7 @@ void main() {
       expect(state.context.get(MambaContextKey<String>()), isNull);
     });
 
-    test('completion metadata preserves file hints and redacts URL defaults', () {
+    test('completion metadata preserves file suffixes and redacts URL defaults', () {
       final record = CommandRegistry.create('acme', 'Publishing tools.', commands: [
         options.PublishCommand(), positionals.UploadCommand(), options.InspectCommand(),
       ]).toRecord();

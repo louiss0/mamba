@@ -325,10 +325,11 @@ lexical validation metadata, not a user-provided `regex` parameter.
 
 ### Path and URL validation
 
-- File paths require a final filename with a nonempty stem and extension:
-  `report.txt` is accepted, `README` and `.env` are not. A dot in a directory
-  name does not supply a file extension. Use `StringOption` with an appropriate
-  regex if the application's accepted input differs from these rules.
+- File paths require a nonempty final filename other than `.` or `..`:
+  `report.txt`, `README`, and `.env` are accepted when no `suffixes` are
+  declared, while `.`, `..`, and trailing-separator paths are not. Use
+  `StringOption` with an appropriate regex if the application's accepted input
+  differs from these rules.
 - Folder paths require a trailing separator: `/` for POSIX, `/` or `\` for
   Windows. Paths retain exact text with no filesystem existence/access check,
   normalization, quote stripping, or home/environment expansion. Creating,
@@ -354,18 +355,19 @@ supplied values. Constraints apply to whole assigned tokens; declarations are
 metadata, not validation callbacks. Quote paths/URLs as required by the shell:
 Mamba receives tokens after shell splitting and expansion.
 
-### File suffix hints
+### File suffixes
 
 Every scalar/repeatable file form accepts a retained `suffixes` list.
-An empty list offers all files. Each suffix must begin with a dot followed by
+An empty list accepts all lexical filenames, including extensionless ones, and
+offers all files in completions. Each suffix must begin with a dot followed by
 at least one character, with ASCII letters, digits, dots, underscores, plus,
 or minus thereafter: `.json` and `.tar.gz`, not `json` or `go.mod`.
 Invalid suffixes fail registration. Prefer const lists and do not mutate
 configuration after registration.
 
-Suffixes only filter completion suggestions: they do not reject manually
-supplied values or defaults with another extension. Use explicit application
-validation when extensions are a business requirement. See
+Nonempty suffixes restrict manually supplied values and configured defaults as
+literal, case-sensitive filename endings on every platform, in addition to
+filtering completion suggestions. They never change token allocation. See
 [Completions](completion-commands.md#typed-path-and-url-completions) for dynamic
 Carapace actions and native-shell limits.
 

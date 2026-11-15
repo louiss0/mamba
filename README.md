@@ -329,8 +329,8 @@ fails.
 ### Filesystem paths and hosted URLs
 
 Use `FilePathOption('file')` for a file path read as `String?`, or
-`FilePathOption.required('file')` for `String`. A file needs a nonempty filename
-stem and extension (`report.txt`, not `README` or `.env`). Use `FolderPathOption`
+`FilePathOption.required('file')` for `String`. A file needs a nonempty final
+filename other than `.` or `..`; unconstrained `README` and `.env` are valid. Use `FolderPathOption`
 for folders ending in `/` (or `\` for Windows paths). The path is preserved exactly, with
 no existence check, normalization, quote stripping or home/environment expansion.
 Windows drive prefixes and leading backslashes select Windows syntax; otherwise
@@ -368,11 +368,13 @@ lists, default replacement, and optional exact-text `unique` checks.
 
 All file option and positional forms retain the supplied `suffixes` list,
 for example `suffixes: ['.txt', '.tar.gz']`. Their constructors can be `const`.
-An empty list offers all files. **Every suffix must start with a dot**, followed
+An empty list accepts all lexical filenames, including extensionless ones, and
+offers all files in completions. **Every suffix must start with a dot**, followed
 by at least one character: use `.txt`, `.mod`, or `.tar.gz`, not `txt` or `go.mod`.
 The remaining characters must be ASCII letters, digits, dots, underscores, plus
-or minus. Invalid suffixes are rejected at registration. **They filter completion suggestions only**, not
-manually supplied values or defaults. Carapace emits `$files([.txt, .tar.gz])`,
+or minus. Invalid suffixes are rejected at registration. **Nonempty suffixes
+restrict parsing and defaults as literal, case-sensitive filename endings, and
+filter completion suggestions**; they never change token allocation. Carapace emits `$files([.txt, .tar.gz])`,
 with the required bracketed array syntax, or `$files` without filters. Folders
 use `$directories`; URLs use `$carapace.net.http.Urls`. URL discovery is an HTTP
 host/port editing aid, not complete validation or discovery for every accepted

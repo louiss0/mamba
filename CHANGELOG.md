@@ -74,9 +74,11 @@ Changes since 0.18.0 are listed below.
   Repeated values are immutable and support exact-text uniqueness.
 - Add `MambaPreparedOptions.file()`, `.folder()`, and `.url()` alongside prepared
   flags, using short aliases `-f`, `-F`, and `-u`.
-- Add completion-only `suffixes` arrays to every file option/positional form;
-  require a leading dot and a nonempty suffix, such as `.txt` or `.tar.gz`, and
-  emit the upstream `$files([.txt, .md])` syntax. File/folder/URL actions also
+- Add literal, case-sensitive `suffixes` arrays to every file option/positional
+  form; require a leading dot and a nonempty suffix, such as `.txt` or
+  `.tar.gz`, restrict accepted filenames and defaults when nonempty, allow
+  extensionless filenames when empty, and emit the upstream
+  `$files([.txt, .md])` syntax. File/folder/URL actions also
   apply to manually persistent options, with local overrides taking precedence.
 - Correct Carapace required-argument markers and boolean default string types;
   omit URL defaults from native flag state and regenerate the YAML fixture.
@@ -139,13 +141,12 @@ Changes since 0.18.0 are listed below.
 ### Updated
 
 - Migrate scaffolding, executable fixtures, examples, user documentation, and
-  agent references to direct value readers. See [MIGRATION.md](MIGRATION.md).
+  agent references to direct value readers.
 
 ## 0.17.0
 
 Clix-backed scaffolding components and optional project descriptions. This
-release changes the public terminal toolkit API and component interactions;
-see [MIGRATION.md](MIGRATION.md) for upgrade guidance.
+release changes the public terminal toolkit API and component interactions.
 
 ### Breaking
 
@@ -171,8 +172,7 @@ see [MIGRATION.md](MIGRATION.md) for upgrade guidance.
 
 ## 0.16.0
 
-Framework correctness and expressiveness milestone. See [MIGRATION.md](MIGRATION.md)
-for individual before/after/action guidance and preserved/deferred boundaries.
+Framework correctness and expressiveness milestone.
 
 ### Breaking contracts
 

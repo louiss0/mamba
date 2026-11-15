@@ -71,8 +71,10 @@ Carapace uses declaration metadata for both options and positionals:
 | `folder` | `$directories`. |
 | `url` | `$carapace.net.http.Urls`. |
 
-A file's `suffixes` list is a completion filter, not parse validation. The
-bracketed array in the filtered `$files` action is required. Directory
+A file's nonempty `suffixes` list restricts accepted filenames and defaults
+and filters Carapace completion suggestions; an empty list accepts all lexical
+filenames, including extensionless ones. The bracketed array in the filtered
+`$files` action is required. Directory
 navigation candidates need not be complete file inputs. URL discovery is an
 HTTP host/port editing aid, not full discovery or validation for every accepted
 hosted scheme; raw URL defaults are not exposed as completion candidates.
@@ -145,7 +147,8 @@ values. Offer `choices` directly when present. `defaultValue` is textual,
 `pattern` contains the whole-token validation expression, including path
 patterns. `repeatable == true` pairs with `max` for the positive finite
 maximum, not an exact count. `valueType` identifies the string/choice/file/
-folder/URL kind, `suffixes` carries file-completion filters, and `unique` marks
+folder/URL kind, `suffixes` carries literal case-sensitive file suffix
+restrictions and completion filters, and `unique` marks
 exact-text duplicate rejection for repeated typed paths/URLs. URL defaults
 are redacted display text, not raw values.
 
@@ -169,8 +172,9 @@ file/folder families for application paths; generic `path` is advanced metadata:
   and redacted URLs, not a lossless value serialization;
 - retain `pattern` for whole-token string/path validation;
 - use `min`, `max`, and `step` for bounded numeric candidates; and
-- use `suffixes` only for file-completion filtering (empty means unfiltered
-  files, null means another kind), with dynamic actions as described above.
+- use `suffixes` for literal case-sensitive file suffix restrictions and
+  completion filtering (empty means unrestricted files, null means another kind),
+  with dynamic actions as described above.
 
 `pairedOptions` names every member of the same all-or-nothing paired group.
 
