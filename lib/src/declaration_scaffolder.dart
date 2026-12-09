@@ -4,73 +4,11 @@ import 'dart:io';
 import 'package:dart_style/dart_style.dart';
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
+import 'package:mamba/src/input_validation.dart';
 import 'package:mamba/src/scaffold_syntax.dart';
 import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
-
-// Pub excludes these package names, including contextual keywords, while
-// retaining historical exceptions such as async, base, and dynamic.
-// Source: https://github.com/dart-lang/pub/blob/master/lib/src/utils.dart
-const _reservedPackageNames = {
-  'abstract',
-  'as',
-  'assert',
-  'await',
-  'break',
-  'case',
-  'catch',
-  'class',
-  'const',
-  'continue',
-  'covariant',
-  'default',
-  'deferred',
-  'do',
-  'else',
-  'enum',
-  'export',
-  'extends',
-  'external',
-  'false',
-  'final',
-  'finally',
-  'for',
-  'hide',
-  'if',
-  'implements',
-  'import',
-  'in',
-  'inline',
-  'interface',
-  'is',
-  'late',
-  'library',
-  'mixin',
-  'new',
-  'null',
-  'of',
-  'on',
-  'operator',
-  'part',
-  'required',
-  'rethrow',
-  'return',
-  'sealed',
-  'set',
-  'super',
-  'switch',
-  'this',
-  'throw',
-  'true',
-  'try',
-  'type',
-  'var',
-  'void',
-  'while',
-  'with',
-  'yield',
-};
 
 void _writeBytes(File file, List<int> bytes) {
   file.writeAsBytesSync(bytes);
@@ -342,8 +280,7 @@ final class DeclarationScaffolder(
             'name': final String name,
             'environment': {'sdk': final String sdk},
           }
-          when RegExp(r'^[a-zA-Z_][a-zA-Z0-9_]*$').hasMatch(name) &&
-              !_reservedPackageNames.contains(name.toLowerCase())) {
+          when isValidPubPackageName(name)) {
         final constraint = VersionConstraint.parse(sdk);
         if (!constraint.isEmpty &&
             !constraint.allowsAny(VersionRange(max: Version(3, 13, 0)))) {

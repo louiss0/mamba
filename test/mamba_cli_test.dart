@@ -1173,35 +1173,46 @@ void main() {
       }
     });
 
-    test('generated agent instructions explain the new scaffold workflows', () {
-      final directory = tempDirectory();
-      realScaffolding(directory).scaffold(
-        'demo',
-        'Demo.',
-        installDependencies: false,
-        initializeGitRepository: false,
-      );
-      final instructions = File('${directory.path}/demo/AGENTS.md')
-          .readAsStringSync();
+    test(
+      'generated agent instructions describe the test-command-service workflow',
+      () {
+        final directory = tempDirectory();
+        realScaffolding(directory).scaffold(
+          'demo',
+          'Demo.',
+          installDependencies: false,
+          initializeGitRepository: false,
+        );
+        final instructions = File('${directory.path}/demo/AGENTS.md')
+            .readAsStringSync();
 
-      expect(
-        instructions,
-        allOf([
-          contains('mamba class <name>'),
-          contains('mamba service <name>'),
-          contains('--kind'),
-          contains('--directory'),
-          contains('lib/src/services/'),
-          contains('skipped'),
-          contains('Dart 3.13'),
-          isNot(contains('Do not hand-write `lib/` or `test/` Dart files')),
-        ]),
-      );
-      expect(
-        File('${directory.path}/demo/CLAUDE.md').readAsStringSync(),
-        '@AGENTS.md\n',
-      );
-    });
+        expect(
+          instructions,
+          allOf([
+            contains('## When writing new commands'),
+            contains('test -> command -> service'),
+            contains('mamba command <name> --test'),
+            contains('mamba test <name> <file> --append'),
+            contains('Executor.fake().execute'),
+            contains('mamba service <name> --test'),
+            contains('mamba class <name> --test'),
+            contains('Red: write the failing command test'),
+            contains('Green: implement the command'),
+            contains('`dart analyze`, and `dart test`'),
+            contains('examples, smoke tests, and skipped placeholders'),
+            contains('throw `MambaException`'),
+            isNot(contains('## The mamba CLI')),
+            isNot(contains('## What not to do')),
+            isNot(contains('--kind')),
+            isNot(contains('--directory')),
+          ]),
+        );
+        expect(
+          File('${directory.path}/demo/CLAUDE.md').readAsStringSync(),
+          '@AGENTS.md\n',
+        );
+      },
+    );
 
     test(
       'CLI command registry exposes both new scaffolds and their options',
@@ -2068,15 +2079,17 @@ void main() {
     );
     expect(
       File('${projectDirectory.path}/AGENTS.md').readAsStringSync(),
-      allOf(
+      allOf([
         contains('# AGENTS.md'),
-        contains('## The mamba CLI'),
-        contains('## What not to do'),
-        contains(r'mamba command <name> --append <file>'),
+        contains('## When writing new commands'),
+        contains('## Other generators'),
+        contains(r'mamba command <name> <file> --append --test'),
         contains('throw `MambaException`'),
+        isNot(contains('## The mamba CLI')),
+        isNot(contains('## What not to do')),
         isNot(contains('cli-maker')),
         isNot(contains('## CLI design')),
-      ),
+      ]),
     );
     expect(
       File('${projectDirectory.path}/CLAUDE.md').readAsStringSync(),
@@ -2181,6 +2194,31 @@ void main() {
 
     expect(result, isA<MambaFailureResult>());
   });
+
+  test(
+    'project command rejects a Dart reserved word before setup prompts',
+    () async {
+      final directory = tempDirectory();
+      final projectScaffolder = FakeProjectScaffolder();
+      final installPrompt = FakeInstallPrompt(shouldInstall: true);
+      final gitPrompt = FakeGitPrompt(shouldInitialize: true);
+      final result = await Executor('tool', 'Tool.', '1.0.0', [
+        CreateProjectCommand(
+          directory,
+          projectScaffolder: projectScaffolder,
+          installPrompt: installPrompt,
+          gitPrompt: gitPrompt,
+        ),
+      ]).fake().execute(['create', 'class']);
+
+      expect(result, isA<MambaFailureResult>());
+      expect((result as MambaFailureResult).message, contains('reserved word'));
+      expect(installPrompt.questions, 0);
+      expect(gitPrompt.questions, 0);
+      expect(projectScaffolder.projects, isEmpty);
+      expect(directory.listSync(), isEmpty);
+    },
+  );
 
   test('project scaffolder installs agent skills without dependencies', () {
     final directory = tempDirectory();
@@ -2555,6 +2593,27 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       expect(result, isA<MambaFailureResult>());
       expect((result as MambaFailureResult).message, testCase.message);
     }
+  });
+
+  test('test command rejects a dot-dot source path outside lib', () async {
+    final directory = tempDirectory();
+    File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
+    Directory('${directory.path}/lib').createSync();
+    final source = File('${directory.path}/outside.dart')
+      ..writeAsStringSync('final class UserCommand {}\n');
+    final traversal = '${directory.path}/lib/../outside.dart';
+
+    final result = await Executor('tool', 'Tool.', '1.0.0', [
+      ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
+    ]).fake().execute(['test', 'user', traversal, '--append']);
+
+    expect(result, isA<MambaFailureResult>());
+    expect(
+      (result as MambaFailureResult).message,
+      contains('the command file must be under lib'),
+    );
+    expect(File('${directory.path}/outside_test.dart').existsSync(), isFalse);
+    expect(source.readAsStringSync(), 'final class UserCommand {}\n');
   });
 
   test('scaffolding command uses typed positional handle', () async {
@@ -3010,6 +3069,25 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       expect(result, isA<MambaFailureResult>());
       expect((result as MambaFailureResult).message, testCase.message);
     }
+  });
+
+  test('test command reads a quoted pubspec package name', () async {
+    final directory = tempDirectory();
+    File('${directory.path}/pubspec.yaml')
+        .writeAsStringSync("name: 'demo_app'\n");
+    File('${directory.path}/lib/user.dart')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('final class UserCommand {}\n');
+
+    final result = await Executor('tool', 'Tool.', '1.0.0', [
+      ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
+    ]).fake().execute(['test', 'user']);
+
+    expect(result, isA<MambaSuccessResult>());
+    expect(
+      File('${directory.path}/test/user_test.dart').readAsStringSync(),
+      contains("import 'package:demo_app/user.dart';"),
+    );
   });
 
   test('generated test suite orders imports around the package name', () async {
