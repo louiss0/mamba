@@ -1,1 +1,3 @@
-{{site/src/content/docs/guides/getting-started.md#2}}
+import '../api_context.dart';
+import '../lib/greet.dart';
+{{site/src/content/docs/guides/getting-started.md#3}}

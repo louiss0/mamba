@@ -1,103 +1,78 @@
 ---
 title: Getting Started
-description: Scaffold a Dart CLI project with Mamba and add your first command
+description: Build a greeting CLI with Mamba, with or without scaffolding
 sidebar:
   order: 1
 ---
 
-Mamba can scaffold a Dart console package, commands, ordinary classes, and
-application-owned services. Use the generated project as a starting point,
-then register your commands with an `Executor`.
+Mamba defines command syntax once and uses those declarations for parsing,
+validation, help, completion, and typed value consumption. The `mamba`
+scaffolding executable is optional: it can create the starting project and
+command files for you, but Mamba applications can also be written by hand.
 
-## Install the Mamba CLI
+This tutorial builds a small `greeting` application. Choose your starting
+path:
 
-Mamba requires Dart SDK `^3.13.2` and uses Dart 3.13 constructor syntax in its
-source and examples. Install the `mamba` executable globally with Dart:
+- [Use the optional Mamba scaffolding CLI](#install-the-scaffolding-cli), the
+  fastest path and the main tutorial.
+- [Start from Dart's own CLI template](#alternative-start-from-darts-cli-template)
+  if you do not use Mamba's CLI.
+
+## Install the scaffolding CLI
+
+Mamba requires Dart SDK `^3.13.2`. Install the optional `mamba` executable
+globally with Dart:
 
 ```sh
 dart pub global activate mamba
 ```
 
-This installs the `mamba` command. If Dart's pub-cache `bin` directory is not
-on your `PATH`, run the same commands through Dart instead:
-
-```sh
-dart pub global run mamba --help
-```
-
-Check that the CLI is available:
+Check that it is available:
 
 ```sh
 mamba --help
 ```
 
-## Create a project
-
-Run `mamba create` from the directory that should contain your new project.
-
-Names passed to `create`, `binary`, `command` (including `--group`), and `test`
-become runtime application/command names as well as Dart file names. Use lowercase
-letters and digits with single underscores between **letter-led** segments:
-`my_app2` is valid; `my__app`, `my_app_`, and `my_2app` are not. Names retain their
-exact spelling; the scaffold does not normalize incompatible names. Invalid names
-are rejected before setup prompts or filesystem changes. Ordinary class/service
-names follow their separate Dart naming rules below.
-The command takes a package name and an optional `--description` option,
-then creates a directory with that package name:
+If Dart's pub-cache `bin` directory is not on your `PATH`, invoke the same
+commands through Dart:
 
 ```sh
-cd ~/code
-mamba create my_app --description "Manage my application."
-# Install dependencies? [Y/n]
-# Initialize a Git repository? [y/N]
-cd my_app
+dart pub global run mamba --help
 ```
 
-The package name must start with a lowercase letter and may contain lowercase
-letters, numbers, and underscores. For example, `my_app` is valid, while
-`MyApp` is not.
+## Create the project
 
-The `--description` option is optional. When it is left off, the description
-defaults to `This is a CLI app`; there is no description prompt:
+Run `mamba create` from the directory that should contain the new project.
+This tutorial uses the positive-only setup flags so creation is deterministic:
 
 ```sh
-cd ~/code
-mamba create my_app
-# Install dependencies? [Y/n]
-# Initialize a Git repository? [y/N]
+mamba create greeting --install --git
+cd greeting
 ```
 
-The two setup questions default to installing dependencies and declining Git.
-`--install` and `--git` answer their respective questions with yes. These flags
-are positive-only; omit a flag to answer its question interactively or through
-piped input. Negative counterparts are not supported. To select both actions
-without prompts:
+`--install` answers yes to dependency installation, and `--git` answers yes to
+Git initialization. If either flag is omitted, `create` asks its corresponding
+question interactively or through piped input. Enter accepts dependency
+installation and declines Git initialization. Negative flag forms are not
+supported, and closed input fails rather than accepting a default.
 
-```sh
-mamba create my_app --install --git
-```
+All answers are collected before the project is written. Dependency
+installation runs `dart pub get` only when accepted. Skill installation always
+runs `dart run skills@ get -p mamba --skill mamba-framework --agent generic`
+and the equivalent `--agent claude` command, even when dependency installation
+is declined, so setup is not an offline mode. Git initialization runs
+`git init` only when accepted.
 
-Closed input fails instead of accepting an Enter default.
+Because no `--description` is supplied here, the generated package and executor
+use the default description `This is a CLI app`. The generated executor uses
+version `0.0.0` and starts with no application commands.
 
-If the `mamba` executable is not on your `PATH`, replace
-`mamba create my_app --description "Manage my application."` with
-`dart pub global run mamba create my_app --description "Manage my application."`.
-
-All answers are collected before the project is written. The command then
-runs `dart pub get` only if accepted, always installs `mamba-framework` for
-generic agents and Claude, and runs `git init` only if requested. Skill
-installation uses
-`dart run skills@ get -p mamba --skill mamba-framework --agent generic`
-and the equivalent `--agent claude` command. Skills are installed even when
-dependencies are declined; setup still runs external commands and is not an
-offline mode.
-
-The generated project initially contains:
+Before dependency and skill installation, the scaffold writes:
 
 ```text
-my_app/
+greeting/
 ├── bin/
-│   └── my_app.dart
+│   └── greeting.dart
 ├── pubspec.yaml
 ├── analysis_options.yaml
 ├── .gitignore
@@ -105,315 +80,279 @@ my_app/
 └── CLAUDE.md
 ```
 
-Its `pubspec.yaml` records your supplied or default description and targets Dart
-`^3.13.2`, matching Mamba's language version.
-
-The generated executable uses Mamba's `Executor` at version `0.0.0` and starts
-with no application commands. Run it to see the generated help output:
+Run it once to see the generated application help:
 
 ```sh
-dart run bin/my_app.dart
+dart run bin/greeting.dart
 ```
 
-Run the create command from the parent directory, not after entering
-`my_app`.
+## Scaffold the first command
 
-## Scaffold a command
-
-From the root of the generated project, create a command skeleton with
-`mamba command`:
+From the project root, create a command skeleton:
 
 ```sh
 mamba command greet
 ```
 
-This creates `lib/greet.dart` with a typed `Command` class. The action skeleton
-declares a required positional `value`, retaining its private handle `_value`.
-In `run`, it trims the supplied value, throws
-`MambaException('Value must not be blank.')` for empty or whitespace-only input,
-and otherwise returns `'Completed greet: $value.'`. Once registered with your
-executor, invoke the unmodified scaffold with a value:
-
-```sh
-dart run bin/my_app.dart greet "example"
-# Completed greet: example.
-```
-
-Omitting `value` fails in the parser; supplying an empty or whitespace-only
-value reaches `run` and fails there. Edit the description, inputs, and `run`
-method to implement your own behavior.
-
-Pass `--group` to scaffold an empty `GroupCommand` for nesting children. It
-shows help and does not declare a required `value`:
-
-```sh
-mamba command admin --group
-```
-
-Pass `--test` to create a matching grouped suite using `Executor.fake()`.
-For an action command, it checks help and parser rejection, plus live success
-with trimmed output and run-phase validation of empty or whitespace-only values
-for the known generated skeleton. Group scaffolds keep generic help and
-parser-rejection smoke tests, without an invented required positional:
-
-```sh
-mamba command greet --test
-mamba command admin --group --test
-```
-
-Use `mamba test` when the command already exists. It generates only generic
-help/parser smoke tests because it cannot infer custom command behavior:
-
-```sh
-mamba test greet
-```
-
-Add real behavior tests with valid invocations and assertions about output,
-effects, and command-specific failures. When customizing a command generated
-with `--test`, update its skeleton-specific behavior tests to match.
-
-Both scaffolders support appending related declarations to mirrored files.
-For example, these commands append `UserCommand` to `lib/admin.dart` and its
-suite to `test/admin_test.dart`:
-
-```sh
-mamba command user lib/admin.dart --append --test
-mamba test role lib/admin.dart --append
-```
-
-Create another process-facing entry point with an empty executor by running:
-
-```sh
-mamba binary worker
-```
-
-This creates `bin/worker.dart` with a call to `Executor.create()`.
-
-For a custom greeting example, replace the generated action skeleton with the
-following implementation. This version takes no positional value and returns a
-fixed greeting; it is not the generated code:
+This creates `lib/greet.dart`:
 
 ```dart
 import 'package:mamba/mamba.dart';
 
 final class GreetCommand extends Command {
+  new() : super(mandatoryPositionals: [_value]);
+
+  static const _value = NormalPositional(
+    'value',
+    description: 'Value to process.',
+  );
+
   @override
   String get name => 'greet';
 
   @override
-  String get shortDescription => 'Greet the user.';
+  String get shortDescription => 'Describe greet.';
 
   @override
-  String run(ValueOf valueOf, List<String> args) =>
-      'Hello from Mamba!';
+  String run(ValueOf valueOf, List<String> args) {
+    final value = valueOf(_value).trim();
+    if (value.isEmpty) {
+      throw MambaException('Value must not be blank.');
+    }
+    return 'Completed greet: $value.';
+  }
 }
 ```
 
-Use `mamba command --help` to see the command-scaffolding options. You can
-also use the equivalent Dart invocation when the global executable is not on
-your `PATH`:
+The scaffold is ordinary Mamba code. `_value` is a private input declaration
+retained by the command and registered through `super`. In `run`, `valueOf`
+reads that same declaration. The skeleton trims the supplied value, throws
+`MambaException` when the trimmed value is empty, and otherwise returns a
+success string.
 
-```sh
-dart pub global run mamba command greet
+Scaffolding does not register the command in `bin/greeting.dart`; you will do
+that after adapting the command.
+
+## Adapt the command
+
+Edit the generated skeleton in three small steps.
+
+First, replace the generic `value` input with a `name` positional and add the
+nullable `greeting` option. Register both inputs through `super`:
+
+```diff
+-  new() : super(mandatoryPositionals: [_value]);
++  new() : super(
++    mandatoryPositionals: [_name],
++    options: [_greeting],
++  );
+
+-  static const _value = NormalPositional(
+-    'value',
+-    description: 'Value to process.',
++  static const _name = NormalPositional(
++    'name',
++    description: 'Name to greet.',
+   );
++
++  static final _greeting = StringOption(
++    'greeting',
++    description: 'Greeting to use.',
++  );
 ```
 
-## Register the command
+An ordinary `StringOption` is optional, so `valueOf(_greeting)` reads as
+`String?`. The application chooses its fallback in `run` rather than encoding
+it in the declaration.
 
-Scaffolding creates the command file, but it does not modify your executable's
-command list. Import the command in `bin/my_app.dart` and register an instance
-with the executor:
+Second, update the command description:
+
+```diff
+- String get shortDescription => 'Describe greet.';
++ String get shortDescription => 'Greet someone.';
+```
+
+Third, replace the example `run` behavior. Keep the trim-and-reject validation,
+but make the diagnostic specific to the new input:
+
+```diff
+-  final value = valueOf(_value).trim();
+-  if (value.isEmpty) {
+-    throw MambaException('Value must not be blank.');
+-  }
+-  return 'Completed greet: $value.';
++  final name = valueOf(_name).trim();
++  if (name.isEmpty) {
++    throw MambaException('Greeting name must not be blank.');
++  }
++  final greeting = valueOf(_greeting) ?? 'Hello';
++  return '$greeting, $name!';
+```
+
+The completed command therefore has this contract:
+
+- `name` is mandatory and whitespace-only names are rejected during `run`;
+- `--greeting` is optional;
+- omitted `--greeting` falls back to `Hello`;
+- successful output is exactly `<greeting>, <name>!`.
+
+The completed command is:
 
 ```dart
 import 'package:mamba/mamba.dart';
-import '../lib/greet.dart';
 
+final class GreetCommand extends Command {
+  new() : super(
+    mandatoryPositionals: [_name],
+    options: [_greeting],
+  );
+
+  static const _name = NormalPositional(
+    'name',
+    description: 'Name to greet.',
+  );
+
+  static final _greeting = StringOption(
+    'greeting',
+    description: 'Greeting to use.',
+  );
+
+  @override
+  String get name => 'greet';
+
+  @override
+  String get shortDescription => 'Greet someone.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) {
+    final name = valueOf(_name).trim();
+    if (name.isEmpty) {
+      throw MambaException('Greeting name must not be blank.');
+    }
+    final greeting = valueOf(_greeting) ?? 'Hello';
+    return '$greeting, $name!';
+  }
+}
+```
+
+## Register and run the command
+
+Open `bin/greeting.dart` and add `import 'package:greeting/greet.dart';` after
+the Mamba import. Then add an instance to the executor's command list:
+
+```dart
 Future<void> main(List<String> args) => Executor(
-  'my_app',
-  'A command-line application.',
+  'greeting',
+  'This is a CLI app',
   '0.0.0',
   [GreetCommand()],
 ).create().execute(args);
 ```
 
-Now run the customized greeting command (without the scaffold's `value`):
+Run the command with only the positional:
 
 ```sh
-dart run bin/my_app.dart greet
+dart run bin/greeting.dart greet Ada
 ```
 
 The output is:
 
 ```text
-Hello from Mamba!
+Hello, Ada!
 ```
 
-Mamba generates help from the same command definitions used for parsing and
-execution. View it with:
+Supply the optional greeting:
 
 ```sh
-dart run bin/my_app.dart --help
+dart run bin/greeting.dart greet Ada --greeting Welcome
 ```
 
-You should see `greet` listed under `Commands`. Use the command-specific help
-while developing it:
+The output is:
 
-```sh
-dart run bin/my_app.dart greet --help
+```text
+Welcome, Ada!
 ```
 
-## Choose a default command
+Supplying whitespace as the name reaches `run` and fails with
+`MambaException('Greeting name must not be blank.')`. Omitting `name` is a
+parse failure, so `run` is not called.
 
-If one command should run when no command name is supplied, pass its path as
-`defaultCommandPath`:
+## Make it the default command
+
+Pass the command path as `defaultCommandPath`:
 
 ```dart
 Future<void> main(List<String> args) => Executor(
-  'my_app',
-  'A command-line application.',
+  'greeting',
+  'This is a CLI app',
   '0.0.0',
   [GreetCommand()],
   defaultCommandPath: ['greet'],
 ).create().execute(args);
 ```
 
-With this setting, running `dart run bin/my_app.dart` executes `greet`. An
-explicit command name, such as `dart run bin/my_app.dart greet`, still selects
-the command directly.
-
-## Scaffold classes and services
-
-Run these commands from the target Dart package root, with a valid
-`pubspec.yaml` and package name. They do not search ancestor directories. The
-package must declare a Dart language version of **3.13 or newer**; append targets
-with older file-level language overrides are rejected without changing their
-language markers. These requirements apply to the new commands, not as a new
-policy for older scaffolds.
+The default applies when no child command is explicitly named. Positional input
+can still reach that default command, so both of these invocations succeed:
 
 ```sh
-mamba class <name> [<file>] [--kind <kind>] [--directory <directory>] [--append] [--test]
-mamba service <name> [<file>] [--append] [--test]
+dart run bin/greeting.dart greet Ada
+dart run bin/greeting.dart Ada
 ```
 
-Names must be strict `lower_snake_case`; PascalCase and kebab-case are not
-accepted. Multiword names become UpperCamelCase types:
+Both print:
 
-| Command | Type | New source file |
-| --- | --- | --- |
-| `mamba class auth_token` | `AuthToken` | `lib/src/auth_token.dart` |
-| `mamba class http_client` | `HttpClient` | `lib/src/http_client.dart` |
-| `mamba service auth` | `AuthService` | `lib/src/services/auth_service.dart` |
-| `mamba service auth_service` | `AuthService` | `lib/src/services/auth_service.dart` |
+```text
+Hello, Ada!
+```
 
-The service suffix is normalized once. In append mode the file positional
-controls the filename, but type naming stays the same.
+Running the executable with no arguments also selects `greet`, but that
+invocation cannot satisfy the mandatory `name` positional:
 
-### Kinds and application ownership
+```sh
+dart run bin/greeting.dart
+```
 
-`mamba class` defaults to `--kind final` and accepts only these kinds:
+Execution therefore fails during parsing before `run` is called. This example
+shows an important distinction: selecting a default command does not relax the
+selected command's input requirements.
 
-| Kind | Declaration |
+## Alternative: start from Dart's CLI template
+
+If you do not install Mamba's scaffolding executable, start with Dart's own CLI
+template instead. Use a fresh parent directory; do not run this inside the
+scaffolded project created above:
+
+```sh
+dart create -t cli greeting
+cd greeting
+dart pub add mamba
+```
+
+The template initially uses `package:args`. Its pieces map onto Mamba as
+follows:
+
+| Dart CLI template | Mamba replacement |
 | --- | --- |
-| `plain` | `class` |
-| `final` | `final class` |
-| `interface` | `interface class` |
-| `abstract` | `abstract class` |
-| `abstract-interface` | `abstract interface class` |
-| `base` | `base class` |
-| `sealed` | `sealed class` |
+| `buildParser()` and `ArgParser` declarations | input declarations retained by a `Command` and registered through `super` |
+| `results.rest` | typed positional reads through `ValueOf` |
+| hand-written help and version flags | Mamba's intrinsic `--help` / `-h` and `--version` / `-v` controls |
+| `printUsage` | help generated from the command registry |
+| manual parse-error handling in `main` | parser failures reported through `Executor` |
 
-`mamba service` creates one concrete `interface class`: you can instantiate it
-or implement a fake in another library, but cannot extend it from another
-library. There is no separate abstract contract or implementation file.
-
-Both templates are minimal declarations with an explicit zero-argument `const`
-constructor using Dart 3.13 syntax. Abstract and sealed classes remain
-non-instantiable. No fields, example dependencies, placeholder operations,
-`UnimplementedError`, singleton state, JSON/equality helpers, or Mamba imports
-are generated. DTOs, mixins, and arbitrary modifier combinations are out of
-scope.
-
-Services are application-owned: pass dependencies through constructors or
-focused callbacks. Mamba adds no registration, resolution, or lifecycle
-machinery; `MambaContext` remains scalar hook state, not a dependency container.
-Imports into consumers, public exports, and wiring are manual. `lib/src/` is an
-implementation-library convention, not identifier-level privacy. Neither new
-command edits package dependencies or SDK constraints, installs packages, or
-generates `part` / `part of` layouts.
-
-### Placement and append
-
-- Classes default to `lib/src/`. `--directory` can choose another subdirectory
-  under `lib/`; missing eligible directories are created. `lib/` itself,
-  `lib/components/` and its descendants, and `lib/src/services/` and its
-  descendants are reserved and rejected, including for append.
-- New services go directly in `lib/src/services/`. Service append targets must
-  be existing Dart files directly in that directory. There is no directory
-  override or nested service destination.
-- Destinations resolve relative to the current package root. Paths are checked
-  for containment and reserved locations; traversal, absolute paths, alternate
-  separators, and symlinks cannot bypass placement rules. Invalid destinations
-  are rejected, not silently relocated.
-- The file positional and `--append` require one another. Append requires an
-  existing eligible `.dart` file; `--directory` cannot accompany append.
-  New-file generation rejects existing source or requested test files. There
-  is no overwrite/`--force` option or interactive directory picker.
+Create `lib/greet.dart` with the same final `GreetCommand` written in the
+tutorial above. Replace the template's `bin/greeting.dart` with the same Mamba
+executor registration, keeping version `0.0.0` so the two paths converge.
+Replacing the file removes the `args` import, `buildParser()`, `printUsage()`,
+and manual parse loop. Then remove the now-unused parsing dependency:
 
 ```sh
-mamba class auth_token --kind abstract --directory lib/src/auth --test
-mamba class session lib/src/auth/auth_token.dart --append --test
-mamba service auth --test
-mamba service audit lib/src/services/auth_service.dart --append --test
+dart pub remove args
 ```
 
-### Optional tests
-
-Add `package:test` to the target package yourself before requesting `--test`;
-the generators do not add or install it. Suites mirror the owning library:
-`lib/src/auth_token.dart` maps to `test/src/auth_token_test.dart`, and
-`lib/src/services/auth_service.dart` maps to
-`test/src/services/auth_service_test.dart`. Appended declarations share their
-library's mirrored suite.
-
-Each declaration gets a named group with an explicitly **skipped behavior-test
-placeholder**. Replace it with real behavior tests; it is not a passing
-assertion that the type exists and does not instantiate abstract or sealed
-types. Existing block-bodied test `main()` functions support structural group
-insertion, preserving groups, setup, and tests. Missing standard test/source
-imports are added where safe; incompatible imports or unsupported `main()`
-shapes are rejected without changing source or tests. Standalone `mamba test`
-remains specific to command scaffolds, not generic classes or services.
-
-The new generators prepare and validate source and optional tests together
-before writing. Ordinary caught write failures restore existing contents and
-remove newly created output files; this is not a crash-safe transaction.
-
-## Syntax checks and formatting
-
-All scaffolds (`create`, `binary`, `command`, `component`, `test`, `class`, and
-`service`) use the in-process `analyzer` parser to validate applicable Dart
-output before writing. Append checks existing source/test syntax and
-conflicting top-level declarations, and uses syntax structure rather than
-blind source concatenation or last-brace test insertion. Unsupported or unsafe
-append structures, including `part` / `part of` layouts, are rejected without
-partially appending output.
-
-These are **syntax-only checks**: no `dart analyze`, analysis server, dependency
-resolution, or whole-package compilation guarantee is involved. Run your own
-analysis and behavior tests after filling in the scaffolds.
-
-Only `class` and `service` also use the in-process `dart_style` formatter; their
-generation paths launch no subprocesses. Existing generators retain their CLI
-interfaces, naming, output locations, and formatter behavior,
-including `dart format` subprocesses. Parser checks do not automatically supply
-application-owned imports or wiring.
-
-Use `mamba class --help` or `mamba service --help` for command options.
+The manual and scaffolded paths now have the same Mamba command, executor
+registration, and runtime behavior. The Mamba scaffolding executable remains
+an optional generator, not a runtime requirement.
 
 ## Next steps
 
-- Add typed positionals, flags, and options to your command.
-- Use `GroupCommand` for nested commands such as `remote add`.
-- Use `Executor.fake()` to test commands without writing to process streams.
-- Register `CompletionCommand.preset(createFile: null)` to generate shell
-  completions, or extend it for custom generation.
-- Use [Clix prompts and components](/guides/prompts/) for interactive input.
+- Learn how to verify command behavior in the [testing guide](/guides/testing/).

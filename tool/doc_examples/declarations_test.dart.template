@@ -53,9 +53,11 @@ void main() {
     expect(await Executor('tool', 'Tool.', '1.0.0', [flags.DeployCommand()]).fake()
       .execute(['deploy', '--force', '--plan', 'preview']), isA<MambaFailureResult>());
   });
-  test('getting started command executes without arguments', () async {
-    expect(await Executor('my_app', 'App.', '0.0.0', [GreetCommand()],
-      defaultCommandPath: ['greet']).fake().execute([]), isA<MambaSuccessResult>().having(
-        (result) => result.output, 'output', 'Hello from Mamba!'));
+  test('getting started default preserves required input', () async {
+    final executor = Executor('my_app', 'App.', '0.0.0', [GreetCommand()],
+      defaultCommandPath: ['greet']).fake();
+    expect(await executor.execute([]), isA<MambaFailureResult>());
+    expect(await executor.execute(['Ada']), isA<MambaSuccessResult>().having(
+      (result) => result.output, 'output', 'Hello, Ada!'));
   });
 }

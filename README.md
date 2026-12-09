@@ -164,10 +164,8 @@ that a package compiles. Unsafe append structures, syntax errors, and
 conflicting top-level names are rejected. Only the new class/service generators
 also format in-process with `dart_style` and run no subprocesses. Existing
 generators keep their CLI interfaces, naming, output locations, and formatter
-behavior, including `dart format` subprocesses. See the
-[scaffolding guide](https://mamba-docs.onrender.com/guides/getting-started/#scaffold-classes-and-services)
-for placement and append details, or run `mamba class --help` and
-`mamba service --help`.
+behavior, including `dart format` subprocesses. Run `mamba class --help` and
+`mamba service --help` for their command options.
 
 ### Interactive components
 
