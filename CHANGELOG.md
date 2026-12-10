@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- Reject positional argument tokens written before or between explicit command
+  tokens. Positionals are command-local inputs and now follow the same
+  command-first placement rule as named local inputs; previously such tokens
+  silently bound to the selected command's positional declarations. Write
+  positionals after the full command path.
+
 ## 1.0.0
 
 First stable release. The package and scaffolding executable are versioned 1.0.0.
