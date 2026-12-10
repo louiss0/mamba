@@ -292,6 +292,26 @@ final class LabelCommand extends Command {
   String? run(ValueOf valueOf, List<String> args) => valueOf(label);
 }
 
+/// Records the positional values it runs with, in invocation order.
+final class _PositionalLeaf extends Command {
+  new(this.file) : super(mandatoryPositionals: [file]);
+
+  final MandatoryPositional<Object?> file;
+  final List<String> seen = [];
+
+  @override
+  String get name => 'positional-leaf';
+
+  @override
+  String get shortDescription => 'Reads one positional.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) {
+    seen.add(valueOf(file).toString());
+    return 'positional-leaf';
+  }
+}
+
 final class CountCommand extends Command with HookRunner {
   new(this.events) : super(options: [count]);
   static final count = IntOption.withDefault('count', defaultValue: 3);
@@ -2009,6 +2029,42 @@ void main() {
       expect(events, ['pre:3', 'run:3', 'post']);
     }
   });
+
+  test(
+    'defaults bind positionals supplied after every command token',
+    () async {
+      final file = NormalPositional('file');
+      final positionalLeaf = _PositionalLeaf(file);
+      for (final (executor, arguments) in [
+        (
+          Executor(
+            'tool',
+            'Tool.',
+            '1.0.0',
+            [positionalLeaf],
+            defaultCommandPath: ['positional-leaf'],
+          ),
+          <String>['file.txt'],
+        ),
+        (
+          Executor('tool', 'Tool.', '1.0.0', [
+            DefaultingGroup(
+              [positionalLeaf],
+              defaultSubCommandPath: ['positional-leaf'],
+            ),
+          ]),
+          <String>['git', 'file.txt'],
+        ),
+      ]) {
+        expect(
+          await executor.fake().execute(arguments),
+          isA<MambaSuccessResult>(),
+        );
+        expect(positionalLeaf.seen, ['file.txt']);
+        positionalLeaf.seen.clear();
+      }
+    },
+  );
 
   test(
     'chains root and group defaults while respecting typed-path help',

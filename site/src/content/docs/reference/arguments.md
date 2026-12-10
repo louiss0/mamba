@@ -45,6 +45,12 @@ The registration lists enforce these categories at compile time:
 Position remains determined by list order. The declaration category ensures
 that an input's output type cannot contradict its registration.
 
+Positional arguments follow the command path. Like command-local named inputs,
+a positional belongs to the selected command, so positional tokens written
+before or between explicit command tokens are rejected; write them after the
+full command path, as in `my-cli copy report.txt` rather than
+`my-cli report.txt copy`.
+
 ## `NormalPositional`
 
 Parses one complete supplied `String`, including empty strings and embedded

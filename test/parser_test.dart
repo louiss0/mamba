@@ -3233,6 +3233,79 @@ void main() {
     });
   });
 
+  group('positional placement', () {
+    final file = NormalPositional('file');
+    Parser subject() => parser(
+      commands: [
+        TestGroupCommand('group', [
+          TestCommand('run', 'Run.', mandatoryPositionals: [file]),
+        ], 'Group.'),
+      ],
+    );
+
+    test('rejects positional tokens before the command path', () {
+      for (final args in [
+        ['file.txt', 'group', 'run'],
+        ['group', 'file.txt', 'run'],
+      ]) {
+        expect(
+          () => subject().parse(args),
+          throwsA(
+            isA<MambaParseException>().having(
+              (error) => error.message,
+              'message',
+              contains('"file.txt"'),
+            ),
+          ),
+        );
+      }
+    });
+
+    test('rejects numeric positional candidates before the command path', () {
+      final count = IntPositional('count');
+      final numeric = parser(
+        commands: [
+          TestGroupCommand('group', [
+            TestCommand('run', 'Run.', mandatoryPositionals: [count]),
+          ], 'Group.'),
+        ],
+      );
+
+      expect(
+        () => numeric.parse(['-5', 'group', 'run']),
+        throwsA(isA<MambaParseException>()),
+      );
+      expect(numeric.parse(['group', 'run', '-5']).$2(count), -5);
+    });
+
+    test('accepts positionals after the command path', () {
+      expect(
+        subject().parse(['group', 'run', 'file.txt']).$2(file),
+        'file.txt',
+      );
+    });
+
+    test('accepts positionals when no command token is explicit', () {
+      expect(
+        parser(mandatory: [file]).parse(['file.txt']).$2(file),
+        'file.txt',
+      );
+    });
+
+    test('rejects excess pre-command terms by placement before content', () {
+      expect(
+        () => subject().parse(['junk', 'group', 'run', 'file.txt']),
+        throwsA(
+          isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            contains('"junk"'),
+          ),
+        ),
+      );
+    });
+  });
+
   group('rejects unregistered terms', () {
     test('names the term and the categories available at the root', () {
       expect(

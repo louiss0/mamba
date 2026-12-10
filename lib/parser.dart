@@ -343,6 +343,12 @@ final class Parser {
     final optionInputs = InvocationSyntax.options(registry);
     var explicitScope = _registry;
     var commandDepth = 0;
+    // Positionals are command-local unnamed inputs, so the same placement rule
+    // as named inputs applies: none of them belong before the command path.
+    final lastCommandIndex = resolution.tokenIndices.fold<int>(
+      -1,
+      (last, tokenIndex) => tokenIndex > last ? tokenIndex : last,
+    );
     for (var index = 0; index < tokens.length; index++) {
       if (resolution.tokenIndices.contains(index)) {
         explicitScope = explicitScope.descendant([
@@ -443,6 +449,9 @@ final class Parser {
       }
       if (token.startsWith('-') &&
           _isNumericPositionalCandidate(registry, token)) {
+        if (index < lastCommandIndex) {
+          throw _misplacedPositional(token);
+        }
         positionals.add(token);
         continue;
       }
@@ -514,6 +523,9 @@ final class Parser {
           }
         }
         continue;
+      }
+      if (index < lastCommandIndex) {
+        throw _misplacedPositional(token);
       }
       positionals.add(token);
     }
@@ -962,6 +974,16 @@ final class Parser {
       throw _unregisteredTerm(registry, leftover);
     }
   }
+
+  /// Rejects a positional-shaped token written before the command path.
+  ///
+  /// Positionals are command-local unnamed inputs: like named inputs, they are
+  /// applicable only once their command is named, and a token ahead of the
+  /// command path can never belong to the command selected after it.
+  MambaParseException _misplacedPositional(String token) => MambaParseException(
+    '"$token" must follow its command; positional arguments come after '
+    'the command.',
+  );
 
   /// Rejects [term] with the context a reader needs to correct it.
   ///
