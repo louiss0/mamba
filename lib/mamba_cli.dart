@@ -654,6 +654,7 @@ final class ScaffoldTestCommand extends Command {
         .substring(sourcePrefix.length)
         .replaceAll('\\', '/');
     final testPath = libraryPath.substring(0, libraryPath.length - 5);
+    final libraryUriPath = scaffoldPackageUriPath(libraryPath);
     final testFile = File(
       '${_parentDirectory.path}${Platform.pathSeparator}test'
       '${Platform.pathSeparator}${testPath}_test.dart',
@@ -664,7 +665,7 @@ final class ScaffoldTestCommand extends Command {
       );
     }
 
-    final className = '${name[0].toUpperCase()}${name.substring(1)}Command';
+    final className = '${scaffoldPascalCase(name)}Command';
     // Smoke tests apply to existing commands without inventing their inputs.
     // A newly generated action has a known example contract, so exercise its
     // run method too; an empty group has no application behavior to invent.
@@ -736,7 +737,7 @@ final class ScaffoldTestCommand extends Command {
 
     // Keep the new-suite template's original sorted import order and layout.
     final directives = [
-      'package:$packageName/$libraryPath',
+      'package:$packageName/$libraryUriPath',
       'package:mamba/executor.dart',
       'package:test/test.dart',
     ]..sort();
@@ -752,7 +753,7 @@ final class ScaffoldTestCommand extends Command {
             suite,
             testFile.path,
             imports: [
-              ScaffoldTestImport('package:$packageName/$libraryPath', {
+              ScaffoldTestImport('package:$packageName/$libraryUriPath', {
                 className,
               }),
               ScaffoldTestImport('package:mamba/executor.dart', {
@@ -855,7 +856,7 @@ final class ScaffoldCommand extends Command {
       throw MambaException('Cannot create $name: the file already exists.');
     }
 
-    final className = '${name[0].toUpperCase()}${name.substring(1)}Command';
+    final className = '${scaffoldPascalCase(name)}Command';
 
     final implementation = isGroup
         ? 'final class $className extends GroupCommand {\n'
@@ -1167,7 +1168,7 @@ final class _ScaffoldComponentKindCommand extends Command {
       throw MambaException('Cannot create $name: the file already exists.');
     }
 
-    final className = '${name[0].toUpperCase()}${name.substring(1)}Component';
+    final className = '${scaffoldPascalCase(name)}Component';
     final labelDoc = kind.takesOptions
         ? 'The question shown above the choices.'
         : kind == _ComponentKind.indicator

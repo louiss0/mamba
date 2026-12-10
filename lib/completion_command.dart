@@ -59,7 +59,8 @@ class CompletionCommand extends Command {
   /// Declares shell and destination inputs with an optional custom writer.
   ///
   /// A null [createFile] writes directly to a required destination path. The
-  /// script is generated before writing; parent directories are not created.
+  /// script is generated before writing. The default writer creates missing
+  /// parent directories.
   new({CompletionFileWriter? createFile, super.longDescription, super.aliases})
     : createFile = createFile ?? _writeToFile,
       super(

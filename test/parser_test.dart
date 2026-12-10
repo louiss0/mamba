@@ -3468,6 +3468,27 @@ void main() {
       },
     );
 
+    test('lists shorts declared by paired and selected members', () {
+      final pair = PairedOptions<String>([
+        PairStringOption('host', short: 'p'),
+      ]);
+      final selected = SelectedOptions<String>([
+        PairStringOption('json', short: 'j'),
+      ]);
+
+      expect(
+        () => parser(paired: [pair], selectedOptions: [selected]).parse(['-z']),
+        throwsA(
+          isA<MambaParseException>().having(
+            (error) => error.message,
+            'message',
+            '"-z" isn\'t a registered short flag or option. '
+                'Registered shorts: -h, -v, -p, -j.',
+          ),
+        ),
+      );
+    });
+
     test('leads the inventory with the built-in help short', () {
       expect(rejectionOf(['-z']), contains('Registered shorts: -h,'));
     });

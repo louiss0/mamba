@@ -1097,8 +1097,8 @@ final class Parser {
     for (final flag in registry.applicableFlags) {
       add(flag.short, flag.hidden);
     }
-    for (final option in registry.applicableOptions) {
-      add(option.short, option.hidden);
+    for (final input in InvocationSyntax.options(registry)) {
+      add(InvocationSyntax.shortOf(input), input is Option && input.hidden);
     }
 
     return shorts;

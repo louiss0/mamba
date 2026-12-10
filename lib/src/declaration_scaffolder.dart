@@ -91,10 +91,7 @@ final class DeclarationScaffolder(
     if (append) {
       _validateDirectory(p.dirname(_resolvedPath(file.path)), service: service);
     }
-    final typeName = fileName
-        .split('_')
-        .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
-        .join();
+    final typeName = scaffoldPascalCase(fileName);
     final declaration =
         '${service ? 'interface class' : kind.modifier} const $typeName();\n';
     final proposed = append
@@ -141,7 +138,8 @@ final class DeclarationScaffolder(
       final existingTest = append && testFile.existsSync()
           ? testFile.readAsStringSync()
           : null;
-      final sourceUri = 'package:$packageName/$libraryPath';
+      final sourceUri =
+          'package:$packageName/${scaffoldPackageUriPath(libraryPath)}';
       final sourcePrefix = existingTest == null
           ? 'scaffold'
           : scaffoldTestSourcePrefix(

@@ -1118,6 +1118,29 @@ foreach (\$match in \$results) {
       expect(powerShell, contains("'0.5'"));
     });
 
+    test('zsh escapes individual backslashes in descriptions', () {
+      final base = _emptyRecord();
+      final record = (
+        name: base.name,
+        description: base.description,
+        commands: base.commands,
+        conflicts: base.conflicts,
+        defaultCommandPath: base.defaultCommandPath,
+        variadic: base.variadic,
+        positionals: base.positionals,
+        flags: [_flag('verbose', description: 'Use C\\tmp\\')],
+        persistentFlags: base.persistentFlags,
+        options: base.options,
+        persistentOptions: base.persistentOptions,
+        optionGroups: base.optionGroups,
+        accessors: base.accessors,
+      );
+
+      final zsh = ToZshCompletionConverter(record).convert();
+
+      expect(zsh, contains(r'--verbose[Use C\\tmp\\]'));
+    });
+
     test('respects repeated positional maximum in every shell', () {
       final record = _complexRecord();
       final bash = ToBashCompletionConverter(record).convert();

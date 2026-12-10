@@ -38,10 +38,48 @@ void main() {
       },
     );
   });
-  test(
-    'force replaces a complete artifact and leaves no staging files',
-    () async {
-      final directory = tempDirectory('mamba_force_');
+  group('filesystem delivery', () {
+    test(
+      'force replaces a complete artifact and leaves no staging files',
+      () async {
+        final directory = tempDirectory('mamba_force_');
+        final artifact = File('${directory.path}/probe.bash')
+          ..writeAsStringSync('previous completion');
+
+        final result = await completionExecutor().execute([
+          'completion',
+          'bash',
+          artifact.path,
+          '--force',
+        ]);
+
+        expect(result, isA<MambaSuccessResult>());
+        expect(
+          artifact.readAsStringSync(),
+          contains('complete -F _probe_completion probe'),
+        );
+        expect(directory.listSync().map((entry) => p.basename(entry.path)), [
+          'probe.bash',
+        ]);
+      },
+    );
+
+    test('default writer creates missing parent directories', () async {
+      final directory = tempDirectory('mamba_parent_directories_');
+      final artifact = File('${directory.path}/missing/nested/probe.bash');
+
+      final result = await completionExecutor().execute([
+        'completion',
+        'bash',
+        artifact.path,
+      ]);
+
+      expect(result, isA<MambaSuccessResult>());
+      expect(artifact.existsSync(), isTrue);
+    });
+
+    test('refuses an existing artifact unless overwrite is explicit', () async {
+      final directory = tempDirectory('mamba_delivery_');
       final artifact = File('${directory.path}/probe.bash')
         ..writeAsStringSync('previous completion');
 
@@ -49,42 +87,20 @@ void main() {
         'completion',
         'bash',
         artifact.path,
-        '--force',
       ]);
 
-      expect(result, isA<MambaSuccessResult>());
       expect(
-        artifact.readAsStringSync(),
-        contains('complete -F _probe_completion probe'),
+        result,
+        isA<MambaFailureResult>().having(
+          (failure) => failure.message,
+          'diagnostic',
+          contains('--force'),
+        ),
       );
+      expect(artifact.readAsStringSync(), 'previous completion');
       expect(directory.listSync().map((entry) => p.basename(entry.path)), [
         'probe.bash',
       ]);
-    },
-  );
-
-  test('refuses an existing artifact unless overwrite is explicit', () async {
-    final directory = tempDirectory('mamba_delivery_');
-    final artifact = File('${directory.path}/probe.bash')
-      ..writeAsStringSync('previous completion');
-
-    final result = await completionExecutor().execute([
-      'completion',
-      'bash',
-      artifact.path,
-    ]);
-
-    expect(
-      result,
-      isA<MambaFailureResult>().having(
-        (failure) => failure.message,
-        'diagnostic',
-        contains('--force'),
-      ),
-    );
-    expect(artifact.readAsStringSync(), 'previous completion');
-    expect(directory.listSync().map((entry) => p.basename(entry.path)), [
-      'probe.bash',
-    ]);
+    });
   });
 }

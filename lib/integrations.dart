@@ -1001,7 +1001,7 @@ final class ToZshCompletionConverter extends RegistryRecordConverter {
   String _description(String? value) => _escape(value?.split('\n').first ?? '');
 
   String _escape(String value) => value
-      .replaceAll(r'\\', r'\\\\')
+      .replaceAll('\\', '\\\\')
       .replaceAll('[', r'\\[')
       .replaceAll(']', r'\\]')
       .replaceAll(':', r'\\:')

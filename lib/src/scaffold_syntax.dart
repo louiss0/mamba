@@ -2,6 +2,17 @@ import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:mamba/errors.dart';
 
+/// A PascalCase type name derived from an underscore-separated scaffold name.
+String scaffoldPascalCase(String name) => name
+    .split('_')
+    .where((word) => word.isNotEmpty)
+    .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+    .join();
+
+/// URI-encodes each slash-separated package library path segment.
+String scaffoldPackageUriPath(String libraryPath) =>
+    Uri(pathSegments: libraryPath.split('/')).path;
+
 /// A Dart string literal that preserves interpolation and quote characters.
 String scaffoldStringLiteral(String value) {
   final replacements = <String, String>{

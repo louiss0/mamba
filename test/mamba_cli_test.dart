@@ -739,6 +739,28 @@ void main() {
       expect(suite.readAsStringSync(), contains(r'\$cache'));
     });
 
+    test('class test imports URI-encode directory segments', () async {
+      final directory = _declarationPackage();
+
+      final result =
+          await Executor('tool', 'Tool.', '1.0.0', [
+            ScaffoldClassCommand(directory),
+          ]).fake().execute([
+            'class',
+            'token',
+            '--directory',
+            'lib/src/dir#hash',
+            '--test',
+          ]);
+
+      expect(result, isA<MambaSuccessResult>());
+      expect(
+        File('${directory.path}/test/src/dir#hash/token_test.dart')
+            .readAsStringSync(),
+        contains("import 'package:demo/src/dir%23hash/token.dart'"),
+      );
+    });
+
     test(
       'rollback failures are reported while other files are restored',
       () async {
@@ -2491,6 +2513,69 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     expect(result, isA<MambaFailureResult>());
     expect((result as MambaFailureResult).message, contains('already exists'));
     expect(file.readAsStringSync(), 'existing');
+  });
+
+  group('scaffolded package imports', () {
+    test('test command URI-encodes package import segments', () async {
+      final directory = tempDirectory();
+      File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
+      final source = File('${directory.path}/lib/dir#hash/greet.dart')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('final class GreetCommand {}\n');
+
+      final result = await Executor('tool', 'Tool.', '1.0.0', [
+        ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
+      ]).fake().execute(['test', 'greet', source.path, '--append']);
+
+      expect(result.exitCode, 0);
+      expect(
+        File('${directory.path}/test/dir#hash/greet_test.dart')
+            .readAsStringSync(),
+        contains("import 'package:demo/dir%23hash/greet.dart';"),
+      );
+    });
+  });
+
+  group('scaffolded type names', () {
+    test('scaffolding command Pascal-cases snake_case command names', () async {
+      final directory = tempDirectory();
+      File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
+
+      final result = await Executor('tool', 'Tool.', '1.0.0', [
+        ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+      ]).fake().execute(['command', 'auth_token', '--test']);
+
+      expect(result.exitCode, 0);
+      expect(
+        File('${directory.path}/lib/auth_token.dart').readAsStringSync(),
+        allOf(
+          contains('final class AuthTokenCommand'),
+          isNot(contains('Auth_token')),
+        ),
+      );
+      expect(
+        File('${directory.path}/test/auth_token_test.dart').readAsStringSync(),
+        allOf(contains('AuthTokenCommand()'), isNot(contains('Auth_token'))),
+      );
+    });
+
+    test('scaffolding component Pascal-cases snake_case names', () async {
+      final directory = tempDirectory();
+
+      final result = await Executor('tool', 'Tool.', '1.0.0', [
+        ScaffoldComponentCommand(directory, sourceFormatter: sourceFormatter),
+      ]).fake().execute(['component', 'prompt', 'auth_token']);
+
+      expect(result.exitCode, 0);
+      expect(
+        File('${directory.path}/lib/components/auth_token.dart')
+            .readAsStringSync(),
+        allOf(
+          contains('final class AuthTokenComponent'),
+          isNot(contains('Auth_token')),
+        ),
+      );
+    });
   });
 
   test('test command scaffolds a grouped command suite', () async {
