@@ -86,3 +86,45 @@ The declared text representing one enum member in command-line input, help, and 
 **Completion candidate**:
 A value a shell offers for an input. Every candidate is a value that input's own declaration accepts, and distinct accepted names keep distinct generated artifacts.
 _Avoid_: Suggestion, hint, completion token
+
+**Manual page**:
+A reference documentation file named for a command or topic and suffixed with its manual section, such as `rig-deploy.1`. The file is independent of the macro language used to write it; both `man(7)` and `mdoc(7)` sources are manual pages.
+_Avoid_: man(7) page when the file rather than the macro language is meant
+
+**Manual section**:
+The numbered category of the system manual containing a manual page. Section 1 is for user commands, section 5 for file formats and configuration files, and section 7 for overview or miscellaneous topics. The manual section determines both the flat `manN` folder and the `.N` filename suffix.
+_Avoid_: page section
+
+**Page section**:
+A headed region within one manual page, such as `NAME`, `SYNOPSIS`, `DESCRIPTION`, `OPTIONS`, `EXIT STATUS`, or `SEE ALSO`.
+_Avoid_: manual section
+
+**Manual tree**:
+An installation-shaped directory hierarchy containing flat manual-section folders such as `man1`, `man5`, and `man7`. Command hierarchy is encoded in manual page names rather than nested folders beneath those folders.
+
+**Manual root**:
+The directory that directly contains a manual tree's section folders. For example, `/usr/local/share/man` is a manual root containing `man1`, while `/usr/local/share/man/man1` is a section folder rather than the root.
+
+**Manual page name**:
+The lookup and file base name of a manual page before its section suffix, such as `rig-deploy` in `rig-deploy.1`. Generated command page names join command path segments with hyphens.
+
+**Derived manual page**:
+A manual page generated from a command scope in the validated command tree.
+
+**Authored manual page**:
+A manual page supplied directly by an application rather than derived from a command scope, commonly for a section 5 file format or section 7 overview topic.
+
+**Manual macro language**:
+The roff macro language used as manual page source, principally `man(7)` or `mdoc(7)`. `mdoc` is a semantic markup language; `mandoc` is instead a program that renders manual pages.
+_Avoid_: mandoc when the language is meant
+
+**Documentation prose**:
+Authored free-text documentation written in Mamba's lightweight markup and interpreted as semantic documentation content. It is neither raw roff nor full Markdown.
+_Avoid_: Markdown documentation
+
+**Documentation block**:
+A vertical unit of semantic documentation content, such as a paragraph, list, literal block, or tagged list.
+
+**Documentation inline**:
+A meaning-bearing region within a documentation block, such as emphasis, strong text, an inline literal, a hyperlink, a manual-page reference, or a CLI-specific role such as a command, flag, argument placeholder, path, or environment variable.
+_Avoid_: span when documentation structure is meant

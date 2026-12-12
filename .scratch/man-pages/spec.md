@@ -1,0 +1,251 @@
+# Man page support
+
+Status: draft
+
+## Purpose
+
+Generate high-quality manual pages from Mamba command trees while allowing applications to supply the reference documentation that cannot be inferred from declarations. Windows development must remain practical: exact generated output is covered by golden tests, while Pandoc provides local parse/render smoke tests.
+
+## Resolved vocabulary
+
+The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distinctions:
+
+- a **manual page** is a generated reference document, independent of source macro language
+- a **manual section** is the numbered category (`1`, `5`, `7`) controlling the `manN` folder and filename suffix
+- a **page section** is a heading inside a page, such as `NAME` or `OPTIONS`
+- a **manual tree** is the installation-shaped output hierarchy
+- a **derived manual page** comes from a command scope
+- an **authored manual page** is supplied directly by the application
+- `man(7)` and `mdoc(7)` are manual macro languages; `mandoc` is a renderer program, not the language
+
+## Decisions so far
+
+### Manual tree and page identity
+
+- Generated output uses an installation-shaped manual tree.
+- Manual-section folders are flat: `man1/rig-deploy.1`, not nested command-path folders.
+- Command hierarchy is encoded in the manual page name: `rig remote add` becomes `rig-remote-add.1`.
+- Command pages belong to manual section 1 by default.
+- Sections 1, 5, and 7 must be representable from the start.
+- Compression, `mandb` indexes, and package ownership remain downstream packaging concerns rather than formatter behavior.
+- OS-specific destination selection is in scope for the optional generation command, even though package installation itself remains downstream.
+- Generated-page identity is `(manual page name, manual section)`. The same name may exist in different manual sections, but not twice in the same section.
+- Hyphenated page-name collisions are errors. For example, `rig foo-bar baz` and `rig foo bar-baz` both conventionally produce `rig-foo-bar-baz.1`; generation must reject that ambiguity rather than rename or overwrite silently.
+
+### Page granularity and aliases
+
+- Generate a root application page and leaf-command pages.
+- Generate group pages only for useful groups rather than for every intermediate scope.
+- Do not generate separate alias pages. Canonical pages mention accepted aliases, including deprecation where applicable.
+
+### Metadata API direction
+
+- Manual support should be an extension of Mamba's existing declarative command model.
+- Applications supply documentation through unprefixed direct fields such as `examples`, `exitStatuses`, `environmentVariables`, `files`, `seeAlso`, and related fields rather than a nested manual-configuration object.
+- The exact field list and validation rules are still open.
+- Documentation metadata is validated and retained by `CommandRegistry`, then copied into the immutable `RegistryRecord` integration snapshot so custom formatters can consume it without inspecting concrete command classes.
+- The formatter seam follows the completion-integration model: a manual formatter receives the immutable `RegistryRecord` snapshot rather than mutable command instances or the full `CommandRegistry` structure.
+
+### Metadata types and validation
+
+- Documentation metadata uses typed direct fields, not plain string lists and not a nested manual-configuration object.
+- Expected public entry types include `DocumentationExample`, `DocumentationExitStatus`, `DocumentationEnvironmentVariable`, `DocumentationFile`, `DocumentationReference`, `DocumentationSection`, and root-level `AuthoredManualPage`.
+- The `Documentation...` naming reflects that the metadata is semantic documentation rather than `man(7)`-specific output configuration.
+- Structural metadata is strict: invalid names, empty required text, duplicates, malformed references, and colliding page identities are registry errors.
+- Lightweight prose markup remains forgiving: ambiguous or unclosed inline markup degrades to plain text rather than failing registry creation or generation.
+- Documentation metadata uses selected inheritance: `environmentVariables` and `files` propagate from root or group scopes to descendant pages, while `examples`, `exitStatuses`, `seeAlso`, and `additionalSections` apply only to the scope where they are declared.
+- Redeclaring an inherited environment-variable name or documented file path in a descendant scope is a registry error rather than an override; descendants must not duplicate inherited documentation entries.
+- Executable command pages automatically document exit status `0` for successful completion and `1` for command-line parse/validation failure. Authors may replace or augment those entries with more specific documentation; other runtime statuses remain application-authored.
+- Typed semantic inline nodes are leaf-only initially; semantic roles do not nest inside one another.
+- Semantic inline roles use a sealed class hierarchy with one precise type per role, so values carry only the data meaningful for that role and custom formatters can exhaustively pattern-match the closed vocabulary.
+- Typed list items may contain multiple documentation blocks and nested lists, even though lightweight string markup supports only flat lists.
+- Documented files need not exist, environment variables need not be set, hyperlinks need not be reachable, and manual references may point outside the application.
+
+### Optional command factory
+
+- Mamba does not itself gain a fixed built-in CLI command.
+- Mamba provides an opt-in command implementation/preset that application authors may register in their own command trees, following the `CompletionCommand.preset` pattern.
+- The application author chooses whether generation is exposed and can adapt delivery behavior where necessary.
+- Generated-page representations and filesystem plumbing are implementation details, not concepts application users need to understand.
+
+### Generation command interface
+
+- The preset command's canonical name is `manual`; its preset alias is `manpages`.
+- Users supply an explicit manual root through the named option `--output-root`.
+- `--output-root` names the exact manual root, not a parent directory: `--output-root build/man` produces `build/man/man1/...`.
+- Existing files at exact generated page paths require `--force` before replacement.
+- `--force` never deletes unrelated or stale files, never replaces a destination file with a directory, and never overwrites directories.
+- Generated output is prepared before touching the destination so formatting and validation failures do not partially write a manual tree.
+
+### OS-aware destination selection
+
+- When no destination is supplied, the optional generation command uses an OS-aware default rather than requiring every user to understand manual installation layout.
+- An explicit destination is a manual root: the directory directly containing `man1`, `man5`, and `man7`. It is authoritative and receives no silent fallback.
+- Linux and macOS prefer prefix-derived installation: when the executable is `<prefix>/bin/<app>`, the target is `<prefix>/share/man`.
+- Linux falls back to `${XDG_DATA_HOME:-$HOME/.local/share}/man`; macOS falls back to `$HOME/.local/share/man`.
+- If an inferred Unix installation location is not writable, generation falls back to the user-local root with a warning that discovery through `man` may depend on `PATH` or `MANPATH`.
+- Windows prefers `<directory-containing-the-executable>\man` when writable and otherwise falls back to `%LOCALAPPDATA%\<App>\man`.
+- `%APPDATA%` is not used by default because static manuals should not roam. `%LOCALAPPDATA%\Programs\<App>` is appropriate only when it is the real installation root, not as an invented generic destination.
+- Native Windows has no standard manual installation root, search path, database, or built-in `man` reader. MSYS2, Cygwin, Pandoc, `man`, `groff`, `mandoc`, and WSL are optional integrations and never generation requirements.
+- Index refresh with `mandb`/`makewhatis` is best-effort integration, not generation behavior; direct page display generally does not require a fresh index.
+
+Research details and citations are in `.scratch/man-pages/os-install-locations.md`.
+
+### Macro languages and semantic representation
+
+- Both traditional `man(7)` and semantic `mdoc(7)` output are desired eventually.
+- Traditional `man(7)` is the first built-in output adapter because it lowers implementation risk while the semantic model remains `mdoc`-ready.
+- The durable representation should be a semantic documentation model, with macro-language output behind formatter adapters.
+- `mdoc` is attractive because it maps naturally to Mamba's registry: flags, arguments, paths, environment variables, command names, cross-references, and exit statuses all have semantic macros.
+- `man(7)` remains important because it is traditional and widely familiar in Linux documentation.
+- Raw roff is not supported. Advanced content must be represented semantically rather than embedded as opaque roff fragments.
+
+### Documentation content model
+
+- Documentation uses a semantic block/inline representation rather than target-specific markup.
+- Authoring is hybrid: ordinary prose is written as lightweight markup strings, while advanced sections may use typed semantic documentation blocks and inlines.
+- Initial lightweight markup supports paragraphs, flat bullet and numbered lists, indented or fenced literal blocks, `*emphasis*`, `**strong**`, `` `literal` ``, and `[label](uri)` hyperlinks.
+- The semantic inline model includes CLI-specific roles from the start: command, flag, argument placeholder, path, and environment variable. String markup does not need syntax for every role initially; generated content and typed blocks can use them.
+- Tables are deferred. The model should not prevent a future table block, but tables are not promised or implemented initially.
+- Unsupported or ambiguous inline markup degrades to plain text rather than failing generation.
+
+### Generated page structure
+
+- Leaf pages are self-contained: they document all visible inputs accepted at that command scope.
+- Inputs are grouped in scoped subsections inside the conventional `OPTIONS` page section rather than flattened without provenance or split into nonstandard top-level sections. Initial groups distinguish command inputs, inputs inherited from specific ancestor scopes, accessor inputs, and global/framework inputs.
+- Positionals use `ARGUMENTS`; they are not inherited across command scopes.
+- Page sections use a fixed default order. Applications that need a different arrangement can supply a custom formatter rather than configuring placement for every section.
+- The default order is `NAME`, `SYNOPSIS`, `DESCRIPTION`, `ARGUMENTS`, `OPTIONS`, `EXIT STATUS`, `ENVIRONMENT`, `FILES`, `EXAMPLES`, additional authored sections in authored order, and `SEE ALSO` last.
+
+### Publication metadata ownership
+
+- Publication metadata is split by ownership.
+- The application version is application identity: `Executor` supplies it and the root `CommandRegistry` may carry it for formatters.
+- Date, source override, and manual title are rendering/publication configuration: they belong to the formatter instance or generation operation, not the command registry.
+- Formatter defaults derive source text from the application name and version where possible.
+- The current date is not invented automatically, because generated pages should remain deterministic.
+
+### Implementation boundaries
+
+- The first implementation does not expose a separate public artifact-writer abstraction. The optional command owns ordinary filesystem delivery; applications needing unusual delivery can call the formatter directly and write the returned generated pages themselves.
+- The first `man(7)` adapter uses a conservative portable macro subset. Golden tests own exact bytes, while Pandoc parsing is a smoke test rather than proof of every renderer's behavior.
+- Output capabilities are constrained by the semantic documentation model, not by arbitrary roff syntax.
+
+### Testing direction
+
+- Golden tests own exact generated bytes.
+- Pandoc is the local Windows smoke-test renderer/parser.
+- Pandoc validation is not authoritative for every renderer, but it is sufficient to catch malformed output during Windows development.
+- CI can provide stronger renderer validation later.
+
+## Important notes on `mdoc`
+
+`mdoc` is a semantic roff macro language for writing manual pages. It is not the `mandoc` program. A manual page written in `mdoc` is still a man page, uses the same `.1`-style filename suffix, and installs into the same `manN` folder structure.
+
+Unlike traditional `man(7)`, which mostly encodes presentation such as bold and italic text, `mdoc` encodes meaning through macros such as:
+
+- `.Nm` for command names
+- `.Fl` for flags
+- `.Ar` for argument placeholders
+- `.Cm` for command modifiers or literals
+- `.Op` for optional syntax
+- `.Ev` for environment variables
+- `.Pa` for filesystem paths
+- `.Xr` for manual-page cross-references
+- `.Ex` for standard exit-status text
+
+This is closely aligned with Mamba's typed command registry and is the reason both macro languages should be output targets behind a semantic documentation model.
+
+## Candidate public metadata API
+
+The first direct-field set is expected to be small:
+
+- `examples`
+- `exitStatuses`
+- `environmentVariables`
+- `files`
+- `seeAlso`
+- `additionalSections`
+- `authoredPages` on the root/executor rather than individual commands
+
+Fields such as notes, bug-reporting text, authors, copyright, and other specialized sections are intentionally omitted initially because `additionalSections` can represent them.
+
+Candidate type shapes, not final implementation syntax:
+
+```dart
+DocumentationExample(
+  literal: 'rig deploy production --format json',
+  description: 'Deploy production and emit JSON.',
+)
+
+DocumentationExitStatus(0, 'Deployment succeeded.')
+
+DocumentationEnvironmentVariable(
+  'RIG_TOKEN',
+  'Deployment token used when --token is omitted.',
+)
+
+DocumentationFile(
+  '~/.config/rig/config.yaml',
+  'User configuration file.',
+)
+
+DocumentationReference.manualPage(
+  'rig-config',
+  ManualSection.fileFormats,
+)
+
+DocumentationReference.uri(
+  'https://example.com/rig/deploy',
+  label: 'Deployment guide',
+)
+
+DocumentationSection(
+  'AUTHENTICATION',
+  'Use `--token` or the `RIG_TOKEN` environment variable.',
+)
+
+DocumentationSection.blocks(
+  'AUTHENTICATION',
+  [/* typed documentation blocks */],
+)
+```
+
+`ManualSection` initially represents user commands (1), file formats (5), and miscellaneous topics (7).
+
+`AuthoredManualPage` requires at least a portable page name, manual section, and short description. It may also carry long description, examples, environment variables, files, references, and additional sections. Exit statuses are command behavior and are not part of authored topic pages.
+
+Candidate strict validation rules:
+
+- required strings must be nonempty after trimming surrounding whitespace; original meaningful content is otherwise retained
+- exit statuses are integers from 0 through 255 and unique within one page
+- environment-variable names use portable shell syntax and are unique within the inherited effective set
+- documented file paths are nonempty single-line strings and unique within the inherited effective set
+- manual-page references have portable page names and valid manual sections
+- URI references are absolute URIs with a scheme; no network reachability check occurs
+- additional section titles are nonempty single-line strings and unique within one page
+- authored page names are portable filename-safe manual page names without path separators
+- page identity collisions, including command-path hyphenation collisions, are registry errors
+- redeclaring inherited environment-variable names or file paths in a descendant is a registry error
+- documented files need not exist, environment variables need not be set, and references need not resolve locally
+
+## Candidate group-page rule
+
+A group page is useful when at least one of these is true:
+
+- the group has a `longDescription`
+- the group has nonempty documentation fields
+- the group declares propagated inputs
+- the group has a default child path
+
+This rule is a candidate, not yet final.
+
+## Open design questions
+
+1. What exact public types and validation rules apply to documentation examples, exit statuses, environment variables, files, references, authored pages, and additional sections?
+2. How exactly should the semantic block/inline model be represented in the public API?
+3. What exact first `man(7)` macro subset is sufficient for the semantic model and reliably parsed by Pandoc?
+
+## Next design step
+
+Draft the concrete public metadata API and validation rules.

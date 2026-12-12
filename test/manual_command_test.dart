@@ -1,0 +1,199 @@
+import 'dart:io';
+
+import 'package:mamba/executor.dart';
+import 'package:mamba/mamba.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import 'fixtures.dart';
+
+void main() {
+  group('ManualCommand', () {
+    test('writes the manual tree below an explicit output root', () async {
+      final directory = tempDirectory('mamba_manual_');
+      final result = await Executor('probe', 'Probe tool.', '1.0.0', [
+        ManualCommand.preset(),
+      ]).fake().execute(['manual', '--output-root', directory.path]);
+
+      expect(result, isA<MambaSuccessResult>());
+      expect(File('${directory.path}/man1/probe.1').existsSync(), isTrue);
+      expect(
+        File('${directory.path}/man1/probe-manual.1').readAsStringSync(),
+        contains('.TH PROBE-MANUAL 1'),
+      );
+    });
+
+    test(
+      'uses the OS-aware default manual root for an installed executable',
+      () async {
+        final installation = tempDirectory('mamba_manual_install_');
+        final bin = Directory(p.join(installation.path, 'bin'))..createSync();
+        final binary = File(
+          p.join(bin.path, Platform.isWindows ? 'probe.exe' : 'probe'),
+        );
+        final compile = await Process.run(Platform.resolvedExecutable, [
+          'compile',
+          'exe',
+          'test/support/manual_probe.dart',
+          '-o',
+          binary.path,
+        ]);
+        expect(
+          compile.exitCode,
+          0,
+          reason: '${compile.stdout}\n${compile.stderr}',
+        );
+
+        final result = await Process.run(binary.path, ['manual']);
+
+        expect(
+          result.exitCode,
+          0,
+          reason: '${result.stdout}\n${result.stderr}',
+        );
+        final root = Platform.isWindows
+            ? p.join(bin.path, 'man')
+            : p.join(installation.path, 'share', 'man');
+        expect(File(p.join(root, 'man1', 'probe.1')).existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'an unusable Windows executable manual directory falls back to LOCALAPPDATA',
+      () async {
+        final installation = tempDirectory('mamba_manual_windows_install_');
+        final bin = Directory(p.join(installation.path, 'bin'))..createSync();
+        final binary = File(p.join(bin.path, 'probe.exe'));
+        final compile = await Process.run(Platform.resolvedExecutable, [
+          'compile',
+          'exe',
+          'test/support/manual_probe.dart',
+          '-o',
+          binary.path,
+        ]);
+        expect(
+          compile.exitCode,
+          0,
+          reason: '${compile.stdout}\n${compile.stderr}',
+        );
+        File(p.join(bin.path, 'man')).writeAsStringSync('blocks man');
+        final localAppData = Directory(p.join(installation.path, 'local'))
+          ..createSync();
+
+        final result = await Process.run(
+          binary.path,
+          ['manual'],
+          environment: {'LOCALAPPDATA': localAppData.path},
+        );
+
+        expect(
+          result.exitCode,
+          0,
+          reason: '${result.stdout}\n${result.stderr}',
+        );
+        final fallback = p.join(localAppData.path, 'probe', 'man');
+        expect(File(p.join(fallback, 'man1', 'probe.1')).existsSync(), isTrue);
+        expect('${result.stdout}', contains('Warning: Cannot write'));
+      },
+      skip: !Platform.isWindows
+          ? 'Windows executable-adjacent behavior'
+          : false,
+    );
+
+    test('an unwritable Unix prefix falls back to the user manual root with a warning', () async {
+      final installation = tempDirectory('mamba_manual_unix_install_');
+      final bin = Directory(p.join(installation.path, 'bin'))..createSync();
+      final binary = File(p.join(bin.path, 'probe'));
+      final compile = await Process.run(Platform.resolvedExecutable, [
+        'compile',
+        'exe',
+        'test/support/manual_probe.dart',
+        '-o',
+        binary.path,
+      ]);
+      expect(
+        compile.exitCode,
+        0,
+        reason: '${compile.stdout}\n${compile.stderr}',
+      );
+      File(p.join(installation.path, 'share'))
+          .writeAsStringSync('blocks share/man');
+      final dataHome = Directory(p.join(installation.path, 'data'))
+        ..createSync();
+      final home = Directory(p.join(installation.path, 'home'))..createSync();
+
+      final result = await Process.run(
+        binary.path,
+        ['manual'],
+        environment: {'XDG_DATA_HOME': dataHome.path, 'HOME': home.path},
+      );
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      final fallbackBase = Platform.isMacOS
+          ? p.join(home.path, '.local', 'share')
+          : dataHome.path;
+      final fallback = p.join(fallbackBase, 'man');
+      expect(File(p.join(fallback, 'man1', 'probe.1')).existsSync(), isTrue);
+      expect('${result.stdout}', contains('Warning: Cannot write'));
+    }, skip: Platform.isWindows ? 'Unix manual-prefix behavior' : false);
+
+    test(
+      'an existing directory preflights the whole manual tree without force',
+      () async {
+        final directory = tempDirectory('mamba_manual_directory_');
+        Directory('${directory.path}/man1/probe-manual.1')
+            .createSync(recursive: true);
+        final result = await Executor('probe', 'Probe tool.', '1.0.0', [
+          ManualCommand.preset(),
+        ]).fake().execute(['manual', '--output-root', directory.path]);
+
+        expect(result, isA<MambaFailureResult>());
+        expect(File('${directory.path}/man1/probe.1').existsSync(), isFalse);
+      },
+    );
+
+    test('force never replaces an existing directory', () async {
+      final directory = tempDirectory('mamba_manual_force_directory_');
+      Directory('${directory.path}/man1/probe-manual.1')
+          .createSync(recursive: true);
+      final result = await Executor('probe', 'Probe tool.', '1.0.0', [
+        ManualCommand.preset(),
+      ]).fake().execute(['manual', '--output-root', directory.path, '--force']);
+
+      expect(result, isA<MambaFailureResult>());
+      expect(File('${directory.path}/man1/probe.1').existsSync(), isFalse);
+      expect(
+        FileSystemEntity.typeSync('${directory.path}/man1/probe-manual.1'),
+        FileSystemEntityType.directory,
+      );
+    });
+
+    test('existing pages require force', () async {
+      final directory = tempDirectory('mamba_manual_force_');
+      Directory('${directory.path}/man1').createSync(recursive: true);
+      File('${directory.path}/man1/probe.1').writeAsStringSync('old');
+      final executor = Executor('probe', 'Probe tool.', '1.0.0', [
+        ManualCommand.preset(),
+      ]).fake();
+
+      final failure = await executor.execute([
+        'manual',
+        '--output-root',
+        directory.path,
+      ]);
+      expect(failure, isA<MambaFailureResult>());
+
+      final success = await executor.execute([
+        'manual',
+        '--output-root',
+        directory.path,
+        '--force',
+      ]);
+      expect(success, isA<MambaSuccessResult>());
+      expect(
+        File('${directory.path}/man1/probe.1').readAsStringSync(),
+        contains('.TH PROBE 1'),
+      );
+    });
+  });
+}

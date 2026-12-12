@@ -1,0 +1,195 @@
+import 'dart:io';
+
+import 'package:mamba/command.dart';
+import 'package:mamba/errors.dart';
+import 'package:mamba/manual_formatter.dart';
+import 'package:mamba/registry.dart';
+import 'package:path/path.dart' as p;
+
+/// A command generating manual pages from its executor's registry snapshot.
+final class ManualCommand extends Command {
+  /// The registry snapshot assigned during executor construction.
+  late RegistryRecord registryRecord;
+
+  /// The formatter used to produce generated pages.
+  final ManPageFormatter formatter;
+
+  /// Creates a manual-generation command.
+  new({ManPageFormatter? formatter, super.longDescription, super.aliases})
+    : formatter = formatter ?? const MambaManPageFormatter(),
+      super(options: [outputRootInput], flags: [forceInput]);
+
+  /// Adds the standard `manpages` alias and default long help description.
+  new preset({ManPageFormatter? formatter})
+    : this(
+        formatter: formatter,
+        longDescription: 'Generate manual pages into a manual root.',
+        aliases: const [Alias('manpages')],
+      );
+
+  /// The exact manual root receiving `manN` section folders.
+  static final outputRootInput = StringOption(
+    'output-root',
+    description: 'Manual root containing man1, man5, and man7 folders.',
+  );
+
+  /// Replaces files at exact generated page paths.
+  static const forceInput = BooleanFlag(
+    'force',
+    description: 'Replace existing generated manual pages.',
+  );
+
+  @override
+  String get name => 'manual';
+
+  @override
+  String get shortDescription => 'Generate manual pages';
+
+  @override
+  String? run(ValueOf valueOf, List<String> args) {
+    final explicitRoot = valueOf(outputRootInput);
+    final resolution = explicitRoot == null
+        ? _defaultManualRoot()
+        : (root: explicitRoot, warning: null);
+    final root = resolution.root;
+    final force = valueOf(forceInput);
+    final pages = formatter.format(registryRecord);
+    final targets = [
+      for (final page in pages) (file: File('$root/${page.path}'), page: page),
+    ];
+    final directories = targets.where(
+      (target) =>
+          FileSystemEntity.typeSync(target.file.path) ==
+          FileSystemEntityType.directory,
+    );
+    if (directories.isNotEmpty) {
+      throw MambaException(
+        'Cannot generate manual pages; refusing to replace directories: '
+        '${directories.map((target) => target.file.path).join(', ')}',
+      );
+    }
+    if (!force) {
+      final existing = targets.where(
+        (target) =>
+            FileSystemEntity.typeSync(target.file.path) !=
+            FileSystemEntityType.notFound,
+      );
+      if (existing.isNotEmpty) {
+        throw MambaException(
+          'Cannot generate manual pages; existing destinations require --force: '
+          '${existing.map((target) => target.file.path).join(', ')}',
+        );
+      }
+    }
+    for (final target in targets) {
+      if (target.file.parent.existsSync() &&
+          target.file.parent.statSync().type !=
+              FileSystemEntityType.directory) {
+        throw MambaException(
+          'Manual section path is not a directory: ${target.file.parent.path}',
+        );
+      }
+      target.file.parent.createSync(recursive: true);
+      if (target.file.existsSync() && !force) continue;
+      target.file.writeAsStringSync(target.page.contents, flush: true);
+    }
+    final message = 'Generated ${pages.length} manual pages in $root';
+    final warning = resolution.warning;
+    return warning == null ? message : '$message\nWarning: $warning';
+  }
+
+  ({String root, String? warning}) _defaultManualRoot() {
+    final executableDirectory = p.dirname(Platform.resolvedExecutable);
+    if (Platform.isWindows) {
+      final preferred = p.join(executableDirectory, 'man');
+      if (_canWriteDirectory(preferred)) {
+        return (root: preferred, warning: null);
+      }
+      final localAppData = Platform.environment['LOCALAPPDATA'];
+      if (localAppData == null || localAppData.isEmpty) {
+        throw MambaException(
+          'Cannot select a default manual root because LOCALAPPDATA is not set; '
+          'pass --output-root explicitly.',
+        );
+      }
+      return (
+        root: p.join(localAppData, registryRecord.name, 'man'),
+        warning: 'Cannot write beside the executable; using the per-user application manual root.',
+      );
+    }
+
+    String? fallbackBase;
+    if (Platform.isLinux) {
+      fallbackBase = Platform.environment['XDG_DATA_HOME'];
+      if (fallbackBase == null || fallbackBase.isEmpty) {
+        final home = Platform.environment['HOME'];
+        if (home != null && home.isNotEmpty) {
+          fallbackBase = p.join(home, '.local', 'share');
+        }
+      }
+    } else if (Platform.isMacOS) {
+      final home = Platform.environment['HOME'];
+      if (home != null && home.isNotEmpty) {
+        fallbackBase = p.join(home, '.local', 'share');
+      }
+    }
+    if (fallbackBase == null) {
+      throw MambaException(
+        'Cannot select a default manual root because the user data home is unknown; '
+        'pass --output-root explicitly.',
+      );
+    }
+    final fallback = p.join(fallbackBase, 'man');
+
+    if (p.basename(executableDirectory) != 'bin') {
+      return (root: fallback, warning: null);
+    }
+    final prefix = p.dirname(executableDirectory);
+    final preferred = p.join(prefix, 'share', 'man');
+    if (_canWriteDirectory(preferred)) {
+      return (root: preferred, warning: null);
+    }
+    return (
+      root: fallback,
+      warning:
+          'Cannot write $preferred; using $fallback instead. '
+          'Discovery through man may depend on PATH or MANPATH.',
+    );
+  }
+
+  bool _canWriteDirectory(String path) {
+    var current = path;
+    for (;;) {
+      final type = FileSystemEntity.typeSync(current);
+      if (type != FileSystemEntityType.notFound) {
+        if (type != FileSystemEntityType.directory) return false;
+        break;
+      }
+      final parent = p.dirname(current);
+      if (parent == current) return false;
+      current = parent;
+    }
+
+    final probe = File(
+      p.join(
+        current,
+        '.mamba-manual-write-test-$pid-${DateTime.now().microsecondsSinceEpoch}',
+      ),
+    );
+    try {
+      probe.createSync(exclusive: true);
+      probe.deleteSync();
+      return true;
+    } on FileSystemException {
+      return false;
+    } finally {
+      if (probe.existsSync()) {
+        try {
+          probe.deleteSync();
+        } on FileSystemException {
+          // A failed probe must not turn into a second failure after the real answer.
+        }
+      }
+    }
+  }
+}

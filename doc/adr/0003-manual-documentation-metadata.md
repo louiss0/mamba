@@ -1,0 +1,5 @@
+# Typed direct manual documentation metadata
+
+Manual documentation is supplied through typed direct fields on commands and the root executor, not through a nested manual-configuration object or unstructured string lists. Documentation metadata is copied into the immutable `RegistryRecord` integration snapshot so manual formatters follow the completion architecture and do not inspect concrete command classes or mutable command-tree structure.
+
+Structural metadata is validated strictly at registry creation, while lightweight prose markup degrades gracefully when ambiguous. Environment-variable and file documentation propagate from root or group scopes to descendant pages; examples, exit statuses, references, and additional sections do not. Redeclaring an inherited environment variable or file path in a descendant is an error rather than an override. Executable command pages automatically document status 0 for success and status 1 for parse/validation failure, while authors remain responsible for application-specific runtime statuses.

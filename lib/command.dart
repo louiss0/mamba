@@ -7,6 +7,7 @@ import 'package:mamba/registry.dart' show MambaCommandNotFoundException;
 
 export 'completion_command.dart'
     show CompletionCommand, CompletionFileWriter, ShellCompletion;
+export 'manual_command.dart' show ManualCommand;
 export 'processed_standard_input.dart' show ProcessedStandardInput;
 
 /// The name and help text of a declared command-line input.

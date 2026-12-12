@@ -725,6 +725,7 @@ final class _Execution {
   void _assignCompletion(Iterable<Command> candidates, RegistryRecord record) {
     for (final command in candidates) {
       if (command is CompletionCommand) command.registryRecord = record;
+      if (command is ManualCommand) command.registryRecord = record;
       if (command is GroupCommand) _assignCompletion(command.commands, record);
     }
   }
