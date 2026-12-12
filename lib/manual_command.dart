@@ -81,14 +81,20 @@ final class ManualCommand extends Command {
         );
       }
     }
+    final invalidParents = <String>{
+      for (final target in targets)
+        if (!const {
+          FileSystemEntityType.notFound,
+          FileSystemEntityType.directory,
+        }.contains(FileSystemEntity.typeSync(target.file.parent.path)))
+          target.file.parent.path,
+    };
+    if (invalidParents.isNotEmpty) {
+      throw MambaException(
+        'Manual section paths are not directories: ${invalidParents.join(', ')}',
+      );
+    }
     for (final target in targets) {
-      if (target.file.parent.existsSync() &&
-          target.file.parent.statSync().type !=
-              FileSystemEntityType.directory) {
-        throw MambaException(
-          'Manual section path is not a directory: ${target.file.parent.path}',
-        );
-      }
       target.file.parent.createSync(recursive: true);
       if (target.file.existsSync() && !force) continue;
       target.file.writeAsStringSync(target.page.contents, flush: true);

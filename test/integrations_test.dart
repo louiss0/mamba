@@ -381,6 +381,7 @@ RegistryRecord _complexRecord() {
         ],
       ),
     ],
+    inputScopes: null,
   );
 }
 
@@ -401,6 +402,7 @@ RegistryRecord _emptyRecord() => (
   persistentOptions: null,
   optionGroups: null,
   accessors: null,
+  inputScopes: null,
 );
 
 void main() {
@@ -773,6 +775,7 @@ Assert-Names 'alias-probe old obsolete --format ' 'ParameterValue' @('json', 'te
         persistentOptions: null,
         optionGroups: null,
         accessors: null,
+        inputScopes: null,
         options: [
           _option(
             'ratio',
@@ -1149,6 +1152,7 @@ foreach (\$match in \$results) {
         persistentOptions: base.persistentOptions,
         optionGroups: base.optionGroups,
         accessors: base.accessors,
+        inputScopes: base.inputScopes,
       );
 
       final zsh = ToZshCompletionConverter(record).convert();
@@ -1459,6 +1463,7 @@ foreach (\$match in \$results) {
         persistentOptions: base.persistentOptions,
         optionGroups: base.optionGroups,
         accessors: base.accessors,
+        inputScopes: base.inputScopes,
       );
       final spec = CarapaceSpecConverter(record).convert();
       expect(spec, contains(r'$files([.md])'));
@@ -1572,6 +1577,7 @@ foreach (\$match in \$results) {
               persistentOptions: location == 'persistent' ? [file] : null,
               optionGroups: base.optionGroups,
               accessors: base.accessors,
+              inputScopes: base.inputScopes,
             );
             expect(
               () => CarapaceSpecConverter(unsafe).convert(),

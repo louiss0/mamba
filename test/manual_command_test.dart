@@ -7,6 +7,16 @@ import 'package:test/test.dart';
 
 import 'fixtures.dart';
 
+final class _TwoSectionFormatter implements ManPageFormatter {
+  const new();
+
+  @override
+  List<GeneratedManualPage> format(registry) => const [
+    GeneratedManualPage('man1/probe.1', '.TH PROBE 1\n'),
+    GeneratedManualPage('man5/probe-format.5', '.TH PROBE-FORMAT 5\n'),
+  ];
+}
+
 void main() {
   group('ManualCommand', () {
     test('writes the manual tree below an explicit output root', () async {
@@ -102,6 +112,21 @@ void main() {
           ? 'Windows executable-adjacent behavior'
           : false,
     );
+
+    test('preflights every section parent before writing any page', () async {
+      final directory = tempDirectory('mamba_manual_preflight_');
+      File(p.join(directory.path, 'man5')).writeAsStringSync('blocks man5');
+
+      final result = await Executor('probe', 'Probe tool.', '1.0.0', [
+        ManualCommand(formatter: const _TwoSectionFormatter()),
+      ]).fake().execute(['manual', '--output-root', directory.path]);
+
+      expect(result, isA<MambaFailureResult>());
+      expect(
+        File(p.join(directory.path, 'man1', 'probe.1')).existsSync(),
+        isFalse,
+      );
+    });
 
     test('an unwritable Unix prefix falls back to the user manual root with a warning', () async {
       final installation = tempDirectory('mamba_manual_unix_install_');

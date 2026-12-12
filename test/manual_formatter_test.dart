@@ -176,6 +176,14 @@ Deployment tools.
 .TP
 .BR -- ...
 Trailing arguments passed after --.
+.SH OPTIONS
+.SS Global options
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
 ''');
       expect(pages.last.contents, '''
 .TH RIG-DEPLOY 1
@@ -191,6 +199,14 @@ Deploy a build.
 .TP
 .BR -- ...
 Trailing arguments passed after --.
+.SH OPTIONS
+.SS Global options
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
 ''');
     });
 
@@ -215,6 +231,7 @@ Trailing arguments passed after --.
         persistentOptions: generated.persistentOptions,
         optionGroups: generated.optionGroups,
         accessors: generated.accessors,
+        inputScopes: generated.inputScopes,
         conflicts: generated.conflicts,
         defaultCommandPath: generated.defaultCommandPath,
       );
@@ -252,6 +269,14 @@ Second detail paragraph.
 .TP
 .BR -- ...
 Trailing arguments passed after --.
+.SH OPTIONS
+.SS Global options
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
 ''');
     });
 
@@ -305,6 +330,14 @@ Target path.
 .TP
 .BR -- ...
 Trailing arguments passed after --.
+.SH OPTIONS
+.SS Global options
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
 ''');
       },
     );
@@ -338,6 +371,14 @@ Deployment target.
 .TP
 .BR -- ...
 Trailing arguments passed after --.
+.SH OPTIONS
+.SS Global options
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
 ''');
     });
 
@@ -368,6 +409,14 @@ Optional labels.
 .TP
 .BR -- ...
 Forwarded arguments.
+.SH OPTIONS
+.SS Global options
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
 ''');
     });
 
@@ -398,6 +447,14 @@ Archive format.
 .TP
 .BR -- (tar|zip)
 Trailing format override.
+.SH OPTIONS
+.SS Global options
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
 ''');
     });
 
@@ -411,6 +468,123 @@ Trailing format override.
       final page = MambaManPageFormatter().format(registry.toRecord()).last;
 
       expect(page.contents, contains(r'.I "(a\e|b|two words|one\entwo)"'));
+    });
+
+    test('renders visible options in scoped subsections', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        flags: [BooleanFlag('verbose', description: 'Verbose output.')],
+        options: [StringOption('config', description: 'Configuration file.')],
+        accessors: [
+          AccessorListOption('server', [
+            AccessorStringOption('host', description: 'Server host.'),
+          ]),
+          AccessorListOption('vault', [
+            AccessorStringOption('token', description: 'Hidden accessor.'),
+          ], hidden: true),
+        ],
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand(
+                'run',
+                'Run deployments.',
+                flags: [
+                  BooleanFlag(
+                    'force',
+                    short: 'f',
+                    description: 'Force deployment.',
+                  ),
+                  BooleanFlag(
+                    'secret-flag',
+                    hidden: true,
+                    description: 'Hidden flag.',
+                  ),
+                ],
+                options: [
+                  StringOption('format', description: 'Output format.'),
+                  StringOption(
+                    'secret-option',
+                    hidden: true,
+                    description: 'Hidden option.',
+                  ),
+                ],
+                accessors: [
+                  AccessorListOption('endpoint', [
+                    AccessorStringOption('url', description: 'Endpoint URL.'),
+                  ]),
+                ],
+              ),
+            ],
+            'Deployment group.',
+            propagatedFlags: [
+              BooleanFlag('shared', description: 'Share group state.'),
+            ],
+            propagatedOptions: [
+              StringOption('profile', description: 'Deployment profile.'),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(page.contents, '''
+.TH RIG-GROUP-RUN 1
+.SH NAME
+rig-group-run \\- Run deployments.
+.SH SYNOPSIS
+.B rig group run
+.RB [ -- ]
+.RI [ ... ]
+.SH DESCRIPTION
+Run deployments.
+.SH ARGUMENTS
+.TP
+.BR -- ...
+Trailing arguments passed after --.
+.SH OPTIONS
+.SS Command options
+.TP
+.B "-f, --force"
+Force deployment.
+.TP
+.BI --format FORMAT
+Output format.
+.SS Inherited from rig group
+.TP
+.B --shared
+Share group state.
+.TP
+.BI --profile PROFILE
+Deployment profile.
+.SS Command accessor options
+.TP
+.BI --endpoint.url URL
+Endpoint URL.
+.SS Global accessor options
+.TP
+.BI --server.host HOST
+Server host.
+.SS Global options
+.TP
+.B --verbose
+Verbose output.
+.TP
+.BI --config CONFIG
+Configuration file.
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
+''');
+      expect(page.contents, isNot(contains('secret-')));
+      expect(page.contents, isNot(contains('vault')));
+      expect(page.contents, isNot(contains('Hidden accessor.')));
     });
 
     test('renders configured publication metadata in the title heading', () {
@@ -459,6 +633,14 @@ rig-punctuation \- .dotfile behavior uses \e paths.
 .TP
 .BR -- ...
 Trailing arguments passed after --.
+.SH OPTIONS
+.SS Global options
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
 ''');
     });
 
@@ -467,6 +649,11 @@ Trailing arguments passed after --.
       final registry = CommandRegistry.create(
         'rig',
         'Deployment tools.',
+        flags: [BooleanFlag('verbose')],
+        options: [StringOption('config')],
+        accessors: [
+          AccessorListOption('server', [AccessorStringOption('host')]),
+        ],
         commands: [
           _DeployCommand(),
           _CopyCommand(),

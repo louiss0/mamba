@@ -43,6 +43,7 @@ typedef RegistryRecord = ({
   List<RegistryOption>? persistentOptions,
   List<RegistryOptionGroup>? optionGroups,
   List<RegistryAccessor>? accessors,
+  List<RegistryInputScope>? inputScopes,
   Map<String, List<String>> conflicts,
   List<String>? defaultCommandPath,
 });
@@ -143,6 +144,21 @@ typedef RegistryVariadic = ({
   String? pattern,
 });
 
+/// Inputs accepted at one declaring command scope.
+///
+/// `path` is the declaring scope's canonical path relative to the application
+/// root; an empty path identifies application-global inputs. Entries are ordered
+/// from the root toward the command scope. Overrides are represented by their
+/// effective metadata at the original propagated scope rather than duplicated at
+/// every refining scope. Nullable input families mean no entries.
+typedef RegistryInputScope = ({
+  String name,
+  List<String> path,
+  List<RegistryFlag>? flags,
+  List<RegistryOption>? options,
+  List<RegistryAccessor>? accessors,
+});
+
 /// One group of related options: a paired set or a selected set.
 ///
 /// `required` requires all paired members or at least one selected member.
@@ -176,6 +192,7 @@ final class RegistryCommand {
     this.persistentOptions,
     this.optionGroups,
     this.accessors,
+    this.inputScopes,
     this.conflicts = const {},
     this.defaultCommandPath,
   });
@@ -193,6 +210,7 @@ final class RegistryCommand {
   final List<RegistryOption>? persistentOptions;
   final List<RegistryOptionGroup>? optionGroups;
   final List<RegistryAccessor>? accessors;
+  final List<RegistryInputScope>? inputScopes;
   final Map<String, List<String>> conflicts;
   final List<String>? defaultCommandPath;
 }
@@ -1239,6 +1257,7 @@ final class CommandRegistry {
               for (final accessor in registry.applicableAccessors)
                 _accessorRecord(accessor),
             ]),
+      inputScopes: _inputScopes(registry),
     );
   }
 
@@ -1259,9 +1278,92 @@ final class CommandRegistry {
       options: record.options,
       optionGroups: record.optionGroups,
       accessors: record.accessors,
+      inputScopes: record.inputScopes,
       conflicts: record.conflicts,
       defaultCommandPath: record.defaultCommandPath,
     );
+  }
+
+  static List<RegistryInputScope>? _inputScopes(CommandRegistry registry) {
+    final ancestry = <CommandRegistry>[];
+    for (var scope = registry.parent; scope != null; scope = scope.parent) {
+      ancestry.insert(0, scope);
+    }
+
+    T effective<T extends InputDefinition>(T input) {
+      final replacement = registry.inputLineage[input];
+      return replacement is T ? replacement : input;
+    }
+
+    List<RegistryFlag> flagRecords(Iterable<Flag<Object?>> inputs) => [
+      for (final input in inputs) _flagRecord(effective(input)),
+    ];
+    List<RegistryOption> optionRecords(Iterable<InputDefinition> inputs) => [
+      for (final input in inputs) _optionRecord(effective(input), registry),
+    ];
+    List<RegistryAccessor> accessorRecords(
+      Iterable<AccessorListOption> inputs,
+    ) => [for (final input in inputs) _accessorRecord(effective(input))];
+
+    List<T>? orNull<T>(List<T> values) =>
+        values.isEmpty ? null : List.unmodifiable(values);
+
+    final scopes = <RegistryInputScope>[];
+    final seenFlags = <String>{};
+    final seenOptions = <String>{};
+    final seenAccessors = <String>{};
+    void addScope(
+      CommandRegistry scope,
+      Iterable<Flag<Object?>> flags,
+      Iterable<InputDefinition> options,
+      Iterable<AccessorListOption> accessors,
+    ) {
+      List<T> firstByName<T extends InputDefinition>(
+        Iterable<T> inputs,
+        Set<String> seen,
+      ) => [
+        for (final input in inputs)
+          if (seen.add(input.name)) input,
+      ];
+      final scopedFlags = firstByName(flags, seenFlags);
+      final scopedOptions = firstByName(options, seenOptions);
+      final scopedAccessors = firstByName(accessors, seenAccessors);
+      if (scopedFlags.isEmpty &&
+          scopedOptions.isEmpty &&
+          scopedAccessors.isEmpty) {
+        return;
+      }
+      scopes.add((
+        name: scope.name,
+        path: List.unmodifiable(scope.relativePath),
+        flags: orNull(flagRecords(scopedFlags)),
+        options: orNull(optionRecords(scopedOptions)),
+        accessors: orNull(accessorRecords(scopedAccessors)),
+      ));
+    }
+
+    for (final scope in ancestry) {
+      addScope(
+        scope,
+        scope.publishedFlags,
+        scope.publishedOptions,
+        scope.publishedAccessors,
+      );
+    }
+
+    final localOptions = <InputDefinition>[
+      ...registry.publishedOptions,
+      ...registry.options,
+      for (final group in registry.pairedOptionGroups) ...group.options,
+      for (final group in registry.selectedOptions) ...group.options,
+    ];
+    addScope(
+      registry,
+      [...registry.publishedFlags, ...registry.flags],
+      localOptions,
+      [...registry.publishedAccessors, ...registry.accessors],
+    );
+    return scopes.isEmpty ? null : List.unmodifiable(scopes);
   }
 
   static RegistryFlag _flagRecord(Flag<Object?> flag) => (

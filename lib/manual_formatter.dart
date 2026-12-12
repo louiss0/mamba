@@ -1,3 +1,4 @@
+import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 
 /// One generated manual page and its manual-tree-relative path.
@@ -43,6 +44,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         defaultSource,
         positionals: registry.positionals,
         variadic: registry.variadic,
+        inputScopes: registry.inputScopes,
       ),
       ..._leaves(registry.commands, [registry.name], defaultSource),
     ];
@@ -64,6 +66,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
             defaultSource,
             positionals: command.positionals,
             variadic: command.variadic,
+            inputScopes: command.inputScopes,
           )
         else
           ..._leaves(command.commands, [...path, command.name], defaultSource),
@@ -77,6 +80,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     String? defaultSource, {
     List<RegistryPositional>? positionals,
     RegistryVariadic? variadic,
+    List<RegistryInputScope>? inputScopes,
   }) {
     final pageName = path.join('-');
     final summary = shortDescription.split('\n').first;
@@ -92,7 +96,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_synopsis(path, positionals, variadic)}\n'
           '.SH DESCRIPTION\n'
           '${_paragraphs(description)}\n'
-          '${_arguments(positionals, variadic)}',
+          '${_arguments(positionals, variadic)}'
+          '${_options(path, inputScopes)}',
     );
   }
 
@@ -167,6 +172,118 @@ final class MambaManPageFormatter implements ManPageFormatter {
     return '.TP\n.BR -- ${_macroText(_variadicExpression(variadic))}'
         '\n${_roffText(description, lineStart: true)}';
   }
+
+  String _options(
+    List<String> commandPath,
+    List<RegistryInputScope>? inputScopes,
+  ) {
+    final scopes = inputScopes ?? const <RegistryInputScope>[];
+    final currentPath = commandPath.skip(1).toList();
+    bool samePath(List<String> left, List<String> right) =>
+        left.length == right.length &&
+        left.indexed.every((entry) => entry.$2 == right[entry.$1]);
+
+    String subsection(String title, List<String> entries) =>
+        '.SS $title\n${entries.join('\n')}\n';
+    List<String> ordinaryEntries(RegistryInputScope scope) => [
+      for (final flag in scope.flags ?? const <RegistryFlag>[])
+        if (!flag.hidden) _flagEntry(flag),
+      for (final option in scope.options ?? const <RegistryOption>[])
+        if (!option.hidden) _optionEntry(option),
+    ];
+
+    final sections = <String>[];
+    final current = scopes
+        .where((scope) => samePath(scope.path, currentPath))
+        .firstOrNull;
+    if (current != null && currentPath.isNotEmpty) {
+      final entries = ordinaryEntries(current);
+      if (entries.isNotEmpty) {
+        sections.add(subsection('Command options', entries));
+      }
+    }
+
+    final inherited = [
+      for (final scope in scopes)
+        if (scope.path.isNotEmpty && !samePath(scope.path, currentPath)) scope,
+    ];
+    for (final scope in inherited.reversed) {
+      final entries = ordinaryEntries(scope);
+      if (entries.isEmpty) continue;
+      final displayPath = [commandPath.first, ...scope.path].join(' ');
+      sections.add(subsection('Inherited from $displayPath', entries));
+    }
+
+    final global = scopes.where((scope) => scope.path.isEmpty).firstOrNull;
+
+    List<String> scopedAccessorEntries(RegistryInputScope scope) => [
+      for (final accessor in scope.accessors ?? const <RegistryAccessor>[])
+        ..._accessorEntries(accessor, accessor.name),
+    ];
+    void addAccessorSection(String title, RegistryInputScope? scope) {
+      if (scope == null) return;
+      final entries = scopedAccessorEntries(scope);
+      if (entries.isNotEmpty) sections.add(subsection(title, entries));
+    }
+
+    addAccessorSection('Command accessor options', current);
+    for (final scope in inherited.reversed) {
+      final displayPath = [commandPath.first, ...scope.path].join(' ');
+      addAccessorSection('Inherited accessor options from $displayPath', scope);
+    }
+    addAccessorSection('Global accessor options', global);
+
+    final globalEntries = <String>[
+      if (global != null) ...ordinaryEntries(global),
+      for (final flag in Parser.controlFlags) _flagEntry(flag),
+    ];
+    sections.add(subsection('Global options', globalEntries));
+    return '.SH OPTIONS\n${sections.join('')}';
+  }
+
+  String _flagEntry(RegistryFlag flag) {
+    final long = flag.negatable == true
+        ? '--[no-]${flag.name}'
+        : '--${flag.name}';
+    final label = flag.short == null ? long : '-${flag.short}, $long';
+    return '.TP\n.B ${_macroText(label)}${_entryDescription(flag.description)}';
+  }
+
+  String _optionEntry(RegistryOption option) {
+    final long = '--${option.name}';
+    final label = option.short == null ? long : '-${option.short}, $long';
+    final value = _optionValueExpression(option.name, option.choices);
+    return '.TP\n.BI ${_macroText(label)} ${_macroText(value)}'
+        '${_entryDescription(option.description)}';
+  }
+
+  List<String> _accessorEntries(
+    RegistryAccessor accessor,
+    String accessorPath,
+  ) {
+    if (accessor.hidden == true) return const [];
+    final children = accessor.options;
+    if (children == null) {
+      final value = _optionValueExpression(accessor.name, accessor.choices);
+      return [
+        '.TP\n.BI ${_macroText('--$accessorPath')} ${_macroText(value)}'
+            '${_entryDescription(accessor.description)}',
+      ];
+    }
+    return [
+      for (final child in children)
+        ..._accessorEntries(child, '$accessorPath.${child.name}'),
+    ];
+  }
+
+  String _optionValueExpression(String name, List<String>? choices) {
+    return choices == null || choices.isEmpty
+        ? name.toUpperCase()
+        : '(${choices.map(_choiceToken).join('|')})';
+  }
+
+  String _entryDescription(String? description) =>
+      description == null ? '' : '\n${_roffText(description, lineStart: true)}';
 
   String _choiceToken(String value) {
     final escaped = StringBuffer();

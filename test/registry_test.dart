@@ -288,6 +288,82 @@ void main() {
     });
   });
 
+  group('input provenance metadata', () {
+    test('scopes global, inherited, and command inputs by declaring path', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        flags: [BooleanFlag('verbose')],
+        options: [StringOption('config')],
+        accessors: [
+          AccessorListOption('server', [AccessorStringOption('host')]),
+        ],
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand(
+                'run',
+                'Run.',
+                flags: [BooleanFlag('force')],
+                options: [StringOption('format')],
+              ),
+            ],
+            'Group.',
+            flags: [BooleanFlag('group-local')],
+            propagatedFlags: [BooleanFlag('shared')],
+            propagatedOptions: [StringOption('profile')],
+          ),
+        ],
+      ).toRecord();
+      final run = record.commands!.single.commands!.single;
+
+      expect(run.inputScopes!.map((scope) => scope.path), [
+        <String>[],
+        ['group'],
+        ['group', 'run'],
+      ]);
+      final root = run.inputScopes![0];
+      final group = run.inputScopes![1];
+      final local = run.inputScopes![2];
+      expect(root.name, 'tool');
+      expect(root.flags!.map((input) => input.name), ['verbose']);
+      expect(root.options!.map((input) => input.name), ['config']);
+      expect(root.accessors!.single.name, 'server');
+      expect(group.flags!.map((input) => input.name), ['shared']);
+      expect(group.options!.map((input) => input.name), ['profile']);
+      expect(
+        group.flags!.map((input) => input.name),
+        isNot(contains('group-local')),
+      );
+      expect(local.flags!.map((input) => input.name), ['force']);
+      expect(local.options!.map((input) => input.name), ['format']);
+    });
+
+    test('keeps compatible overrides in their declaring input scope', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        flags: [BooleanFlag('color', description: 'Global color behavior.')],
+        commands: [
+          TestCommand(
+            'run',
+            'Run.',
+            flags: [BooleanFlag('color', description: 'Run-specific color.')],
+          ),
+        ],
+      ).toRecord();
+      final run = record.commands!.single;
+
+      final root = run.inputScopes!.singleWhere((scope) => scope.path.isEmpty);
+      expect(root.flags!.single.description, 'Run-specific color.');
+      expect(
+        run.inputScopes!.where((scope) => scope.path.join(' ') == 'run'),
+        isEmpty,
+      );
+    });
+  });
+
   group('numeric positional registration', () {
     test('invalid numeric defaults, bounds, steps, and capacities fail', () {
       final invalidPositionals = <DiscretionaryPositional<Object?>>[
