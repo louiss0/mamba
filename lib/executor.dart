@@ -7,6 +7,7 @@ import 'package:mamba/errors.dart';
 import 'package:mamba/help_formatter.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
+import 'package:mamba/src/semantic_version.dart';
 import 'package:mamba/src/system_process.dart' as system_process;
 
 /// A non-fatal migration diagnostic for one explicit deprecated command alias.
@@ -231,7 +232,7 @@ final class Executor {
   }) : standardInputLimitBytes = _validateStandardInputLimit(
          standardInputLimitBytes,
        ),
-       _version = _validateVersion(version),
+       _version = requireSemanticVersion(version),
        accessors = accessors ?? const [],
        flags = flags ?? const [],
        options = options ?? const [] {
@@ -294,19 +295,6 @@ final class Executor {
       );
     }
     return limit;
-  }
-
-  static final RegExp _semanticVersion = RegExp(
-    r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
-    r'(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)'
-    r'(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?'
-    r'(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$',
-  );
-
-  static String _validateVersion(String version) {
-    final match = _semanticVersion.firstMatch(version);
-    if (match != null && match.end == version.length) return version;
-    throw MambaRegistryError('version must be a Semantic Version 2.0.0 value');
   }
 
   /// Creates an adapter returning results instead of delivering process output.
@@ -447,6 +435,7 @@ final class _Execution {
         executor.name,
         executor.shortDescription,
         longDescription: executor.longDescription,
+        version: executor._version,
         flags: executor.flags,
         options: executor.options,
         accessors: executor.accessors,

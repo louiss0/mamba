@@ -164,6 +164,8 @@ RegistryRecord _complexRecord() {
   final child = RegistryCommand(
     name: 'deploy',
     description: 'Deploy a release.\nWith care.',
+    shortDescription: 'Deploy a release.',
+    longDescription: 'With care.',
     aliases: const [Alias('ship')],
     flags: [
       _flag('force', short: 'f', defaultValue: true, description: 'Force it.'),
@@ -266,6 +268,7 @@ RegistryRecord _complexRecord() {
       RegistryCommand(
         name: 'status',
         description: 'Show deployment status.',
+        shortDescription: 'Show deployment status.',
         aliases: const [Alias('state')],
         options: [_option('watch', description: 'Watch for changes.')],
       ),
@@ -274,9 +277,12 @@ RegistryRecord _complexRecord() {
 
   return (
     name: 'mamba-tool',
+    version: null,
     conflicts: const {},
     defaultCommandPath: null,
     description: 'Manage releases.\nUse responsibly.',
+    shortDescription: 'Manage releases.',
+    longDescription: 'Use responsibly.',
     commands: [child],
     variadic: (
       description: 'Root files.',
@@ -380,9 +386,12 @@ RegistryRecord _complexRecord() {
 
 RegistryRecord _emptyRecord() => (
   name: 'empty',
+  version: null,
   conflicts: const {},
   defaultCommandPath: null,
   description: 'Empty command.',
+  shortDescription: 'Empty command.',
+  longDescription: null,
   commands: null,
   variadic: null,
   positionals: null,
@@ -750,7 +759,10 @@ Assert-Names 'alias-probe old obsolete --format ' 'ParameterValue' @('json', 'te
     () {
       final RegistryRecord record = (
         name: 'app',
+        version: null,
         description: 'App.',
+        shortDescription: 'App.',
+        longDescription: null,
         conflicts: const {},
         defaultCommandPath: null,
         commands: null,
@@ -1122,7 +1134,10 @@ foreach (\$match in \$results) {
       final base = _emptyRecord();
       final record = (
         name: base.name,
+        version: base.version,
         description: base.description,
+        shortDescription: base.shortDescription,
+        longDescription: base.longDescription,
         commands: base.commands,
         conflicts: base.conflicts,
         defaultCommandPath: base.defaultCommandPath,
@@ -1416,11 +1431,15 @@ foreach (\$match in \$results) {
       final base = _emptyRecord();
       final record = (
         name: base.name,
+        version: base.version,
         description: base.description,
+        shortDescription: base.shortDescription,
+        longDescription: base.longDescription,
         commands: <RegistryCommand>[
           RegistryCommand(
             name: 'read',
             description: 'Read.',
+            shortDescription: 'Read.',
             persistentOptions: [
               _option('file', valueType: 'file', suffixes: ['.txt']),
               _option('folder', valueType: 'folder'),
@@ -1519,7 +1538,10 @@ foreach (\$match in \$results) {
             final file = _option('file', valueType: 'file', suffixes: [suffix]);
             final unsafe = (
               name: base.name,
+              version: base.version,
               description: base.description,
+              shortDescription: base.shortDescription,
+              longDescription: base.longDescription,
               commands: base.commands,
               conflicts: base.conflicts,
               defaultCommandPath: base.defaultCommandPath,

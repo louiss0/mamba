@@ -242,6 +242,52 @@ Matcher matchRegistry(
 }
 
 void main() {
+  group('description metadata', () {
+    test('snapshots short and long descriptions separately', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool summary.',
+        longDescription: 'Detailed tool behavior.',
+        commands: [
+          TestCommand(
+            'run',
+            'Run summary.',
+            longDescription: 'Detailed run behavior.',
+          ),
+        ],
+      ).toRecord();
+
+      expect(record.shortDescription, 'Tool summary.');
+      expect(record.longDescription, 'Detailed tool behavior.');
+      expect(record.description, 'Tool summary.\n\nDetailed tool behavior.');
+      final command = record.commands!.single;
+      expect(command.shortDescription, 'Run summary.');
+      expect(command.longDescription, 'Detailed run behavior.');
+      expect(command.description, 'Run summary.\n\nDetailed run behavior.');
+    });
+  });
+
+  group('version metadata', () {
+    test('snapshots a semantic application version', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool.',
+        version: '1.2.3-beta.1+build.4',
+      ).toRecord();
+
+      expect(record.version, '1.2.3-beta.1+build.4');
+    });
+
+    test('rejects versions that are not semantic versions', () {
+      for (final version in ['1.2', '01.0.0', '1.0.0-alpha..beta']) {
+        expect(
+          () => CommandRegistry.create('tool', 'Tool.', version: version),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+  });
+
   group('numeric positional registration', () {
     test('invalid numeric defaults, bounds, steps, and capacities fail', () {
       final invalidPositionals = <DiscretionaryPositional<Object?>>[
@@ -2194,7 +2240,10 @@ void main() {
               ),
             ],
 
-            positionals: null,
+            positionals: [
+              ('source', required: true, description: null),
+              ('target', required: false, description: null),
+            ],
 
             accessors: [
               AccessorExpectation(

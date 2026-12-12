@@ -1,6 +1,7 @@
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
+import 'package:mamba/src/semantic_version.dart';
 import 'package:mamba/src/choice_spelling.dart';
 import 'package:mamba/src/invocation_syntax.dart' show InvocationSyntax;
 
@@ -24,10 +25,15 @@ typedef _ConflictEdge = ({
 /// registry-produced records already resolve propagation and leave them null.
 /// `conflicts` names incompatible explicit occurrences, and `defaultCommandPath`
 /// is a canonical path relative to this scope. Nullable sections mean no entries.
-/// Descriptions combine short and long help; records are metadata, not handles.
+/// `description` is the legacy combined short and long help text retained for
+/// completion consumers, while `shortDescription` and `longDescription` expose
+/// those documentation components separately. Records are metadata, not handles.
 typedef RegistryRecord = ({
   String name,
+  String? version,
   String description,
+  String shortDescription,
+  String? longDescription,
   List<RegistryCommand>? commands,
   RegistryVariadic? variadic,
   List<RegistryPositional>? positionals,
@@ -158,6 +164,8 @@ final class RegistryCommand {
   new({
     required this.name,
     required this.description,
+    required this.shortDescription,
+    this.longDescription,
     this.aliases,
     this.commands,
     this.variadic,
@@ -173,6 +181,8 @@ final class RegistryCommand {
   });
   final String name;
   final String description;
+  final String shortDescription;
+  final String? longDescription;
   final List<Alias>? aliases;
   final List<RegistryCommand>? commands;
   final RegistryVariadic? variadic;
@@ -471,6 +481,7 @@ final class CommandRegistry {
   new _({
     required this.name,
     required this.shortDescription,
+    this.version,
     this.defaultCommandPath,
     this.longDescription,
     this.commandAliases,
@@ -509,6 +520,10 @@ final class CommandRegistry {
 
   /// This scope's brief help description.
   final String shortDescription;
+
+  /// The application version at the root, or null for command scopes and
+  /// low-level registries that did not supply one.
+  final String? version;
 
   /// The configured default path relative to this scope, or null when absent.
   final List<String>? defaultCommandPath;
@@ -776,6 +791,7 @@ final class CommandRegistry {
     String name,
     String shortDescription, {
     String? longDescription,
+    String? version,
     List<MandatoryPositional<Object?>>? mandatoryPositionals,
     List<DiscretionaryPositional<Object?>>? discretionaryPositionals,
     Variadic? variadic,
@@ -788,6 +804,7 @@ final class CommandRegistry {
     List<Command>? commands,
     List<String>? defaultCommandPath,
   }) {
+    if (version != null) requireSemanticVersion(version);
     _validate(
       name,
       shortDescription,
@@ -806,6 +823,7 @@ final class CommandRegistry {
       name: name,
       defaultCommandPath: defaultCommandPath,
       shortDescription: shortDescription,
+      version: version,
       longDescription: longDescription,
       flags: flags,
       options: options,
@@ -1159,8 +1177,15 @@ final class CommandRegistry {
       for (final group in registry.pairedOptionGroups) ...group.options,
       for (final group in registry.selectedOptions) ...group.options,
     ];
+    final positionals = [
+      for (final input in registry.mandatoryPositionals)
+        _positionalRecord(input, true),
+      for (final input in registry.discretionaryPositionals)
+        _positionalRecord(input, false),
+    ];
     return (
       name: registry.name,
+      version: registry.version,
       conflicts: registry.conflicts,
       defaultCommandPath: registry.defaultCommandPath == null
           ? null
@@ -1171,6 +1196,8 @@ final class CommandRegistry {
       description: registry.longDescription == null
           ? registry.shortDescription
           : '${registry.shortDescription}\n\n${registry.longDescription}',
+      shortDescription: registry.shortDescription,
+      longDescription: registry.longDescription,
       commands: registry.commandRegistries.isEmpty
           ? null
           : List.unmodifiable([
@@ -1180,14 +1207,9 @@ final class CommandRegistry {
       variadic: registry.variadic == null
           ? null
           : _variadicRecord(registry.variadic!),
-      positionals: registry.parent == null
+      positionals: registry.parent == null && positionals.isEmpty
           ? null
-          : List.unmodifiable([
-              for (final input in registry.mandatoryPositionals)
-                _positionalRecord(input, true),
-              for (final input in registry.discretionaryPositionals)
-                _positionalRecord(input, false),
-            ]),
+          : List.unmodifiable(positionals),
       flags: List.unmodifiable([
         for (final flag in registry.applicableFlags) _flagRecord(flag),
       ]),
@@ -1225,6 +1247,8 @@ final class CommandRegistry {
     return RegistryCommand(
       name: record.name,
       description: record.description,
+      shortDescription: record.shortDescription,
+      longDescription: record.longDescription,
       aliases: registry.commandAliases == null
           ? null
           : List.unmodifiable(registry.commandAliases!),

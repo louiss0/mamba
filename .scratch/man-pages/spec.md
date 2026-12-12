@@ -114,6 +114,9 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 - Leaf pages are self-contained: they document all visible inputs accepted at that command scope.
 - Inputs are grouped in scoped subsections inside the conventional `OPTIONS` page section rather than flattened without provenance or split into nonstandard top-level sections. Initial groups distinguish command inputs, inputs inherited from specific ancestor scopes, accessor inputs, and global/framework inputs.
 - Positionals use `ARGUMENTS`; they are not inherited across command scopes.
+- Initial positional synopsis rendering uses uppercase placeholder names, exact choice alternatives as `(one|other)`, finite repetition as `NAME{minimum,maximum}`, discretionary forms in square brackets, and trailing values as `[--] [...]` or `[--] [(one|other)]`.
+- Because Mamba always accepts trailing strings after `--`, even without a `Variadic` validator, generated pages document that universal trailing form; declared validators refine its value shape and description.
+- Choice alternatives containing notation punctuation or control characters are visibly escaped in synopsis/argument labels, and whitespace-containing macro arguments are quoted so valid custom spellings cannot corrupt `man(7)` output.
 - Page sections use a fixed default order. Applications that need a different arrangement can supply a custom formatter rather than configuring placement for every section.
 - The default order is `NAME`, `SYNOPSIS`, `DESCRIPTION`, `ARGUMENTS`, `OPTIONS`, `EXIT STATUS`, `ENVIRONMENT`, `FILES`, `EXAMPLES`, additional authored sections in authored order, and `SEE ALSO` last.
 

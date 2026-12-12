@@ -184,6 +184,8 @@ abstract class RegistryRecordConverter {
   RegistryCommand get _root => RegistryCommand(
     name: registry.name,
     description: registry.description,
+    shortDescription: registry.shortDescription,
+    longDescription: registry.longDescription,
     commands: registry.commands?.map(_withControls).toList(),
     flags: _mergeFlags([...?registry.flags, ...Parser.controlFlags]),
     persistentFlags: registry.persistentFlags,
@@ -200,6 +202,8 @@ abstract class RegistryRecordConverter {
   RegistryCommand _withControls(RegistryCommand command) => RegistryCommand(
     name: command.name,
     description: command.description,
+    shortDescription: command.shortDescription,
+    longDescription: command.longDescription,
     aliases: command.aliases,
     commands: command.commands?.map(_withControls).toList(),
     flags: _mergeFlags([...?command.flags, ...Parser.controlFlags]),

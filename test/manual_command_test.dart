@@ -16,7 +16,10 @@ void main() {
       ]).fake().execute(['manual', '--output-root', directory.path]);
 
       expect(result, isA<MambaSuccessResult>());
-      expect(File('${directory.path}/man1/probe.1').existsSync(), isTrue);
+      expect(
+        File('${directory.path}/man1/probe.1').readAsStringSync(),
+        contains('.TH PROBE 1 "" "probe 1.0.0"'),
+      );
       expect(
         File('${directory.path}/man1/probe-manual.1').readAsStringSync(),
         contains('.TH PROBE-MANUAL 1'),
