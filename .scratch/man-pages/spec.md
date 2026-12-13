@@ -115,11 +115,12 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 
 - Leaf pages are self-contained: they document all visible inputs accepted at that command scope.
 - Inputs are grouped in scoped subsections inside the conventional `OPTIONS` page section rather than flattened without provenance or split into nonstandard top-level sections. Initial groups distinguish command inputs, inputs inherited from specific ancestor scopes, accessor inputs, and global/framework inputs.
-- `RegistryRecord` carries ordered `inputScopes` from the application root toward each command scope. Scope paths are canonical and root-relative; compatible overrides remain in the original propagated scope while exposing their effective metadata, rather than being duplicated as independent local inputs.
-- The initial `man(7)` `OPTIONS` renderer uses `Command options`, `Inherited from <path>`, provenance-qualified accessor subsections such as `Command accessor options` and `Global accessor options`, and `Global options`. Hidden inputs are omitted, accessor trees are flattened to dotted leaf spellings without discarding scope provenance, hidden accessor containers suppress their subtrees, and automatic `--help`/`--version` controls appear under global options.
+- `RegistryRecord` carries ordered `inputScopes` from the application root toward each command scope. Scope paths are canonical and root-relative; compatible overrides remain in the original propagated scope while exposing their effective metadata, rather than being duplicated as independent local inputs. `RegistryCommand` also carries its group/leaf kind and a `propagatesInputs` fact so integrations do not need to infer propagation by comparing descendant snapshots; manually supplied propagated metadata in the existing `persistentFlags` or `persistentOptions` record fields implies that fact unless explicitly overridden.
+- The initial `man(7)` `OPTIONS` renderer uses `Command options` (`Group options` on group pages), `Inherited from <path>`, provenance-qualified accessor subsections such as `Command accessor options` and `Global accessor options`, and `Global options`. Hidden inputs are omitted, accessor trees are flattened to dotted leaf spellings without discarding scope provenance, hidden accessor containers suppress their subtrees, and automatic `--help`/`--version` controls appear under global options.
 - Ordinary inherited subsections render from the nearest ancestor outward after command-local inputs, while the underlying registry snapshot remains ordered root-to-command.
 - Input entries carry compact contract annotations using Mamba's established help vocabulary: value kind, requiredness, cardinality, uniqueness, exact choices, numeric bounds/steps, file suffixes, URL schemes, and defaults. These annotations appear in `ARGUMENTS` and scoped `OPTIONS` entries. Automatic `--help`/`--version` parser controls omit repetitive contract annotations because they are universal controls rather than application declarations. Regular-expression patterns remain validation implementation detail rather than opaque generated prose.
 - Paired, selected, and conflicting named inputs are summarized in an `Option relationships` subsection inside `OPTIONS`. Hidden members suppress incomplete group documentation, hidden conflict endpoints suppress individual conflict entries, and conflict documentation is limited to explicitly supplied occurrences.
+- Executable leaf-command pages automatically render an `EXIT STATUS` section with status `0` for successful completion and status `1` for command-line parsing or validation failure. Root overview pages do not receive these entries merely because an application exists; group and authored topic pages do not receive them either. Author-supplied replacement and augmentation remain part of the typed documentation-metadata slice.
 - Positionals use `ARGUMENTS`; they are not inherited across command scopes.
 - Initial positional synopsis rendering uses uppercase placeholder names, exact choice alternatives as `(one|other)`, finite repetition as `NAME{minimum,maximum}`, discretionary forms in square brackets, and trailing values as `[--] [...]` or `[--] [(one|other)]`.
 - Because Mamba always accepts trailing strings after `--`, even without a `Variadic` validator, generated pages document that universal trailing form; declared validators refine its value shape and description.
@@ -129,7 +130,7 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 - Accessor leaves use their full dotted spelling in `SYNOPSIS`, depth-first in declaration order. Required accessor leaves are unbracketed because the parser requires them whenever the accessor tree is applicable.
 - Choice alternatives containing notation punctuation (`|`, parentheses, brackets, braces, comma, or `+`) or control characters are visibly escaped in synopsis/argument labels, and whitespace-containing macro arguments are quoted so valid custom spellings cannot corrupt `man(7)` output.
 - Page sections use a fixed default order. Applications that need a different arrangement can supply a custom formatter rather than configuring placement for every section.
-- The default order is `NAME`, `SYNOPSIS`, `DESCRIPTION`, `ARGUMENTS`, `OPTIONS`, `EXIT STATUS`, `ENVIRONMENT`, `FILES`, `EXAMPLES`, additional authored sections in authored order, and `SEE ALSO` last.
+- The default order is `NAME`, `SYNOPSIS`, `DESCRIPTION`, `COMMANDS` when a group page has one, `ARGUMENTS`, `OPTIONS`, `EXIT STATUS`, `ENVIRONMENT`, `FILES`, `EXAMPLES`, additional authored sections in authored order, and `SEE ALSO` last.
 
 ### Publication metadata ownership
 
@@ -243,16 +244,17 @@ Candidate strict validation rules:
 - redeclaring inherited environment-variable names or file paths in a descendant is a registry error
 - documented files need not exist, environment variables need not be set, and references need not resolve locally
 
-## Candidate group-page rule
+## Group-page rule
 
 A group page is useful when at least one of these is true:
 
 - the group has a `longDescription`
-- the group has nonempty documentation fields
-- the group declares propagated inputs
+- the group declares inputs propagated to descendants
 - the group has a default child path
 
-This rule is a candidate, not yet final.
+Once typed documentation metadata exists, nonempty documentation fields will also make a group page useful. That criterion cannot apply yet because those fields are not part of the command model.
+
+Useful group pages are generated in addition to leaf-command pages; purely organizational groups do not receive pages. A group page uses optional `[COMMAND] [ARGS...]` synopsis forms after applicable named inputs, omits leaf-specific `ARGUMENTS` and automatic `EXIT STATUS` sections, labels its own input subsection `Group options`, and contains a `COMMANDS` section listing immediate child commands with their aliases and short descriptions. A default child path is documented as a generated description paragraph such as `Default command path: add.` Child argument contracts remain documented on the self-contained leaf pages.
 
 ## Open design questions
 

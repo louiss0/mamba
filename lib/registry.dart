@@ -197,7 +197,13 @@ final class RegistryCommand {
     this.inputScopes,
     this.conflicts = const {},
     this.defaultCommandPath,
-  });
+    bool? propagatesInputs,
+    bool? isGroup,
+  }) : propagatesInputs =
+           propagatesInputs ??
+           (persistentFlags?.isNotEmpty == true ||
+               persistentOptions?.isNotEmpty == true),
+       isGroup = isGroup ?? (commands != null);
   final String name;
   final String description;
   final String shortDescription;
@@ -215,6 +221,12 @@ final class RegistryCommand {
   final List<RegistryInputScope>? inputScopes;
   final Map<String, List<String>> conflicts;
   final List<String>? defaultCommandPath;
+
+  /// Whether this command scope declares inputs propagated to descendants.
+  final bool propagatesInputs;
+
+  /// Whether this command is a group rather than an executable leaf.
+  final bool isGroup;
 }
 
 /// The supported input value kinds used by integration metadata.
@@ -506,6 +518,7 @@ final class CommandRegistry {
     this.longDescription,
     this.commandAliases,
     this.parent,
+    this.isGroup = false,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
     List<PairedOptionsDefinition>? pairedOptions,
@@ -556,6 +569,9 @@ final class CommandRegistry {
 
   /// The containing registry, or null for the application root.
   final CommandRegistry? parent;
+
+  /// Whether this scope was created from a group command.
+  final bool isGroup;
 
   /// Locally declared flags; see [applicableFlags] for effective inputs.
   final List<Flag<Object?>> flags;
@@ -896,6 +912,7 @@ final class CommandRegistry {
       longDescription: command.longDescription,
       commandAliases: command.aliases,
       parent: parent,
+      isGroup: group != null,
       flags: command.flags,
       options: command.options,
       pairedOptions: command.pairedOptions,
@@ -1284,6 +1301,11 @@ final class CommandRegistry {
       inputScopes: record.inputScopes,
       conflicts: record.conflicts,
       defaultCommandPath: record.defaultCommandPath,
+      propagatesInputs:
+          registry.publishedFlags.isNotEmpty ||
+          registry.publishedOptions.isNotEmpty ||
+          registry.publishedAccessors.isNotEmpty,
+      isGroup: registry.isGroup,
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:mamba/command.dart';
+import 'package:mamba/errors.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 
@@ -41,7 +42,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
   List<GeneratedManualPage> format(RegistryRecord registry) {
     final version = registry.version;
     final defaultSource = version == null ? null : '${registry.name} $version';
-    return [
+    final pages = [
       _page(
         [registry.name],
         registry.shortDescription,
@@ -58,6 +59,15 @@ final class MambaManPageFormatter implements ManPageFormatter {
       ),
       ..._leaves(registry.commands, [registry.name], defaultSource),
     ];
+    final paths = <String>{};
+    for (final page in pages) {
+      if (!paths.add(page.path)) {
+        throw MambaRegistryError(
+          'Manual page ${page.path} is generated more than once.',
+        );
+      }
+    }
+    return pages;
   }
 
   List<GeneratedManualPage> _leaves(
@@ -83,13 +93,13 @@ final class MambaManPageFormatter implements ManPageFormatter {
       ...aliasScopes,
       (name: command.name, aliases: command.aliases),
     ];
-    if (command.commands != null && command.commands!.isNotEmpty) {
-      return _leaves(
-        command.commands,
-        [...path, command.name],
-        defaultSource,
-        currentScopes,
-      );
+    if (command.isGroup) {
+      final commandPath = [...path, command.name];
+      return [
+        if (_hasUsefulGroupPage(command))
+          _groupPage(commandPath, command, defaultSource, currentScopes),
+        ..._leaves(command.commands, commandPath, defaultSource, currentScopes),
+      ];
     }
     return [
       _page(
@@ -101,6 +111,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         variadic: command.variadic,
         inputScopes: command.inputScopes,
         aliasScopes: currentScopes,
+        documentsExitStatus: true,
         flags: command.flags,
         options: command.options,
         accessors: command.accessors,
@@ -108,6 +119,75 @@ final class MambaManPageFormatter implements ManPageFormatter {
         conflicts: command.conflicts,
       ),
     ];
+  }
+
+  bool _hasUsefulGroupPage(RegistryCommand command) =>
+      command.longDescription != null ||
+      command.defaultCommandPath != null ||
+      command.propagatesInputs;
+
+  GeneratedManualPage _groupPage(
+    List<String> path,
+    RegistryCommand command,
+    String? defaultSource,
+    List<_CommandAliasScope> aliasScopes,
+  ) {
+    final pageName = path.join('-');
+    final summary = command.shortDescription.split('\n').first;
+    final description = [
+      command.shortDescription,
+      ?_aliasDescription(aliasScopes),
+      ?_defaultPathDescription(command.defaultCommandPath),
+      ?command.longDescription,
+    ].join('\n\n');
+    return GeneratedManualPage(
+      'man1/$pageName.1',
+      '${_titleLine(pageName, defaultSource)}\n'
+          '.SH NAME\n'
+          '$pageName \\- ${_roffText(summary, lineStart: false)}\n'
+          '.SH SYNOPSIS\n'
+          '${_groupSynopsis(path, command)}\n'
+          '.SH DESCRIPTION\n'
+          '${_paragraphs(description)}\n'
+          '${_childCommands(command.commands)}'
+          '${_options(path, command.inputScopes, groupPage: true, flags: command.flags, options: command.options, accessors: command.accessors, optionGroups: command.optionGroups, conflicts: command.conflicts)}',
+    );
+  }
+
+  String? _defaultPathDescription(List<String>? path) =>
+      path == null ? null : 'Default command path: ${path.join(' ')}.';
+
+  String _groupSynopsis(List<String> path, RegistryCommand command) => [
+    '.B ${path.join(' ')}',
+    ..._synopsisNamedInputLines(
+      path,
+      flags: command.flags,
+      options: command.options,
+      accessors: command.accessors,
+      optionGroups: command.optionGroups,
+      inputScopes: command.inputScopes,
+    ),
+    '.RI [ COMMAND ]',
+    '.RI [ ARGS... ]',
+  ].join('\n');
+
+  String _childCommands(List<RegistryCommand>? commands) {
+    final entries = [
+      for (final command in commands ?? const <RegistryCommand>[])
+        _childCommandEntry(command),
+    ];
+    if (entries.isEmpty) return '';
+    return '.SH COMMANDS\n${entries.join('\n')}\n';
+  }
+
+  String _childCommandEntry(RegistryCommand command) {
+    final aliases = _aliasNames(command.aliases);
+    final label = aliases.isEmpty
+        ? command.name
+        : '${command.name} (aliases: $aliases)';
+    return '.TP\n'
+        '.B ${_macroText(label)}\n'
+        '${_roffText(command.shortDescription.split('\n').first, lineStart: true)}';
   }
 
   GeneratedManualPage _page(
@@ -119,6 +199,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     RegistryVariadic? variadic,
     List<RegistryInputScope>? inputScopes,
     List<_CommandAliasScope>? aliasScopes,
+    bool documentsExitStatus = false,
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
@@ -142,7 +223,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '.SH DESCRIPTION\n'
           '${_paragraphs(description)}\n'
           '${_arguments(positionals, variadic)}'
-          '${_options(path, inputScopes, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, conflicts: conflicts)}',
+          '${_options(path, inputScopes, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, conflicts: conflicts)}'
+          '${_exitStatus(documentsExitStatus)}',
     );
   }
 
@@ -150,16 +232,45 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final segments = [
       for (final scope in scopes ?? const <_CommandAliasScope>[])
         if (scope.aliases case final aliases? when aliases.isNotEmpty)
-          '${scope.name} may be spelled ${[for (final alias in aliases) '${alias.name}${alias.deprecated ? ' (deprecated)' : ''}'].join(', ')}',
+          '${scope.name} may be spelled ${_aliasNames(aliases)}',
     ];
     if (segments.isEmpty) return null;
     return 'Aliases: ${segments.join('; ')}.';
   }
 
+  String _aliasNames(List<Alias>? aliases) => [
+    for (final alias in aliases ?? const <Alias>[])
+      '${alias.name}${alias.deprecated ? ' (deprecated)' : ''}',
+  ].join(', ');
+
   String _synopsis(
     List<String> path,
     List<RegistryPositional>? positionals,
     RegistryVariadic? variadic, {
+    List<RegistryFlag>? flags,
+    List<RegistryOption>? options,
+    List<RegistryAccessor>? accessors,
+    List<RegistryOptionGroup>? optionGroups,
+    List<RegistryInputScope>? inputScopes,
+  }) {
+    return [
+      '.B ${path.join(' ')}',
+      ..._synopsisNamedInputLines(
+        path,
+        flags: flags,
+        options: options,
+        accessors: accessors,
+        optionGroups: optionGroups,
+        inputScopes: inputScopes,
+      ),
+      for (final positional in positionals ?? const <RegistryPositional>[])
+        _synopsisPositional(positional),
+      ..._synopsisVariadic(variadic),
+    ].join('\n');
+  }
+
+  List<String> _synopsisNamedInputLines(
+    List<String> path, {
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
@@ -174,16 +285,12 @@ final class MambaManPageFormatter implements ManPageFormatter {
       fallbackAccessors: accessors,
     );
     return [
-      '.B ${path.join(' ')}',
       for (final flag in ordered.flags)
         if (!flag.hidden) _synopsisFlag(flag),
       ..._synopsisNamedOptions(ordered.options, optionGroups),
       for (final accessor in ordered.accessors)
         ..._synopsisAccessor(accessor, accessor.name),
-      for (final positional in positionals ?? const <RegistryPositional>[])
-        _synopsisPositional(positional),
-      ..._synopsisVariadic(variadic),
-    ].join('\n');
+    ];
   }
 
   String _synopsisFlag(RegistryFlag flag) {
@@ -444,6 +551,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
   String _options(
     List<String> commandPath,
     List<RegistryInputScope>? inputScopes, {
+    bool groupPage = false,
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
@@ -468,7 +576,9 @@ final class MambaManPageFormatter implements ManPageFormatter {
     if (current != null && currentPath.isNotEmpty) {
       final entries = ordinaryEntries(current);
       if (entries.isNotEmpty) {
-        sections.add(subsection('Command options', entries));
+        sections.add(
+          subsection(groupPage ? 'Group options' : 'Command options', entries),
+        );
       }
     }
 
@@ -516,6 +626,16 @@ final class MambaManPageFormatter implements ManPageFormatter {
     sections.add(subsection('Global options', globalEntries));
     return '.SH OPTIONS\n${sections.join('')}';
   }
+
+  String _exitStatus(bool enabled) => enabled
+      ? '.SH EXIT STATUS\n'
+            '.TP\n'
+            '.B 0\n'
+            'Successful completion.\n'
+            '.TP\n'
+            '.B 1\n'
+            'Command-line parsing or validation failed.\n'
+      : '';
 
   List<String> _relationshipEntries({
     List<RegistryFlag>? flags,

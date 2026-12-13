@@ -216,6 +216,8 @@ abstract class RegistryRecordConverter {
     accessors: command.accessors,
     conflicts: command.conflicts,
     defaultCommandPath: command.defaultCommandPath,
+    propagatesInputs: command.propagatesInputs,
+    isGroup: command.isGroup,
   );
 
   /// Generates the artifact text without writing files or invoking a shell.

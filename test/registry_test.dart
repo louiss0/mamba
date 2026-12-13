@@ -2183,6 +2183,26 @@ void main() {
         );
       });
 
+      test('infers propagation from manually supplied persistent inputs', () {
+        final command = RegistryCommand(
+          name: 'group',
+          description: 'Group command.',
+          shortDescription: 'Group command.',
+          persistentFlags: const [
+            (
+              name: 'shared',
+              short: null,
+              defaultValue: false,
+              negatable: false,
+              hidden: false,
+              description: null,
+            ),
+          ],
+        );
+
+        expect(command.propagatesInputs, isTrue);
+      });
+
       test('publishes inherited inputs on descendant records', () {
         final configuration = AccessorListOption('config', [
           AccessorStringOption('host'),
@@ -2212,6 +2232,10 @@ void main() {
         ]);
         expect(group.persistentFlags, isNull);
         expect(group.persistentOptions, isNull);
+        expect(group.propagatesInputs, isTrue);
+        expect(run.propagatesInputs, isFalse);
+        expect(group.isGroup, isTrue);
+        expect(run.isGroup, isFalse);
         expect(group.accessors!.single.name, 'config');
         expect(run.flags!.map((flag) => flag.name), ['shared']);
         expect(run.options!.single.name, 'shared-path');

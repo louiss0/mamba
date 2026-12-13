@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mamba/command.dart';
+import 'package:mamba/errors.dart';
 import 'package:mamba/manual_formatter.dart';
 import 'package:mamba/registry.dart';
 import 'package:test/test.dart';
@@ -30,6 +31,22 @@ final class _AliasCommand extends Command {
   String get shortDescription => 'Deploy a build.';
   @override
   String? run(valueOf, args) => null;
+}
+
+final class _DocumentedGroupCommand extends GroupCommand {
+  new()
+    : super([
+        TestCommand(
+          'add',
+          'Add a remote.',
+          aliases: const [Alias('a'), Alias('old-add', deprecated: true)],
+        ),
+      ], longDescription: 'Remote commands manage deployment targets.');
+
+  @override
+  String get name => 'remote';
+  @override
+  String get shortDescription => 'Manage remotes.';
 }
 
 final class _CopyCommand extends Command {
@@ -520,7 +537,32 @@ Show this help message.
 .TP
 .B "-v, --version"
 Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
 ''');
+    });
+
+    test('rejects hyphenated manual page-name collisions', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand('remote-add', 'Add remotely.'),
+          TestGroupCommand('remote', [
+            TestCommand('add', 'Add a remote.'),
+          ], 'Manage remotes.'),
+        ],
+      );
+
+      expect(
+        () => MambaManPageFormatter().format(registry.toRecord()),
+        throwsA(isA<MambaRegistryError>()),
+      );
     });
 
     test('uses precise descriptions instead of legacy combined text', () {
@@ -602,6 +644,189 @@ Show the application version.
       },
     );
 
+    test('emits a useful group page with child command documentation', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_DocumentedGroupCommand()],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final groupPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote.1',
+      );
+
+      expect(groupPage.contents, contains('.RI [ COMMAND ]'));
+      expect(groupPage.contents, contains('.RI [ ARGS... ]'));
+      expect(
+        groupPage.contents,
+        contains(
+          '.SH COMMANDS\n'
+          '.TP\n'
+          '.B "add (aliases: a, old-add (deprecated))"\n'
+          'Add a remote.\n',
+        ),
+      );
+      expect(groupPage.contents, isNot(contains('.SH ARGUMENTS')));
+      expect(groupPage.contents, isNot(contains('.RB [ -- ]')));
+      expect(groupPage.contents, isNot(contains('.SH EXIT STATUS')));
+    });
+
+    test('emits a group page when the group has a default child path', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [TestCommand('add', 'Add a remote.')],
+            'Manage remotes.',
+            defaultSubCommandPath: const ['add'],
+          ),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final groupPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote.1',
+      );
+
+      expect(groupPage.contents, contains('Default command path: add.\n'));
+    });
+
+    test('omits pages for purely organizational groups', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestGroupCommand('remote', [
+            TestCommand('add', 'Add a remote.'),
+          ], 'Manage remotes.'),
+        ],
+      );
+
+      final paths = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .map((page) => page.path);
+
+      expect(paths, isNot(contains('man1/rig-remote.1')));
+      expect(paths, contains('man1/rig-remote-add.1'));
+    });
+
+    test('omits purely organizational empty groups instead of treating them as leaves', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [TestGroupCommand('empty', const [], 'Empty group.')],
+      );
+
+      final paths = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .map((page) => page.path);
+
+      expect(paths, isNot(contains('man1/rig-empty.1')));
+    });
+
+    test(
+      'does not treat non-propagated group inputs as useful by themselves',
+      () {
+        final registry = CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          commands: [
+            TestGroupCommand(
+              'remote',
+              [TestCommand('add', 'Add a remote.')],
+              'Manage remotes.',
+              flags: [BooleanFlag('verbose')],
+            ),
+          ],
+        );
+
+        final paths = MambaManPageFormatter()
+            .format(registry.toRecord())
+            .map((page) => page.path);
+
+        expect(paths, isNot(contains('man1/rig-remote.1')));
+      },
+    );
+
+    test('emits a group page when the group declares propagated inputs', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [TestCommand('add', 'Add a remote.')],
+            'Manage remotes.',
+            propagatedFlags: [BooleanFlag('verbose')],
+          ),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final groupPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote.1',
+      );
+
+      expect(groupPage.contents, contains('.SS Group options\n'));
+    });
+
+    test(
+      'attributes propagated-input usefulness only to the declaring group',
+      () {
+        final registry = CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          commands: [
+            TestGroupCommand(
+              'remote',
+              [
+                TestGroupCommand('nested', [
+                  TestCommand('add', 'Add a remote.'),
+                ], 'Nested remotes.'),
+              ],
+              'Manage remotes.',
+              propagatedFlags: [BooleanFlag('verbose')],
+            ),
+          ],
+        );
+
+        final paths = MambaManPageFormatter()
+            .format(registry.toRecord())
+            .map((page) => page.path);
+
+        expect(paths, contains('man1/rig-remote.1'));
+        expect(paths, isNot(contains('man1/rig-remote-nested.1')));
+        expect(paths, contains('man1/rig-remote-nested-add.1'));
+      },
+    );
+
+    test('documents automatic exit statuses on executable leaf pages only', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_DeployCommand()],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+
+      expect(pages.first.contents, isNot(contains('.SH EXIT STATUS')));
+      expect(
+        pages.last.contents,
+        contains(
+          '.SH EXIT STATUS\n'
+          '.TP\n'
+          '.B 0\n'
+          'Successful completion.\n'
+          '.TP\n'
+          '.B 1\n'
+          'Command-line parsing or validation failed.\n',
+        ),
+      );
+    });
+
     test('renders long descriptions as man paragraphs', () {
       final registry = CommandRegistry.create(
         'rig',
@@ -637,6 +862,13 @@ Show this help message.
 .TP
 .B "-v, --version"
 Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
 ''');
     });
 
@@ -698,6 +930,13 @@ Show this help message.
 .TP
 .B "-v, --version"
 Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
 ''');
       },
     );
@@ -777,6 +1016,13 @@ Show this help message.
 .TP
 .B "-v, --version"
 Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
 ''');
     });
 
@@ -815,6 +1061,13 @@ Show this help message.
 .TP
 .B "-v, --version"
 Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
 ''');
     });
 
@@ -954,6 +1207,13 @@ Show this help message.
 .TP
 .B "-v, --version"
 Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
 ''');
       expect(page.contents, isNot(contains('secret-')));
       expect(page.contents, isNot(contains('vault')));
@@ -1257,6 +1517,13 @@ Show this help message.
 .TP
 .B "-v, --version"
 Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
 ''');
     });
 
@@ -1269,6 +1536,7 @@ Show the application version.
         options: [StringOption('config')],
         commands: [
           _AliasCommand(),
+          _DocumentedGroupCommand(),
           _CopyCommand(),
           _PackCommand(),
           _EscapedChoiceCommand(),
