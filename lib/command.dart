@@ -4316,6 +4316,23 @@ typedef ValueOf = T Function<T>(ParsedValue<T> input);
 /// [deprecated] retains migration metadata without changing resolution.
 final class const Alias(final String name, {final bool deprecated = false});
 
+/// Reference documentation for one process exit status.
+///
+/// Registry creation validates that [status] is in the portable process-status
+/// range and that [description] is meaningful. Supplying status `0` or `1` on
+/// an executable command replaces the corresponding automatic manual-page
+/// text; other statuses augment the automatic entries.
+final class DocumentationExitStatus {
+  /// Records documentation for one process status.
+  const new(this.status, this.description);
+
+  /// The process exit status being documented.
+  final int status;
+
+  /// The meaning of that status for this command.
+  final String description;
+}
+
 /// A command's local syntax, help metadata, and application-owned behavior.
 ///
 /// Subclass this type and implement [name], [shortDescription], and [run]. Retain
@@ -4398,6 +4415,12 @@ abstract class Command {
   /// Dotted input trees available only when this command is selected.
   final List<AccessorListOption>? accessors;
 
+  /// Authored exit-status documentation for this command scope.
+  ///
+  /// Entries do not propagate to descendant commands. On executable commands,
+  /// entries for statuses `0` and `1` replace the automatic manual-page text.
+  final List<DocumentationExitStatus>? exitStatuses;
+
   /// Inputs that cannot be explicitly supplied together, keyed by input name.
   ///
   /// Names refer to applicable flags, options, group members, or dotted accessor
@@ -4420,6 +4443,7 @@ abstract class Command {
     this.pairedOptions,
     this.selectedOptions,
     this.accessors,
+    this.exitStatuses,
     this.conflicts,
   });
 
@@ -4494,6 +4518,7 @@ abstract class GroupCommand extends Command {
     super.pairedOptions,
     super.selectedOptions,
     super.accessors,
+    super.exitStatuses,
     super.conflicts,
   }) : inheritedFlags = propagatedFlags,
        inheritedOptions = propagatedOptions,

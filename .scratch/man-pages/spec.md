@@ -44,7 +44,7 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 
 - Manual support should be an extension of Mamba's existing declarative command model.
 - Applications supply documentation through unprefixed direct fields such as `examples`, `exitStatuses`, `environmentVariables`, `files`, `seeAlso`, and related fields rather than a nested manual-configuration object.
-- The exact field list and validation rules are still open.
+- `exitStatuses` is the first concrete direct field; the exact field list and validation rules for the remaining documentation metadata are still open.
 - Documentation metadata is validated and retained by `CommandRegistry`, then copied into the immutable `RegistryRecord` integration snapshot so custom formatters can consume it without inspecting concrete command classes.
 - The formatter seam follows the completion-integration model: a manual formatter receives the immutable `RegistryRecord` snapshot rather than mutable command instances or the full `CommandRegistry` structure.
 
@@ -57,7 +57,7 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 - Lightweight prose markup remains forgiving: ambiguous or unclosed inline markup degrades to plain text rather than failing registry creation or generation.
 - Documentation metadata uses selected inheritance: `environmentVariables` and `files` propagate from root or group scopes to descendant pages, while `examples`, `exitStatuses`, `seeAlso`, and `additionalSections` apply only to the scope where they are declared.
 - Redeclaring an inherited environment-variable name or documented file path in a descendant scope is a registry error rather than an override; descendants must not duplicate inherited documentation entries.
-- Executable command pages automatically document exit status `0` for successful completion and `1` for command-line parse/validation failure. Authors may replace or augment those entries with more specific documentation; other runtime statuses remain application-authored.
+- Executable command pages automatically document exit status `0` for successful completion and `1` for command-line parse/validation failure. Authors may replace either automatic entry by documenting the same status, or augment them with application-specific statuses. `EXIT STATUS` entries render in ascending numeric status order. Authored entries apply only to the scope where they are declared, so root, useful group, and leaf pages can each carry their own entries; only executable leaf pages receive the automatic entries.
 - Typed semantic inline nodes are leaf-only initially; semantic roles do not nest inside one another.
 - Semantic inline roles use a sealed class hierarchy with one precise type per role, so values carry only the data meaningful for that role and custom formatters can exhaustively pattern-match the closed vocabulary.
 - Typed list items may contain multiple documentation blocks and nested lists, even though lightweight string markup supports only flat lists.
@@ -120,7 +120,7 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 - Ordinary inherited subsections render from the nearest ancestor outward after command-local inputs, while the underlying registry snapshot remains ordered root-to-command.
 - Input entries carry compact contract annotations using Mamba's established help vocabulary: value kind, requiredness, cardinality, uniqueness, exact choices, numeric bounds/steps, file suffixes, URL schemes, and defaults. These annotations appear in `ARGUMENTS` and scoped `OPTIONS` entries. Automatic `--help`/`--version` parser controls omit repetitive contract annotations because they are universal controls rather than application declarations. Regular-expression patterns remain validation implementation detail rather than opaque generated prose.
 - Paired, selected, and conflicting named inputs are summarized in an `Option relationships` subsection inside `OPTIONS`. Hidden members suppress incomplete group documentation, hidden conflict endpoints suppress individual conflict entries, and conflict documentation is limited to explicitly supplied occurrences.
-- Executable leaf-command pages automatically render an `EXIT STATUS` section with status `0` for successful completion and status `1` for command-line parsing or validation failure. Root overview pages do not receive these entries merely because an application exists; group and authored topic pages do not receive them either. Author-supplied replacement and augmentation remain part of the typed documentation-metadata slice.
+- Executable leaf-command pages automatically render an `EXIT STATUS` section with status `0` for successful completion and status `1` for command-line parsing or validation failure. Root overview pages do not receive these entries merely because an application exists; group and authored topic pages do not receive them either. Authored entries replace same-numbered automatic entries or augment them, and all entries render in ascending numeric order.
 - Positionals use `ARGUMENTS`; they are not inherited across command scopes.
 - Initial positional synopsis rendering uses uppercase placeholder names, exact choice alternatives as `(one|other)`, finite repetition as `NAME{minimum,maximum}`, discretionary forms in square brackets, and trailing values as `[--] [...]` or `[--] [(one|other)]`.
 - Because Mamba always accepts trailing strings after `--`, even without a `Variadic` validator, generated pages document that universal trailing form; declared validators refine its value shape and description.
@@ -252,16 +252,16 @@ A group page is useful when at least one of these is true:
 - the group declares inputs propagated to descendants
 - the group has a default child path
 
-Once typed documentation metadata exists, nonempty documentation fields will also make a group page useful. That criterion cannot apply yet because those fields are not part of the command model.
+Nonempty `exitStatuses` also make a group page useful. As the remaining typed documentation fields are added, their nonempty scope-local values will become usefulness criteria as well.
 
 Useful group pages are generated in addition to leaf-command pages; purely organizational groups do not receive pages. A group page uses optional `[COMMAND] [ARGS...]` synopsis forms after applicable named inputs, omits leaf-specific `ARGUMENTS` and automatic `EXIT STATUS` sections, labels its own input subsection `Group options`, and contains a `COMMANDS` section listing immediate child commands with their aliases and short descriptions. A default child path is documented as a generated description paragraph such as `Default command path: add.` Child argument contracts remain documented on the self-contained leaf pages.
 
 ## Open design questions
 
-1. What exact public types and validation rules apply to documentation examples, exit statuses, environment variables, files, references, authored pages, and additional sections?
+1. What exact public types and validation rules apply to documentation examples, environment variables, files, references, authored pages, and additional sections?
 2. How exactly should the semantic block/inline model be represented in the public API?
 3. What exact first `man(7)` macro subset is sufficient for the semantic model and reliably parsed by Pandoc?
 
 ## Next design step
 
-Draft the concrete public metadata API and validation rules.
+Draft the concrete public metadata API and validation rules for the remaining documentation fields.

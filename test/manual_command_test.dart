@@ -37,6 +37,33 @@ void main() {
     });
 
     test(
+      'writes root exit-status documentation from executor metadata',
+      () async {
+        final directory = tempDirectory('mamba_manual_exit_status_');
+        final result = await Executor(
+          'probe',
+          'Probe tool.',
+          '1.0.0',
+          [ManualCommand.preset()],
+          exitStatuses: const [
+            DocumentationExitStatus(64, 'The configuration is invalid.'),
+          ],
+        ).fake().execute(['manual', '--output-root', directory.path]);
+
+        expect(result, isA<MambaSuccessResult>());
+        expect(
+          File('${directory.path}/man1/probe.1').readAsStringSync(),
+          contains(
+            '.SH EXIT STATUS\n'
+            '.TP\n'
+            '.B 64\n'
+            'The configuration is invalid.\n',
+          ),
+        );
+      },
+    );
+
+    test(
       'uses the OS-aware default manual root for an installed executable',
       () async {
         final installation = tempDirectory('mamba_manual_install_');

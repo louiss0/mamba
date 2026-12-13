@@ -92,6 +92,14 @@ void main() {
       expect(result.output, contains('[ -h|--help ]'));
     });
   });
+  group('Manual documentation exports', () {
+    test('the public barrel exposes exit-status documentation metadata', () {
+      const entry = DocumentationExitStatus(2, 'Execution failed.');
+      expect(entry.status, 2);
+      expect(entry.description, 'Execution failed.');
+    });
+  });
+
   group('Alias exports', () {
     test('the public barrel exposes typed deprecation metadata', () {
       const alias = Alias('old-run', deprecated: true);

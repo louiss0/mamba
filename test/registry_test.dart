@@ -267,6 +267,87 @@ void main() {
     });
   });
 
+  group('exit-status documentation metadata', () {
+    test('rejects statuses outside the portable process-status range', () {
+      for (final status in [-1, 256]) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                exitStatuses: [DocumentationExitStatus(status, 'Meaning.')],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+
+    test('rejects empty exit-status descriptions', () {
+      for (final description in ['', '   ']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                exitStatuses: [DocumentationExitStatus(2, description)],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+
+    test('rejects duplicate exit statuses within one command', () {
+      expect(
+        () => CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          commands: [
+            TestCommand(
+              'run',
+              'Run command.',
+              exitStatuses: const [
+                DocumentationExitStatus(2, 'First meaning.'),
+                DocumentationExitStatus(2, 'Second meaning.'),
+              ],
+            ),
+          ],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+
+    test('snapshots authored exit statuses without propagation', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool command.',
+        commands: [
+          TestGroupCommand(
+            'group',
+            [TestCommand('run', 'Run command.')],
+            'Group command.',
+            exitStatuses: const [DocumentationExitStatus(3, 'Group failure.')],
+          ),
+        ],
+      ).toRecord();
+
+      final group = record.commands!.single;
+      final run = group.commands!.single;
+      expect(group.exitStatuses!.single.status, 3);
+      expect(group.exitStatuses!.single.description, 'Group failure.');
+      expect(run.exitStatuses, isNull);
+    });
+  });
+
   group('version metadata', () {
     test('snapshots a semantic application version', () {
       final record = CommandRegistry.create(

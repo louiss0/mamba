@@ -20,6 +20,7 @@ class TestGroupCommand extends GroupCommand {
     super.mandatoryPositionals,
     super.discretionaryPositionals,
     super.variadic,
+    super.exitStatuses,
   });
 
   @override
@@ -43,6 +44,7 @@ class TestCommand extends Command {
     super.pairedOptions,
     super.conflicts,
     super.accessors,
+    super.exitStatuses,
   });
 
   @override

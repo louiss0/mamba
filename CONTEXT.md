@@ -118,6 +118,9 @@ A manual page supplied directly by an application rather than derived from a com
 The roff macro language used as manual page source, principally `man(7)` or `mdoc(7)`. `mdoc` is a semantic markup language; `mandoc` is instead a program that renders manual pages.
 _Avoid_: mandoc when the language is meant
 
+**Exit-status documentation**:
+Reference documentation associating one process exit status with its meaning at the command scope where it is declared. It does not propagate to descendant commands; executable leaf manual pages also distinguish the framework's universal success and parse-failure statuses from application-specific runtime statuses.
+
 **Documentation prose**:
 Authored free-text documentation written in Mamba's lightweight markup and interpreted as semantic documentation content. It is neither raw roff nor full Markdown.
 _Avoid_: Markdown documentation

@@ -27,13 +27,16 @@ typedef _ConflictEdge = ({
 /// is a canonical path relative to this scope. Nullable sections mean no entries.
 /// `description` is the legacy combined short and long help text retained for
 /// completion consumers, while `shortDescription` and `longDescription` expose
-/// those documentation components separately. Records are metadata, not handles.
+/// those documentation components separately. `exitStatuses` contains authored
+/// status documentation declared exactly at this scope; it does not propagate
+/// to descendants. Records are metadata, not handles.
 typedef RegistryRecord = ({
   String name,
   String? version,
   String description,
   String shortDescription,
   String? longDescription,
+  List<DocumentationExitStatus>? exitStatuses,
   List<RegistryCommand>? commands,
   RegistryVariadic? variadic,
   List<RegistryPositional>? positionals,
@@ -184,6 +187,7 @@ final class RegistryCommand {
     required this.description,
     required this.shortDescription,
     this.longDescription,
+    this.exitStatuses,
     this.aliases,
     this.commands,
     this.variadic,
@@ -208,6 +212,7 @@ final class RegistryCommand {
   final String description;
   final String shortDescription;
   final String? longDescription;
+  final List<DocumentationExitStatus>? exitStatuses;
   final List<Alias>? aliases;
   final List<RegistryCommand>? commands;
   final RegistryVariadic? variadic;
@@ -516,6 +521,7 @@ final class CommandRegistry {
     this.version,
     this.defaultCommandPath,
     this.longDescription,
+    List<DocumentationExitStatus>? exitStatuses,
     this.commandAliases,
     this.parent,
     this.isGroup = false,
@@ -532,7 +538,8 @@ final class CommandRegistry {
     List<Flag<Object?>>? publishedFlags,
     List<Option<Object?>>? publishedOptions,
     List<AccessorListOption>? publishedAccessors,
-  }) : flags = flags ?? const [],
+  }) : exitStatuses = exitStatuses ?? const [],
+       flags = flags ?? const [],
        options = options ?? const [],
        pairedOptionGroups = pairedOptions ?? const [],
        selectedOptions = selectedOptions ?? const [],
@@ -563,6 +570,9 @@ final class CommandRegistry {
 
   /// Extended help text, or null when absent.
   final String? longDescription;
+
+  /// Authored exit-status documentation declared at this scope.
+  final List<DocumentationExitStatus> exitStatuses;
 
   /// This command's aliases; null for the application root.
   final List<Alias>? commandAliases;
@@ -828,6 +838,7 @@ final class CommandRegistry {
     String shortDescription, {
     String? longDescription,
     String? version,
+    List<DocumentationExitStatus>? exitStatuses,
     List<MandatoryPositional<Object?>>? mandatoryPositionals,
     List<DiscretionaryPositional<Object?>>? discretionaryPositionals,
     Variadic? variadic,
@@ -844,6 +855,7 @@ final class CommandRegistry {
     _validate(
       name,
       shortDescription,
+      exitStatuses: exitStatuses,
       flags: flags,
       options: options,
       paired: pairedOptions,
@@ -861,6 +873,7 @@ final class CommandRegistry {
       shortDescription: shortDescription,
       version: version,
       longDescription: longDescription,
+      exitStatuses: exitStatuses,
       flags: flags,
       options: options,
       pairedOptions: pairedOptions,
@@ -892,6 +905,7 @@ final class CommandRegistry {
     _validate(
       command.name,
       command.shortDescription,
+      exitStatuses: command.exitStatuses,
       flags: command.flags,
       options: command.options,
       paired: command.pairedOptions,
@@ -910,6 +924,7 @@ final class CommandRegistry {
       defaultCommandPath: group?.defaultSubCommandPath,
       shortDescription: command.shortDescription,
       longDescription: command.longDescription,
+      exitStatuses: command.exitStatuses,
       commandAliases: command.aliases,
       parent: parent,
       isGroup: group != null,
@@ -1235,6 +1250,9 @@ final class CommandRegistry {
           : '${registry.shortDescription}\n\n${registry.longDescription}',
       shortDescription: registry.shortDescription,
       longDescription: registry.longDescription,
+      exitStatuses: registry.exitStatuses.isEmpty
+          ? null
+          : List.unmodifiable(registry.exitStatuses),
       commands: registry.commandRegistries.isEmpty
           ? null
           : List.unmodifiable([
@@ -1288,6 +1306,7 @@ final class CommandRegistry {
       description: record.description,
       shortDescription: record.shortDescription,
       longDescription: record.longDescription,
+      exitStatuses: record.exitStatuses,
       aliases: registry.commandAliases == null
           ? null
           : List.unmodifiable(registry.commandAliases!),
@@ -1569,6 +1588,7 @@ final class CommandRegistry {
   static void _validate(
     String name,
     String description, {
+    List<DocumentationExitStatus>? exitStatuses,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
     List<PairedOptionsDefinition>? paired,
@@ -1587,6 +1607,24 @@ final class CommandRegistry {
     }
     if (description.isEmpty) {
       throw MambaRegistryError('Command "$name" must have a description.');
+    }
+    final statuses = <int>{};
+    for (final entry in exitStatuses ?? const <DocumentationExitStatus>[]) {
+      if (entry.status < 0 || entry.status > 255) {
+        throw MambaRegistryError(
+          'Exit status ${entry.status} for command "$name" must be between 0 and 255.',
+        );
+      }
+      if (entry.description.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Exit status ${entry.status} for command "$name" must have a description.',
+        );
+      }
+      if (!statuses.add(entry.status)) {
+        throw MambaRegistryError(
+          'Exit status ${entry.status} for command "$name" is documented twice.',
+        );
+      }
     }
     if ((paired ?? const <PairedOptionsDefinition>[]).any(
           (group) => group.options.isEmpty,

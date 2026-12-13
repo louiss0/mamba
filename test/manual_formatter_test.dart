@@ -18,6 +18,23 @@ final class _DeployCommand extends Command {
   String? run(valueOf, args) => null;
 }
 
+final class _ExitCommand extends Command {
+  new()
+    : super(
+        exitStatuses: const [
+          DocumentationExitStatus(2, 'The deployment backend failed.'),
+          DocumentationExitStatus(0, 'Deployment finished.'),
+        ],
+      );
+
+  @override
+  String get name => 'deploy';
+  @override
+  String get shortDescription => 'Deploy a build.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
 final class _AliasCommand extends Command {
   new()
     : super(
@@ -462,6 +479,7 @@ RegistryRecord _copyRegistryRecord(
     description: description ?? record.description,
     shortDescription: record.shortDescription,
     longDescription: record.longDescription,
+    exitStatuses: record.exitStatuses,
     commands: record.commands,
     variadic: record.variadic,
     positionals: record.positionals,
@@ -825,6 +843,89 @@ Command-line parsing or validation failed.
           'Command-line parsing or validation failed.\n',
         ),
       );
+    });
+
+    test('merges authored exit statuses with automatic entries', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_ExitCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.SH EXIT STATUS\n'
+          '.TP\n'
+          '.B 0\n'
+          'Deployment finished.\n'
+          '.TP\n'
+          '.B 1\n'
+          'Command-line parsing or validation failed.\n'
+          '.TP\n'
+          '.B 2\n'
+          'The deployment backend failed.\n',
+        ),
+      );
+    });
+
+    test('renders authored exit statuses on the root page', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        exitStatuses: const [
+          DocumentationExitStatus(64, 'The configuration is invalid.'),
+        ],
+        commands: [_DeployCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).first;
+
+      expect(
+        page.contents,
+        contains(
+          '.SH EXIT STATUS\n'
+          '.TP\n'
+          '.B 64\n'
+          'The configuration is invalid.\n',
+        ),
+      );
+      expect(page.contents, isNot(contains('Successful completion.')));
+    });
+
+    test('authored exit statuses make a group page useful', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [TestCommand('add', 'Add a remote.')],
+            'Manage remotes.',
+            exitStatuses: const [
+              DocumentationExitStatus(2, 'Remote resolution failed.'),
+            ],
+          ),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final groupPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote.1',
+      );
+
+      expect(
+        groupPage.contents,
+        contains(
+          '.SH EXIT STATUS\n'
+          '.TP\n'
+          '.B 2\n'
+          'Remote resolution failed.\n',
+        ),
+      );
+      expect(groupPage.contents, isNot(contains('Successful completion.')));
     });
 
     test('renders long descriptions as man paragraphs', () {
