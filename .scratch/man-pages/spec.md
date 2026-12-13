@@ -121,7 +121,11 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 - Positionals use `ARGUMENTS`; they are not inherited across command scopes.
 - Initial positional synopsis rendering uses uppercase placeholder names, exact choice alternatives as `(one|other)`, finite repetition as `NAME{minimum,maximum}`, discretionary forms in square brackets, and trailing values as `[--] [...]` or `[--] [(one|other)]`.
 - Because Mamba always accepts trailing strings after `--`, even without a `Variadic` validator, generated pages document that universal trailing form; declared validators refine its value shape and description.
-- Choice alternatives containing notation punctuation or control characters are visibly escaped in synopsis/argument labels, and whitespace-containing macro arguments are quoted so valid custom spellings cannot corrupt `man(7)` output.
+- Named inputs render before positionals and trailing values. Ordinary flags render first, ordinary and grouped value options second, and accessor leaves third. Within the flag, option, and accessor categories, inputs follow provenance order: command-local inputs, inherited inputs from the nearest ancestor outward, then global inputs. Snapshots without scope metadata retain their flat declaration order.
+- Hidden named inputs and hidden accessor subtrees do not appear in `SYNOPSIS`. Optional named inputs are bracketed; required options and required accessor leaves are unbracketed. Count flags render as repeatable `(--name)+` forms, negatable Boolean flags as `--name|--no-name`, and repeatable options as `(--name VALUE)+`.
+- Paired options render as one all-or-none composite, such as `[--user USER --password PASSWORD]`; required pairs omit the outer brackets. Selected options render as alternatives. Single-selection groups use `(--one VALUE|--other VALUE)`, while multi-selection groups use exact finite cardinality such as `(--host HOST|--port PORT){1,2}` because scalar members cannot themselves repeat. Required selected groups omit the outer brackets.
+- Accessor leaves use their full dotted spelling in `SYNOPSIS`, depth-first in declaration order. Required accessor leaves are unbracketed because the parser requires them whenever the accessor tree is applicable.
+- Choice alternatives containing notation punctuation (`|`, parentheses, brackets, braces, comma, or `+`) or control characters are visibly escaped in synopsis/argument labels, and whitespace-containing macro arguments are quoted so valid custom spellings cannot corrupt `man(7)` output.
 - Page sections use a fixed default order. Applications that need a different arrangement can supply a custom formatter rather than configuring placement for every section.
 - The default order is `NAME`, `SYNOPSIS`, `DESCRIPTION`, `ARGUMENTS`, `OPTIONS`, `EXIT STATUS`, `ENVIRONMENT`, `FILES`, `EXAMPLES`, additional authored sections in authored order, and `SEE ALSO` last.
 
@@ -136,7 +140,7 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 ### Implementation boundaries
 
 - The first implementation does not expose a separate public artifact-writer abstraction. The optional command owns ordinary filesystem delivery; applications needing unusual delivery can call the formatter directly and write the returned generated pages themselves.
-- The first `man(7)` adapter uses a conservative portable macro subset. Golden tests own exact bytes, while Pandoc parsing is a smoke test rather than proof of every renderer's behavior.
+- The first `man(7)` adapter uses a conservative portable macro subset. Alternating-font macros such as `.BI` receive explicit leading spaces inside quoted value arguments because adjacent macro arguments concatenate without whitespace. Golden tests own exact bytes, while Pandoc parsing and plain-text spot checks are smoke tests rather than proof of every renderer's behavior.
 - Output capabilities are constrained by the semantic documentation model, not by arbitrary roff syntax.
 
 ### Testing direction

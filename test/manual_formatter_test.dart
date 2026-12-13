@@ -149,6 +149,116 @@ final class _ContractCommand extends Command {
   String? run(valueOf, args) => null;
 }
 
+final class _SynopsisCommand extends Command {
+  new()
+    : super(
+        flags: [
+          BooleanFlag('color', negatable: true, description: 'Color output.'),
+          CountFlag(
+            'verbosity',
+            short: 'V',
+            description: 'Increase verbosity.',
+          ),
+          BooleanFlag('secret', hidden: true),
+        ],
+        options: [
+          StringOption.required('output', description: 'Output file.'),
+          IntOption('count', description: 'Retry count.'),
+          RepeatableChoiceOption(
+            'tag',
+            _ContractTag.values,
+            description: 'Tags to apply.',
+          ),
+          RepeatableStringOption.required(
+            'include',
+            description: 'Paths to include.',
+          ),
+          StringOption('hidden-option', hidden: true),
+        ],
+      );
+
+  @override
+  String get name => 'synopsis';
+  @override
+  String get shortDescription => 'Exercise named-input synopsis.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
+final class _GroupSynopsisCommand extends Command {
+  static final optionalPair = PairedOptions<String>([
+    PairStringOption('opleft'),
+    PairStringOption('opright'),
+  ]);
+  static final requiredPair = PairedOptions<String>.required([
+    PairStringOption('rqleft'),
+    PairStringOption('rqright'),
+  ]);
+  static final optionalAny = SelectedOptions<String>([
+    PairStringOption('any-a'),
+    PairStringOption('any-b'),
+  ]);
+  static final requiredAny = SelectedOptions<String>.required([
+    PairStringOption('req-a'),
+    PairStringOption('req-b'),
+  ]);
+  static final optionalOne = SelectedOptions<String>([
+    PairStringOption('one-a'),
+    PairStringOption('one-b'),
+  ], single: true);
+  static final requiredOne = SelectedOptions<String>.required([
+    PairStringOption('exact-a'),
+    PairStringOption('exact-b'),
+  ], single: true);
+
+  new()
+    : super(
+        pairedOptions: [optionalPair, requiredPair],
+        selectedOptions: [optionalAny, requiredAny, optionalOne, requiredOne],
+      );
+
+  @override
+  String get name => 'group-synopsis';
+  @override
+  String get shortDescription => 'Exercise grouped synopsis.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
+final class _AccessorSynopsisCommand extends Command {
+  new()
+    : super(
+        accessors: [
+          AccessorListOption('server', [
+            AccessorStringOption.required('host', description: 'Server host.'),
+            AccessorIntOption.withDefault(
+              'port',
+              defaultValue: 8080,
+              description: 'Server port.',
+            ),
+            AccessorChoiceOption<_ContractTag>(
+              'mode',
+              choices: _ContractTag.values,
+              description: 'Server mode.',
+            ),
+            AccessorListOption('tls', [
+              AccessorStringOption('certificate', description: 'Certificate.'),
+            ]),
+          ]),
+          AccessorListOption('private', [
+            AccessorStringOption('token'),
+          ], hidden: true),
+        ],
+      );
+
+  @override
+  String get name => 'accessor-synopsis';
+  @override
+  String get shortDescription => 'Exercise accessor synopsis.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
 final class _ArgumentContractCommand extends Command {
   new()
     : super(
@@ -258,7 +368,11 @@ final class _ChooseCommand extends Command {
 enum _EscapedChoice implements MambaEnumValue {
   pipe('a|b'),
   spaced('two words'),
-  multiline('one\ntwo');
+  multiline('one\ntwo'),
+  braces('a{1,2}'),
+  brackets('[x]'),
+  plus('a+b'),
+  comma('a,b');
 
   const new(this.value);
 
@@ -305,6 +419,32 @@ String? _pandocCommand() {
   return userInstall.existsSync() ? userInstall.path : null;
 }
 
+RegistryRecord _copyRegistryRecord(
+  RegistryRecord record, {
+  String? description,
+  bool includeInputScopes = true,
+}) {
+  return (
+    name: record.name,
+    version: record.version,
+    description: description ?? record.description,
+    shortDescription: record.shortDescription,
+    longDescription: record.longDescription,
+    commands: record.commands,
+    variadic: record.variadic,
+    positionals: record.positionals,
+    flags: record.flags,
+    persistentFlags: record.persistentFlags,
+    options: record.options,
+    persistentOptions: record.persistentOptions,
+    optionGroups: record.optionGroups,
+    accessors: record.accessors,
+    inputScopes: includeInputScopes ? record.inputScopes : null,
+    conflicts: record.conflicts,
+    defaultCommandPath: record.defaultCommandPath,
+  );
+}
+
 void main() {
   group('MambaManPageFormatter', () {
     test('generates root and leaf manual pages', () {
@@ -332,7 +472,7 @@ rig \\- Deployment tools.
 Deployment tools.
 .SH ARGUMENTS
 .TP
-.BR -- ...
+.BR -- " ..."
 Trailing arguments passed after --.
 .SH OPTIONS
 .SS Global options
@@ -355,7 +495,7 @@ rig-deploy \\- Deploy a build.
 Deploy a build.
 .SH ARGUMENTS
 .TP
-.BR -- ...
+.BR -- " ..."
 Trailing arguments passed after --.
 .SH OPTIONS
 .SS Global options
@@ -374,24 +514,9 @@ Show the application version.
         'Deployment tools.',
         longDescription: 'Long detail.',
       ).toRecord();
-      final record = (
-        name: generated.name,
-        version: generated.version,
+      final record = _copyRegistryRecord(
+        generated,
         description: 'Legacy combined text.',
-        shortDescription: generated.shortDescription,
-        longDescription: generated.longDescription,
-        commands: generated.commands,
-        variadic: generated.variadic,
-        positionals: generated.positionals,
-        flags: generated.flags,
-        persistentFlags: generated.persistentFlags,
-        options: generated.options,
-        persistentOptions: generated.persistentOptions,
-        optionGroups: generated.optionGroups,
-        accessors: generated.accessors,
-        inputScopes: generated.inputScopes,
-        conflicts: generated.conflicts,
-        defaultCommandPath: generated.defaultCommandPath,
       );
 
       final page = MambaManPageFormatter().format(record).single;
@@ -425,7 +550,7 @@ First detail paragraph.
 Second detail paragraph.
 .SH ARGUMENTS
 .TP
-.BR -- ...
+.BR -- " ..."
 Trailing arguments passed after --.
 .SH OPTIONS
 .SS Global options
@@ -486,7 +611,7 @@ Source path. (string; required; scalar)
 .RB [ TARGET ]
 Target path. (string; optional; scalar)
 .TP
-.BR -- ...
+.BR -- " ..."
 Trailing arguments passed after --.
 .SH OPTIONS
 .SS Global options
@@ -527,7 +652,7 @@ Deployment tools.
 .B TARGET
 Deployment target. (string; required; scalar)
 .TP
-.BR -- ...
+.BR -- " ..."
 Trailing arguments passed after --.
 .SH OPTIONS
 .SS Global options
@@ -565,7 +690,7 @@ Pack artifacts.
 .RB [ LABELS{0,2} ]
 Optional labels. (string; optional; repeated; 0..2 values)
 .TP
-.BR -- ...
+.BR -- " ..."
 Forwarded arguments.
 .SH OPTIONS
 .SS Global options
@@ -603,7 +728,7 @@ Choose a format.
 .B (tar|zip)
 Archive format. (choice; required; scalar; choices: tar, zip)
 .TP
-.BR -- (tar|zip)
+.BR -- " (tar|zip)"
 Trailing format override.
 .SH OPTIONS
 .SS Global options
@@ -625,7 +750,12 @@ Show the application version.
 
       final page = MambaManPageFormatter().format(registry.toRecord()).last;
 
-      expect(page.contents, contains(r'.I "(a\e|b|two words|one\entwo)"'));
+      expect(
+        page.contents,
+        contains(
+          r'.I "(a\e|b|two words|one\entwo|a\e{1\e,2\e}|\e[x\e]|a\e+b|a\e,b)"',
+        ),
+      );
     });
 
     test('renders visible options in scoped subsections', () {
@@ -695,13 +825,21 @@ Show the application version.
 rig-group-run \\- Run deployments.
 .SH SYNOPSIS
 .B rig group run
+.RI [ --force ]
+.RI [ --shared ]
+.RI [ --verbose ]
+.RI [ --format " FORMAT" ]
+.RI [ --profile " PROFILE" ]
+.RI [ --config " CONFIG" ]
+.RI [ --endpoint.url " URL" ]
+.RI [ --server.host " HOST" ]
 .RB [ -- ]
 .RI [ ... ]
 .SH DESCRIPTION
 Run deployments.
 .SH ARGUMENTS
 .TP
-.BR -- ...
+.BR -- " ..."
 Trailing arguments passed after --.
 .SH OPTIONS
 .SS Command options
@@ -709,29 +847,29 @@ Trailing arguments passed after --.
 .B "-f, --force"
 Force deployment. (boolean; optional; scalar; default: false)
 .TP
-.BI --format FORMAT
+.BI --format " FORMAT"
 Output format. (string; optional; scalar)
 .SS Inherited from rig group
 .TP
 .B --shared
 Share group state. (boolean; optional; scalar; default: false)
 .TP
-.BI --profile PROFILE
+.BI --profile " PROFILE"
 Deployment profile. (string; optional; scalar)
 .SS Command accessor options
 .TP
-.BI --endpoint.url URL
+.BI --endpoint.url " URL"
 Endpoint URL. (string; optional; scalar)
 .SS Global accessor options
 .TP
-.BI --server.host HOST
+.BI --server.host " HOST"
 Server host. (string; optional; scalar)
 .SS Global options
 .TP
 .B --verbose
 Verbose output. (boolean; optional; scalar; default: false)
 .TP
-.BI --config CONFIG
+.BI --config " CONFIG"
 Configuration file. (string; optional; scalar)
 .TP
 .B "-h, --help"
@@ -812,6 +950,108 @@ Show the application version.
           'default: 8080)',
         ),
       );
+    });
+
+    test('retains flat input order for scopeless snapshots', () {
+      final generated = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        flags: [BooleanFlag('zulu'), BooleanFlag('alpha')],
+        options: [StringOption('zed'), StringOption('alpha-option')],
+      ).toRecord();
+      final record = _copyRegistryRecord(generated, includeInputScopes: false);
+
+      final page = MambaManPageFormatter().format(record).single;
+
+      expect(
+        page.contents,
+        contains(
+          '.B rig\n'
+          '.RI [ --zulu ]\n'
+          '.RI [ --alpha ]\n'
+          '.RI [ --zed " ZED" ]\n'
+          '.RI [ --alpha-option " ALPHA-OPTION" ]\n',
+        ),
+      );
+    });
+
+    test('renders ordinary named inputs in the synopsis', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_SynopsisCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.SH SYNOPSIS\n'
+          '.B rig synopsis\n'
+          '.RI [ --color|--no-color ]\n'
+          '.RI [ (--verbosity)+ ]\n'
+          '.BI --output " OUTPUT"\n'
+          '.RI [ --count " COUNT" ]\n'
+          '.RI [ "(--tag (release|preview))+" ]\n'
+          '.B "(--include INCLUDE)+"\n'
+          '.RB [ -- ]\n'
+          '.RI [ ... ]\n',
+        ),
+      );
+      expect(page.contents, isNot(contains('secret')));
+      expect(page.contents, isNot(contains('hidden-option')));
+    });
+
+    test('renders grouped named inputs in the synopsis', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_GroupSynopsisCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.SH SYNOPSIS\n'
+          '.B rig group-synopsis\n'
+          '.RI [ "--opleft OPLEFT --opright OPRIGHT" ]\n'
+          '.B "--rqleft RQLEFT --rqright RQRIGHT"\n'
+          '.RI [ "(--any-a ANY-A|--any-b ANY-B){1,2}" ]\n'
+          '.B "(--req-a REQ-A|--req-b REQ-B){1,2}"\n'
+          '.RI [ "(--one-a ONE-A|--one-b ONE-B)" ]\n'
+          '.B "(--exact-a EXACT-A|--exact-b EXACT-B)"\n'
+          '.RB [ -- ]\n'
+          '.RI [ ... ]\n',
+        ),
+      );
+    });
+
+    test('renders accessor inputs in the synopsis', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_AccessorSynopsisCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.SH SYNOPSIS\n'
+          '.B rig accessor-synopsis\n'
+          '.BI --server.host " HOST"\n'
+          '.RI [ --server.port " PORT" ]\n'
+          '.RI [ "--server.mode (release|preview)" ]\n'
+          '.RI [ --server.tls.certificate " CERTIFICATE" ]\n'
+          '.RB [ -- ]\n'
+          '.RI [ ... ]\n',
+        ),
+      );
+      expect(page.contents, isNot(contains('private.token')));
     });
 
     test('renders positional value contracts in argument entries', () {
@@ -930,7 +1170,7 @@ rig-punctuation \- .dotfile behavior uses \e paths.
 \&.dotfile behavior uses \e paths.
 .SH ARGUMENTS
 .TP
-.BR -- ...
+.BR -- " ..."
 Trailing arguments passed after --.
 .SH OPTIONS
 .SS Global options
@@ -958,6 +1198,9 @@ Show the application version.
           _ContractCommand(),
           _ArgumentContractCommand(),
           _RelationshipCommand(),
+          _GroupSynopsisCommand(),
+          _AccessorSynopsisCommand(),
+          _SynopsisCommand(),
         ],
       );
       final pages = MambaManPageFormatter().format(registry.toRecord());
@@ -974,7 +1217,13 @@ Show the application version.
         ]);
         printOnFailure('pandoc stderr:\n${result.stderr}');
         expect(result.exitCode, 0);
-        expect('${result.stdout}', contains('NAME'));
+        final plain = '${result.stdout}';
+        expect(plain, contains('NAME'));
+        if (page.path == 'man1/rig-synopsis.1') {
+          expect(plain, contains('--output OUTPUT'));
+          expect(plain, contains('[--count COUNT]'));
+          expect(plain, isNot(contains('--outputOUTPUT')));
+        }
       }
     }, skip: _pandocCommand() == null ? 'Pandoc unavailable' : false);
   });

@@ -18,6 +18,8 @@ abstract class ManPageFormatter {
   List<GeneratedManualPage> format(RegistryRecord registry);
 }
 
+typedef _AccessorLeaf = ({RegistryAccessor leaf, String path});
+
 /// The initial traditional `man(7)` formatter.
 final class MambaManPageFormatter implements ManPageFormatter {
   /// Creates a formatter with deterministic optional publication metadata.
@@ -108,7 +110,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '.SH NAME\n'
           '$pageName \\- ${_roffText(summary, lineStart: false)}\n'
           '.SH SYNOPSIS\n'
-          '${_synopsis(path, positionals, variadic)}\n'
+          '${_synopsis(path, positionals, variadic, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, inputScopes: inputScopes)}\n'
           '.SH DESCRIPTION\n'
           '${_paragraphs(description)}\n'
           '${_arguments(positionals, variadic)}'
@@ -119,14 +121,157 @@ final class MambaManPageFormatter implements ManPageFormatter {
   String _synopsis(
     List<String> path,
     List<RegistryPositional>? positionals,
-    RegistryVariadic? variadic,
-  ) {
+    RegistryVariadic? variadic, {
+    List<RegistryFlag>? flags,
+    List<RegistryOption>? options,
+    List<RegistryAccessor>? accessors,
+    List<RegistryOptionGroup>? optionGroups,
+    List<RegistryInputScope>? inputScopes,
+  }) {
+    final ordered = _orderedInputsByScope(
+      path.skip(1).toList(),
+      inputScopes,
+      fallbackFlags: flags,
+      fallbackOptions: options,
+      fallbackAccessors: accessors,
+    );
     return [
       '.B ${path.join(' ')}',
+      for (final flag in ordered.flags)
+        if (!flag.hidden) _synopsisFlag(flag),
+      ..._synopsisNamedOptions(ordered.options, optionGroups),
+      for (final accessor in ordered.accessors)
+        ..._synopsisAccessor(accessor, accessor.name),
       for (final positional in positionals ?? const <RegistryPositional>[])
         _synopsisPositional(positional),
       ..._synopsisVariadic(variadic),
     ].join('\n');
+  }
+
+  String _synopsisFlag(RegistryFlag flag) {
+    final expression = flag.defaultValue == null
+        ? '(--${flag.name})+'
+        : flag.negatable == true
+        ? '--${flag.name}|--no-${flag.name}'
+        : '--${flag.name}';
+    return '.RI [ ${_macroText(expression)} ]';
+  }
+
+  String _synopsisOption(RegistryOption option) {
+    return _synopsisValueOption(
+      '--${option.name}',
+      _optionValueExpression(option.name, option.choices),
+      required: option.required,
+      repeatable: option.repeatable == true,
+    );
+  }
+
+  List<String> _synopsisNamedOptions(
+    List<RegistryOption> options,
+    List<RegistryOptionGroup>? optionGroups,
+  ) {
+    final optionByName = {for (final option in options) option.name: option};
+    final groupByMember = <String, RegistryOptionGroup>{
+      for (final group in optionGroups ?? const <RegistryOptionGroup>[])
+        for (final member in group.members) member: group,
+    };
+    final emittedGroups = <RegistryOptionGroup>{};
+    final lines = <String>[];
+    for (final option in options) {
+      if (option.hidden) continue;
+      final line = _synopsisNamedOption(
+        option,
+        optionByName,
+        groupByMember,
+        emittedGroups,
+      );
+      if (line != null) lines.add(line);
+    }
+    return lines;
+  }
+
+  String? _synopsisNamedOption(
+    RegistryOption option,
+    Map<String, RegistryOption> optionByName,
+    Map<String, RegistryOptionGroup> groupByMember,
+    Set<RegistryOptionGroup> emittedGroups,
+  ) {
+    if (option.pairedOptions == null) return _synopsisOption(option);
+    final group = groupByMember[option.name];
+    if (group == null || !emittedGroups.add(group)) return null;
+    final members = [
+      for (final member in group.members)
+        if (optionByName[member] case final memberOption?)
+          if (!memberOption.hidden) memberOption,
+    ];
+    if (members.length != group.members.length) return null;
+    return _synopsisOptionGroup(group, members);
+  }
+
+  String _synopsisOptionGroup(
+    RegistryOptionGroup group,
+    List<RegistryOption> members,
+  ) {
+    String memberExpression(RegistryOption option) {
+      final name = '--${option.name}';
+      final value = _optionValueExpression(option.name, option.choices);
+      return '$name $value';
+    }
+
+    final paired = members.any(
+      (option) => option.pairedOptions?.isNotEmpty == true,
+    );
+    final expression = paired
+        ? members.map(memberExpression).join(' ')
+        : '(${members.map(memberExpression).join('|')})${group.single ? '' : '{1,${members.length}}'}';
+    if (group.required) return '.B ${_macroText(expression)}';
+    return '.RI [ ${_macroText(expression)} ]';
+  }
+
+  List<_AccessorLeaf> _accessorLeaves(
+    RegistryAccessor accessor,
+    String accessorPath,
+  ) {
+    if (accessor.hidden == true) return const [];
+    final children = accessor.options;
+    if (children == null) return [(leaf: accessor, path: accessorPath)];
+    return [
+      for (final child in children)
+        ..._accessorLeaves(child, '$accessorPath.${child.name}'),
+    ];
+  }
+
+  List<String> _synopsisAccessor(
+    RegistryAccessor accessor,
+    String accessorPath,
+  ) {
+    return [
+      for (final leaf in _accessorLeaves(accessor, accessorPath))
+        _synopsisValueOption(
+          '--${leaf.path}',
+          _optionValueExpression(leaf.leaf.name, leaf.leaf.choices),
+          required: leaf.leaf.required,
+          repeatable: false,
+        ),
+    ];
+  }
+
+  String _synopsisValueOption(
+    String name,
+    String value, {
+    required bool required,
+    required bool repeatable,
+  }) {
+    final base = '$name $value';
+    final expression = repeatable ? '($base)+' : base;
+    if (required) {
+      if (repeatable) return '.B ${_macroText(expression)}';
+      return '.BI ${_macroText(name)} ${_spacedMacroText(value)}';
+    }
+    if (repeatable || value.startsWith('(')) {
+      return '.RI [ ${_macroText(expression)} ]';
+    }
+    return '.RI [ ${_macroText(name)} ${_spacedMacroText(value)} ]';
   }
 
   String _synopsisPositional(RegistryPositional positional) {
@@ -184,8 +329,78 @@ final class MambaManPageFormatter implements ManPageFormatter {
   String _variadicEntry(RegistryVariadic? variadic) {
     final description =
         variadic?.description ?? 'Trailing arguments passed after --.';
-    return '.TP\n.BR -- ${_macroText(_variadicExpression(variadic))}'
+    return '.TP\n.BR -- ${_spacedMacroText(_variadicExpression(variadic))}'
         '\n${_roffText(description, lineStart: true)}';
+  }
+
+  bool _samePath(List<String> left, List<String> right) =>
+      left.length == right.length &&
+      left.indexed.every((entry) => entry.$2 == right[entry.$1]);
+
+  ({
+    RegistryInputScope? current,
+    List<RegistryInputScope> inheritedNearestFirst,
+    RegistryInputScope? global,
+  })
+  _partitionInputScopes(
+    List<String> currentPath,
+    List<RegistryInputScope> scopes,
+  ) {
+    final current = scopes
+        .where((scope) => _samePath(scope.path, currentPath))
+        .firstOrNull;
+    final inherited = [
+      for (final scope in scopes)
+        if (scope.path.isNotEmpty && !_samePath(scope.path, currentPath)) scope,
+    ];
+    return (
+      current: current,
+      inheritedNearestFirst: inherited.reversed.toList(),
+      global: scopes.where((scope) => scope.path.isEmpty).firstOrNull,
+    );
+  }
+
+  ({
+    List<RegistryFlag> flags,
+    List<RegistryOption> options,
+    List<RegistryAccessor> accessors,
+  })
+  _orderedInputsByScope(
+    List<String> currentPath,
+    List<RegistryInputScope>? inputScopes, {
+    List<RegistryFlag>? fallbackFlags,
+    List<RegistryOption>? fallbackOptions,
+    List<RegistryAccessor>? fallbackAccessors,
+  }) {
+    final scopes = inputScopes ?? const <RegistryInputScope>[];
+    if (scopes.isEmpty) {
+      return (
+        flags: fallbackFlags ?? const <RegistryFlag>[],
+        options: fallbackOptions ?? const <RegistryOption>[],
+        accessors: fallbackAccessors ?? const <RegistryAccessor>[],
+      );
+    }
+    final partitioned = _partitionInputScopes(currentPath, scopes);
+    final current = partitioned.current;
+    final orderedScopes = [
+      if (current != null && currentPath.isNotEmpty) current,
+      ...partitioned.inheritedNearestFirst,
+      ?partitioned.global,
+    ];
+    return (
+      flags: [
+        for (final scope in orderedScopes)
+          ...scope.flags ?? const <RegistryFlag>[],
+      ],
+      options: [
+        for (final scope in orderedScopes)
+          ...scope.options ?? const <RegistryOption>[],
+      ],
+      accessors: [
+        for (final scope in orderedScopes)
+          ...scope.accessors ?? const <RegistryAccessor>[],
+      ],
+    );
   }
 
   String _options(
@@ -199,9 +414,6 @@ final class MambaManPageFormatter implements ManPageFormatter {
   }) {
     final scopes = inputScopes ?? const <RegistryInputScope>[];
     final currentPath = commandPath.skip(1).toList();
-    bool samePath(List<String> left, List<String> right) =>
-        left.length == right.length &&
-        left.indexed.every((entry) => entry.$2 == right[entry.$1]);
 
     String subsection(String title, List<String> entries) =>
         '.SS $title\n${entries.join('\n')}\n';
@@ -213,9 +425,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
     ];
 
     final sections = <String>[];
-    final current = scopes
-        .where((scope) => samePath(scope.path, currentPath))
-        .firstOrNull;
+    final partitioned = _partitionInputScopes(currentPath, scopes);
+    final current = partitioned.current;
     if (current != null && currentPath.isNotEmpty) {
       final entries = ordinaryEntries(current);
       if (entries.isNotEmpty) {
@@ -223,18 +434,14 @@ final class MambaManPageFormatter implements ManPageFormatter {
       }
     }
 
-    final inherited = [
-      for (final scope in scopes)
-        if (scope.path.isNotEmpty && !samePath(scope.path, currentPath)) scope,
-    ];
-    for (final scope in inherited.reversed) {
+    for (final scope in partitioned.inheritedNearestFirst) {
       final entries = ordinaryEntries(scope);
       if (entries.isEmpty) continue;
       final displayPath = [commandPath.first, ...scope.path].join(' ');
       sections.add(subsection('Inherited from $displayPath', entries));
     }
 
-    final global = scopes.where((scope) => scope.path.isEmpty).firstOrNull;
+    final global = partitioned.global;
 
     List<String> scopedAccessorEntries(RegistryInputScope scope) => [
       for (final accessor in scope.accessors ?? const <RegistryAccessor>[])
@@ -247,7 +454,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     }
 
     addAccessorSection('Command accessor options', current);
-    for (final scope in inherited.reversed) {
+    for (final scope in partitioned.inheritedNearestFirst) {
       final displayPath = [commandPath.first, ...scope.path].join(' ');
       addAccessorSection('Inherited accessor options from $displayPath', scope);
     }
@@ -285,19 +492,10 @@ final class MambaManPageFormatter implements ManPageFormatter {
       for (final option in options ?? const <RegistryOption>[])
         if (!option.hidden) option.name,
     };
-    void addAccessorLeaves(RegistryAccessor accessor, String path) {
-      final children = accessor.options;
-      if (children == null) {
-        visible.add(path);
-      } else if (accessor.hidden != true) {
-        for (final child in children) {
-          addAccessorLeaves(child, '$path.${child.name}');
-        }
-      }
-    }
-
     for (final accessor in accessors ?? const <RegistryAccessor>[]) {
-      addAccessorLeaves(accessor, accessor.name);
+      for (final leaf in _accessorLeaves(accessor, accessor.name)) {
+        visible.add(leaf.path);
+      }
     }
 
     String label(Iterable<String> names) =>
@@ -371,7 +569,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final long = '--${option.name}';
     final label = option.short == null ? long : '-${option.short}, $long';
     final value = _optionValueExpression(option.name, option.choices);
-    return '.TP\n.BI ${_macroText(label)} ${_macroText(value)}'
+    return '.TP\n.BI ${_macroText(label)} ${_spacedMacroText(value)}'
         '${_contractDescription(option.description, _optionContract(option))}';
   }
 
@@ -379,18 +577,10 @@ final class MambaManPageFormatter implements ManPageFormatter {
     RegistryAccessor accessor,
     String accessorPath,
   ) {
-    if (accessor.hidden == true) return const [];
-    final children = accessor.options;
-    if (children == null) {
-      final value = _optionValueExpression(accessor.name, accessor.choices);
-      return [
-        '.TP\n.BI ${_macroText('--$accessorPath')} ${_macroText(value)}'
-            '${_contractDescription(accessor.description, _accessorContract(accessor))}',
-      ];
-    }
     return [
-      for (final child in children)
-        ..._accessorEntries(child, '$accessorPath.${child.name}'),
+      for (final leaf in _accessorLeaves(accessor, accessorPath))
+        '.TP\n.BI ${_macroText('--${leaf.path}')} ${_spacedMacroText(_optionValueExpression(leaf.leaf.name, leaf.leaf.choices))}'
+            '${_contractDescription(leaf.leaf.description, _accessorContract(leaf.leaf))}',
     ];
   }
 
@@ -516,18 +706,27 @@ final class MambaManPageFormatter implements ManPageFormatter {
         escaped.write(codeUnit.toRadixString(16).padLeft(4, '0'));
       } else if (codeUnit == 0x5c) {
         escaped.write(r'\\');
-      } else if (codeUnit == 0x7c) {
-        escaped.write(r'\|');
-      } else if (codeUnit == 0x28) {
-        escaped.write(r'\(');
-      } else if (codeUnit == 0x29) {
-        escaped.write(r'\)');
+      } else if (const [
+        0x7c,
+        0x28,
+        0x29,
+        0x7b,
+        0x7d,
+        0x5b,
+        0x5d,
+        0x2c,
+        0x2b,
+      ].contains(codeUnit)) {
+        escaped.write(r'\');
+        escaped.writeCharCode(codeUnit);
       } else {
         escaped.writeCharCode(codeUnit);
       }
     }
     return escaped.toString();
   }
+
+  String _spacedMacroText(String text) => _macroText(' $text');
 
   String _macroText(String text) {
     final escaped = _escapeRoff(text);
