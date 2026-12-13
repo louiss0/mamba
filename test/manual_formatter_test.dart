@@ -73,6 +73,164 @@ final class _PackCommand extends Command {
 
 enum _ArchiveFormat { tar, zip }
 
+enum _ContractTag { release, preview }
+
+final class _ContractCommand extends Command {
+  new()
+    : super(
+        flags: [
+          BooleanFlag(
+            'color',
+            short: 'c',
+            negatable: true,
+            description: 'Color output.',
+          ),
+          CountFlag(
+            'verbosity',
+            short: 'V',
+            description: 'Increase verbosity.',
+          ),
+        ],
+        options: [
+          IntOption.withDefault(
+            'count',
+            defaultValue: 2,
+            range: (min: 1, max: 4),
+            description: 'Retry count.',
+          ),
+          DoubleOption(
+            'ratio',
+            range: (min: 0.0, max: 1.0),
+            step: 0.25,
+            description: 'Scaling ratio.',
+          ),
+          RepeatableChoiceOption(
+            'tag',
+            _ContractTag.values,
+            unique: true,
+            description: 'Tags to apply.',
+          ),
+          RepeatableFilePathOption(
+            'archive',
+            suffixes: const ['.tar.gz'],
+            unique: true,
+            description: 'Archives to upload.',
+          ),
+          StringOption.withDefault(
+            'empty',
+            defaultValue: '',
+            description: 'Empty fallback.',
+          ),
+          UrlOption.withDefault(
+            'endpoint',
+            allowedSchemes: const ['https'],
+            defaultValue: UrlValue.parse('https://example.com/private-path'),
+            description: 'Upload endpoint.',
+          ),
+        ],
+        accessors: [
+          AccessorListOption('server', [
+            AccessorStringOption.required('host', description: 'Server host.'),
+            AccessorIntOption.withDefault(
+              'port',
+              defaultValue: 8080,
+              range: (min: 1, max: 65535),
+              description: 'Server port.',
+            ),
+          ]),
+        ],
+      );
+
+  @override
+  String get name => 'contract';
+  @override
+  String get shortDescription => 'Exercise input contracts.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
+final class _ArgumentContractCommand extends Command {
+  new()
+    : super(
+        mandatoryPositionals: [
+          IntPositional(
+            'count',
+            range: (min: 1, max: 4),
+            description: 'Retry count.',
+          ),
+        ],
+        discretionaryPositionals: [
+          DoublePositional.optional(
+            'ratio',
+            range: (min: 0.0, max: 1.0),
+            step: 0.25,
+            description: 'Scaling ratio.',
+          ),
+          FilePathPositional.optional(
+            'archive',
+            suffixes: const ['.tar.gz'],
+            description: 'Archive to upload.',
+          ),
+          UrlPositional.optional(
+            'endpoint',
+            allowedSchemes: const ['https'],
+            description: 'Upload endpoint.',
+          ),
+          RepeatedIntPositional.optional(
+            'ports',
+            max: 3,
+            range: (min: 1, max: 65535),
+            unique: true,
+            description: 'Ports to open.',
+          ),
+        ],
+      );
+
+  @override
+  String get name => 'argument-contracts';
+  @override
+  String get shortDescription => 'Exercise positional contracts.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
+final class _RelationshipCommand extends Command {
+  static final credentials = PairedOptions<String>.required([
+    PairStringOption('user'),
+    PairStringOption('password'),
+  ], description: 'Login credentials.');
+  static final format = SelectedOptions<String>(
+    [PairStringOption('json'), PairStringOption('yaml')],
+    description: 'One output format.',
+    single: true,
+  );
+  static final endpoint = SelectedOptions<Object>.required([
+    PairStringOption('host'),
+    PairIntOption('port'),
+  ], description: 'At least one endpoint setting.');
+
+  new()
+    : super(
+        options: [
+          StringOption('alpha', description: 'First mode.'),
+          StringOption('beta', description: 'Second mode.'),
+          StringOption('secret', hidden: true),
+        ],
+        conflicts: const {
+          'alpha': ['beta', 'secret'],
+        },
+        pairedOptions: [credentials],
+        selectedOptions: [format, endpoint],
+      );
+
+  @override
+  String get name => 'relationships';
+  @override
+  String get shortDescription => 'Exercise input relationships.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
 final class _ChooseCommand extends Command {
   new()
     : super(
@@ -323,10 +481,10 @@ Copy a file.
 .SH ARGUMENTS
 .TP
 .B SOURCE
-Source path.
+Source path. (string; required; scalar)
 .TP
 .RB [ TARGET ]
-Target path.
+Target path. (string; optional; scalar)
 .TP
 .BR -- ...
 Trailing arguments passed after --.
@@ -367,7 +525,7 @@ Deployment tools.
 .SH ARGUMENTS
 .TP
 .B TARGET
-Deployment target.
+Deployment target. (string; required; scalar)
 .TP
 .BR -- ...
 Trailing arguments passed after --.
@@ -405,7 +563,7 @@ Pack artifacts.
 .SH ARGUMENTS
 .TP
 .RB [ LABELS{0,2} ]
-Optional labels.
+Optional labels. (string; optional; repeated; 0..2 values)
 .TP
 .BR -- ...
 Forwarded arguments.
@@ -443,7 +601,7 @@ Choose a format.
 .SH ARGUMENTS
 .TP
 .B (tar|zip)
-Archive format.
+Archive format. (choice; required; scalar; choices: tar, zip)
 .TP
 .BR -- (tar|zip)
 Trailing format override.
@@ -549,32 +707,32 @@ Trailing arguments passed after --.
 .SS Command options
 .TP
 .B "-f, --force"
-Force deployment.
+Force deployment. (boolean; optional; scalar; default: false)
 .TP
 .BI --format FORMAT
-Output format.
+Output format. (string; optional; scalar)
 .SS Inherited from rig group
 .TP
 .B --shared
-Share group state.
+Share group state. (boolean; optional; scalar; default: false)
 .TP
 .BI --profile PROFILE
-Deployment profile.
+Deployment profile. (string; optional; scalar)
 .SS Command accessor options
 .TP
 .BI --endpoint.url URL
-Endpoint URL.
+Endpoint URL. (string; optional; scalar)
 .SS Global accessor options
 .TP
 .BI --server.host HOST
-Server host.
+Server host. (string; optional; scalar)
 .SS Global options
 .TP
 .B --verbose
-Verbose output.
+Verbose output. (boolean; optional; scalar; default: false)
 .TP
 .BI --config CONFIG
-Configuration file.
+Configuration file. (string; optional; scalar)
 .TP
 .B "-h, --help"
 Show this help message.
@@ -585,6 +743,147 @@ Show the application version.
       expect(page.contents, isNot(contains('secret-')));
       expect(page.contents, isNot(contains('vault')));
       expect(page.contents, isNot(contains('Hidden accessor.')));
+    });
+
+    test('renders input value contracts in option entries', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_ContractCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains('Color output. (boolean; optional; scalar; default: false)'),
+      );
+      expect(
+        page.contents,
+        contains('Increase verbosity. (count; optional; scalar; default: 0)'),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Retry count. (integer; optional; scalar; range: 1..4; default: 2)',
+        ),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Scaling ratio. (decimal; optional; scalar; '
+          'range: 0.0..1.0; step: 0.25)',
+        ),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Tags to apply. (choice; optional; repeated; unique; '
+          'choices: release, preview)',
+        ),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Archives to upload. (file; optional; repeated; unique; '
+          'suffixes: .tar.gz)',
+        ),
+      );
+      expect(
+        page.contents,
+        contains('Empty fallback. (string; optional; scalar; default: "")'),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Upload endpoint. (hosted URL; optional; scalar; schemes: https; '
+          'default: [URL])',
+        ),
+      );
+      expect(page.contents, isNot(contains('private-path')));
+      expect(
+        page.contents,
+        contains('Server host. (string; required; scalar)'),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Server port. (integer; optional; scalar; range: 1..65535; '
+          'default: 8080)',
+        ),
+      );
+    });
+
+    test('renders positional value contracts in argument entries', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_ArgumentContractCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains('Retry count. (integer; required; scalar; range: 1..4)'),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Scaling ratio. (decimal; optional; scalar; '
+          'range: 0.0..1.0; step: 0.25)',
+        ),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Archive to upload. (file; optional; scalar; suffixes: .tar.gz)',
+        ),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Upload endpoint. (hosted URL; optional; scalar; schemes: https)',
+        ),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Ports to open. (integer; optional; repeated; 0..3 values; unique; '
+          'range: 1..65535)',
+        ),
+      );
+    });
+
+    test('renders option relationships in a scoped options subsection', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_RelationshipCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.SS Option relationships\n'
+          '.TP\n'
+          '.B "--user, --password"\n'
+          'Login credentials. (required; all members must be supplied together)\n'
+          '.TP\n'
+          '.B "--json, --yaml"\n'
+          'One output format. (optional; select at most one member)\n'
+          '.TP\n'
+          '.B "--host, --port"\n'
+          'At least one endpoint setting. (required; select one or more members)\n'
+          '.TP\n'
+          '.B "--alpha, --beta"\n'
+          'Explicit occurrences cannot be supplied together.\n',
+        ),
+      );
+      expect(page.contents, isNot(contains('--alpha, --secret')));
+      expect(page.contents, isNot(contains('--secret')));
     });
 
     test('renders configured publication metadata in the title heading', () {
@@ -651,14 +950,14 @@ Show the application version.
         'Deployment tools.',
         flags: [BooleanFlag('verbose')],
         options: [StringOption('config')],
-        accessors: [
-          AccessorListOption('server', [AccessorStringOption('host')]),
-        ],
         commands: [
           _DeployCommand(),
           _CopyCommand(),
           _PackCommand(),
           _EscapedChoiceCommand(),
+          _ContractCommand(),
+          _ArgumentContractCommand(),
+          _RelationshipCommand(),
         ],
       );
       final pages = MambaManPageFormatter().format(registry.toRecord());

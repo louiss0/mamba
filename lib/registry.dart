@@ -163,11 +163,13 @@ typedef RegistryInputScope = ({
 ///
 /// `required` requires all paired members or at least one selected member.
 /// `single` limits a selected group to at most one member and is false for a
-/// paired group. In registry-produced records, a member's `pairedOptions` is
-/// empty for a selected group and lists the partners for a paired group.
+/// paired group. `description` is optional group-level explanatory text.
+/// In registry-produced records, a member's `pairedOptions` is empty for a
+/// selected group and lists the partners for a paired group.
 typedef RegistryOptionGroup = ({
   bool required,
   bool single,
+  String? description,
   List<String> members,
 });
 
@@ -1246,6 +1248,7 @@ final class CommandRegistry {
           (
             required: group.required,
             single: group is SelectedOptions && group.single,
+            description: group.description,
             members: List<String>.unmodifiable(
               group.options.map((item) => item.name),
             ),

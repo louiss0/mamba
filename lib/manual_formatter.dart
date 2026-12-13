@@ -45,6 +45,11 @@ final class MambaManPageFormatter implements ManPageFormatter {
         positionals: registry.positionals,
         variadic: registry.variadic,
         inputScopes: registry.inputScopes,
+        flags: registry.flags,
+        options: registry.options,
+        accessors: registry.accessors,
+        optionGroups: registry.optionGroups,
+        conflicts: registry.conflicts,
       ),
       ..._leaves(registry.commands, [registry.name], defaultSource),
     ];
@@ -67,6 +72,11 @@ final class MambaManPageFormatter implements ManPageFormatter {
             positionals: command.positionals,
             variadic: command.variadic,
             inputScopes: command.inputScopes,
+            flags: command.flags,
+            options: command.options,
+            accessors: command.accessors,
+            optionGroups: command.optionGroups,
+            conflicts: command.conflicts,
           )
         else
           ..._leaves(command.commands, [...path, command.name], defaultSource),
@@ -81,6 +91,11 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<RegistryPositional>? positionals,
     RegistryVariadic? variadic,
     List<RegistryInputScope>? inputScopes,
+    List<RegistryFlag>? flags,
+    List<RegistryOption>? options,
+    List<RegistryAccessor>? accessors,
+    List<RegistryOptionGroup>? optionGroups,
+    Map<String, List<String>> conflicts = const {},
   }) {
     final pageName = path.join('-');
     final summary = shortDescription.split('\n').first;
@@ -97,7 +112,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '.SH DESCRIPTION\n'
           '${_paragraphs(description)}\n'
           '${_arguments(positionals, variadic)}'
-          '${_options(path, inputScopes)}',
+          '${_options(path, inputScopes, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, conflicts: conflicts)}',
     );
   }
 
@@ -162,8 +177,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final label = positional.required
         ? '.B ${_macroText(expression)}'
         : '.RB [ ${_macroText(expression)} ]';
-    final description = positional.description;
-    return '.TP\n$label${description == null ? '' : '\n${_roffText(description, lineStart: true)}'}';
+    return '.TP\n$label'
+        '${_contractDescription(positional.description, _positionalContract(positional))}';
   }
 
   String _variadicEntry(RegistryVariadic? variadic) {
@@ -175,8 +190,13 @@ final class MambaManPageFormatter implements ManPageFormatter {
 
   String _options(
     List<String> commandPath,
-    List<RegistryInputScope>? inputScopes,
-  ) {
+    List<RegistryInputScope>? inputScopes, {
+    List<RegistryFlag>? flags,
+    List<RegistryOption>? options,
+    List<RegistryAccessor>? accessors,
+    List<RegistryOptionGroup>? optionGroups,
+    Map<String, List<String>> conflicts = const {},
+  }) {
     final scopes = inputScopes ?? const <RegistryInputScope>[];
     final currentPath = commandPath.skip(1).toList();
     bool samePath(List<String> left, List<String> right) =>
@@ -233,20 +253,118 @@ final class MambaManPageFormatter implements ManPageFormatter {
     }
     addAccessorSection('Global accessor options', global);
 
+    final relationshipEntries = _relationshipEntries(
+      flags: flags,
+      options: options,
+      accessors: accessors,
+      optionGroups: optionGroups,
+      conflicts: conflicts,
+    );
+    if (relationshipEntries.isNotEmpty) {
+      sections.add(subsection('Option relationships', relationshipEntries));
+    }
+
     final globalEntries = <String>[
       if (global != null) ...ordinaryEntries(global),
-      for (final flag in Parser.controlFlags) _flagEntry(flag),
+      for (final flag in Parser.controlFlags) _flagEntry(flag, contract: false),
     ];
     sections.add(subsection('Global options', globalEntries));
     return '.SH OPTIONS\n${sections.join('')}';
   }
 
-  String _flagEntry(RegistryFlag flag) {
+  List<String> _relationshipEntries({
+    List<RegistryFlag>? flags,
+    List<RegistryOption>? options,
+    List<RegistryAccessor>? accessors,
+    List<RegistryOptionGroup>? optionGroups,
+    Map<String, List<String>> conflicts = const {},
+  }) {
+    final visible = <String>{
+      for (final flag in flags ?? const <RegistryFlag>[])
+        if (!flag.hidden) flag.name,
+      for (final option in options ?? const <RegistryOption>[])
+        if (!option.hidden) option.name,
+    };
+    void addAccessorLeaves(RegistryAccessor accessor, String path) {
+      final children = accessor.options;
+      if (children == null) {
+        visible.add(path);
+      } else if (accessor.hidden != true) {
+        for (final child in children) {
+          addAccessorLeaves(child, '$path.${child.name}');
+        }
+      }
+    }
+
+    for (final accessor in accessors ?? const <RegistryAccessor>[]) {
+      addAccessorLeaves(accessor, accessor.name);
+    }
+
+    String label(Iterable<String> names) =>
+        names.map((name) => '--$name').join(', ');
+    String entry(String names, String description) =>
+        '.TP\n.B ${_macroText(names)}\n${_roffText(description, lineStart: true)}';
+
+    final optionByName = {
+      for (final option in options ?? const <RegistryOption>[])
+        option.name: option,
+    };
+    final entries = <String>[
+      for (final group in optionGroups ?? const <RegistryOptionGroup>[])
+        if (group.members.every(visible.contains))
+          entry(
+            label(group.members),
+            _groupRelationshipDescription(group, optionByName),
+          ),
+    ];
+
+    final seenConflicts = <String>{};
+    for (final conflict in conflicts.entries) {
+      for (final target in conflict.value) {
+        if (!visible.contains(conflict.key) || !visible.contains(target)) {
+          continue;
+        }
+        final endpoints = [conflict.key, target]..sort();
+        if (!seenConflicts.add(endpoints.join('|'))) continue;
+        entries.add(
+          entry(
+            label(endpoints),
+            'Explicit occurrences cannot be supplied together.',
+          ),
+        );
+      }
+    }
+    return entries;
+  }
+
+  String _groupRelationshipDescription(
+    RegistryOptionGroup group,
+    Map<String, RegistryOption> optionByName,
+  ) {
+    final paired = group.members.any(
+      (member) => optionByName[member]?.pairedOptions?.isNotEmpty == true,
+    );
+    final relationship = paired
+        ? 'all members must be supplied together'
+        : group.single
+        ? 'select at most one member'
+        : 'select one or more members';
+    return [
+      if (group.description != null && group.description!.isNotEmpty)
+        group.description!,
+      '(${group.required ? 'required' : 'optional'}; $relationship)',
+    ].join(' ');
+  }
+
+  String _flagEntry(RegistryFlag flag, {bool contract = true}) {
     final long = flag.negatable == true
         ? '--[no-]${flag.name}'
         : '--${flag.name}';
     final label = flag.short == null ? long : '-${flag.short}, $long';
-    return '.TP\n.B ${_macroText(label)}${_entryDescription(flag.description)}';
+    final description = contract
+        ? _contractDescription(flag.description, _flagContract(flag))
+        : _entryDescription(flag.description);
+    return '.TP\n.B ${_macroText(label)}$description';
   }
 
   String _optionEntry(RegistryOption option) {
@@ -254,7 +372,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final label = option.short == null ? long : '-${option.short}, $long';
     final value = _optionValueExpression(option.name, option.choices);
     return '.TP\n.BI ${_macroText(label)} ${_macroText(value)}'
-        '${_entryDescription(option.description)}';
+        '${_contractDescription(option.description, _optionContract(option))}';
   }
 
   List<String> _accessorEntries(
@@ -267,13 +385,112 @@ final class MambaManPageFormatter implements ManPageFormatter {
       final value = _optionValueExpression(accessor.name, accessor.choices);
       return [
         '.TP\n.BI ${_macroText('--$accessorPath')} ${_macroText(value)}'
-            '${_entryDescription(accessor.description)}',
+            '${_contractDescription(accessor.description, _accessorContract(accessor))}',
       ];
     }
     return [
       for (final child in children)
         ..._accessorEntries(child, '$accessorPath.${child.name}'),
     ];
+  }
+
+  List<String> _positionalContract(
+    RegistryPositional positional,
+  ) => _valueContract(
+    valueType: positional.valueType,
+    isRequired: positional.required,
+    cardinality: positional.repeatable == true
+        ? 'repeated; ${positional.required ? 1 : 0}..${positional.max} values'
+        : 'scalar',
+    unique: positional.unique == true,
+    choices: positional.choices,
+    min: positional.range?.min,
+    max: positional.range?.max,
+    step: positional.step,
+    suffixes: positional.suffixes,
+    allowedSchemes: positional.allowedSchemes,
+    defaultValue: positional.defaultValue,
+  );
+
+  List<String> _flagContract(RegistryFlag flag) => [
+    flag.defaultValue == null ? 'count' : 'boolean',
+    'optional',
+    'scalar',
+    'default: ${flag.defaultValue ?? 0}',
+  ];
+
+  List<String> _optionContract(RegistryOption option) => _valueContract(
+    valueType: option.valueType,
+    isRequired: option.required,
+    cardinality: option.repeatable == true ? 'repeated' : 'scalar',
+    unique: option.unique == true,
+    choices: option.choices,
+    min: option.min,
+    max: option.max,
+    step: option.step,
+    suffixes: option.suffixes,
+    allowedSchemes: option.allowedSchemes,
+    defaultValue: option.defaultValue,
+  );
+
+  List<String> _accessorContract(RegistryAccessor accessor) => _valueContract(
+    valueType: accessor.valueType,
+    isRequired: accessor.required,
+    cardinality: 'scalar',
+    choices: accessor.choices,
+    min: accessor.min,
+    max: accessor.max,
+    step: accessor.step,
+    defaultValue: accessor.defaultValue,
+  );
+
+  List<String> _valueContract({
+    required String? valueType,
+    required bool isRequired,
+    required String cardinality,
+    bool unique = false,
+    List<String>? choices,
+    num? min,
+    num? max,
+    num? step,
+    List<String>? suffixes,
+    List<String>? allowedSchemes,
+    String? defaultValue,
+  }) => [
+    _valueKindLabel(valueType),
+    isRequired ? 'required' : 'optional',
+    cardinality,
+    if (unique) 'unique',
+    if (choices != null && choices.isNotEmpty) 'choices: ${choices.join(', ')}',
+    if (min != null || max != null)
+      'range: ${min ?? 'unbounded'}..${max ?? 'unbounded'}',
+    if (step != null) 'step: $step',
+    if (suffixes != null && suffixes.isNotEmpty)
+      'suffixes: ${suffixes.join(', ')}',
+    if (allowedSchemes != null && allowedSchemes.isNotEmpty)
+      'schemes: ${allowedSchemes.join(', ')}',
+    if (defaultValue != null) 'default: ${_displayDefault(defaultValue)}',
+  ];
+
+  String _displayDefault(String value) => value.isEmpty ? '""' : value;
+
+  String _valueKindLabel(String? valueType) => switch (valueType) {
+    'int' => 'integer',
+    'double' => 'decimal',
+    'file' => 'file',
+    'folder' => 'folder (trailing separator)',
+    'path' => 'path',
+    'url' => 'hosted URL',
+    'choice' => 'choice',
+    _ => 'string',
+  };
+
+  String _contractDescription(String? description, List<String> details) {
+    final text = [
+      if (description != null && description.isNotEmpty) description,
+      '(${details.join('; ')})',
+    ].join(' ');
+    return '\n${_roffText(text, lineStart: true)}';
   }
 
   String _optionValueExpression(String name, List<String>? choices) {

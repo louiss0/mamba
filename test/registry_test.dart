@@ -2103,7 +2103,7 @@ void main() {
               PairedOptions<Object>.required([
                 PairStringOption('username'),
                 PairIntOption('port'),
-              ]),
+              ], description: 'Credential pair.'),
             ],
             commands: [
               TestCommand(
@@ -2132,6 +2132,7 @@ void main() {
           final record = registry.toRecord();
           final group = record.optionGroups!.single;
           expect(group.required, isTrue);
+          expect(group.description, 'Credential pair.');
           expect(group.members, ['username', 'port']);
           expect(record.options!.first.pairedOptions, ['username', 'port']);
           expect(() => group.members.clear(), throwsUnsupportedError);

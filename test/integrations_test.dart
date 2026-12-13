@@ -363,7 +363,12 @@ RegistryRecord _complexRecord() {
     ],
     persistentOptions: persistentOptions,
     optionGroups: [
-      (required: true, single: false, members: ['input', 'output']),
+      (
+        required: true,
+        single: false,
+        description: null,
+        members: ['input', 'output'],
+      ),
     ],
     accessors: [
       RegistryAccessor.group(
