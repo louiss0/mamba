@@ -214,6 +214,42 @@ void main() {
     );
 
     test(
+      'writes additional sections from executor and command metadata',
+      () async {
+        final directory = tempDirectory('mamba_manual_sections_');
+        final result = await Executor(
+          'probe',
+          'Probe tool.',
+          '1.0.0',
+          [
+            ManualCommand.preset(),
+            TestCommand(
+              'run',
+              'Run a probe.',
+              additionalSections: const [
+                DocumentationSection('AUTHENTICATION', 'Use `--token`.'),
+              ],
+            ),
+          ],
+          additionalSections: const [
+            DocumentationSection('NOTES', 'Use **carefully**.'),
+          ],
+        ).fake().execute(['manual', '--output-root', directory.path]);
+
+        expect(result, isA<MambaSuccessResult>());
+        final rootPage = File('${directory.path}/man1/probe.1')
+            .readAsStringSync();
+        final leafPage = File('${directory.path}/man1/probe-run.1')
+            .readAsStringSync();
+        expect(rootPage, contains('.SH NOTES'));
+        expect(rootPage, contains(r'\fBcarefully\fR'));
+        expect(leafPage, contains('.SH AUTHENTICATION'));
+        expect(leafPage, contains(r'\f(CR--token\fR'));
+        expect(leafPage, isNot(contains('.SH NOTES')));
+      },
+    );
+
+    test(
       'uses the OS-aware default manual root for an installed executable',
       () async {
         final installation = tempDirectory('mamba_manual_install_');

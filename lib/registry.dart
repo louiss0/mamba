@@ -27,9 +27,11 @@ typedef _ConflictEdge = ({
 /// is a canonical path relative to this scope. Nullable sections mean no entries.
 /// `description` is the legacy combined short and long help text retained for
 /// completion consumers, while `shortDescription` and `longDescription` expose
-/// those documentation components separately. `exitStatuses` contains authored
-/// status documentation declared exactly at this scope; it does not propagate
-/// to descendants. Records are metadata, not handles.
+/// those documentation components separately. Documentation metadata such as
+/// `exitStatuses`, `examples`, `seeAlso`, and `additionalSections` contains
+/// entries declared exactly at this scope; environment-variable and file
+/// documentation is likewise snapshot-local even though manual formatters
+/// propagate it while traversing descendants. Records are metadata, not handles.
 typedef RegistryRecord = ({
   String name,
   String? version,
@@ -41,6 +43,7 @@ typedef RegistryRecord = ({
   List<DocumentationEnvironmentVariable>? environmentVariables,
   List<DocumentationFile>? files,
   List<DocumentationReference>? seeAlso,
+  List<DocumentationSection>? additionalSections,
   List<RegistryCommand>? commands,
   RegistryVariadic? variadic,
   List<RegistryPositional>? positionals,
@@ -196,6 +199,7 @@ final class RegistryCommand {
     this.environmentVariables,
     this.files,
     this.seeAlso,
+    this.additionalSections,
     this.aliases,
     this.commands,
     this.variadic,
@@ -225,6 +229,7 @@ final class RegistryCommand {
   final List<DocumentationEnvironmentVariable>? environmentVariables;
   final List<DocumentationFile>? files;
   final List<DocumentationReference>? seeAlso;
+  final List<DocumentationSection>? additionalSections;
   final List<Alias>? aliases;
   final List<RegistryCommand>? commands;
   final RegistryVariadic? variadic;
@@ -538,6 +543,7 @@ final class CommandRegistry {
     List<DocumentationEnvironmentVariable>? environmentVariables,
     List<DocumentationFile>? files,
     List<DocumentationReference>? seeAlso,
+    List<DocumentationSection>? additionalSections,
     this.commandAliases,
     this.parent,
     this.isGroup = false,
@@ -559,6 +565,7 @@ final class CommandRegistry {
        environmentVariables = environmentVariables ?? const [],
        files = files ?? const [],
        seeAlso = seeAlso ?? const [],
+       additionalSections = additionalSections ?? const [],
        flags = flags ?? const [],
        options = options ?? const [],
        pairedOptionGroups = pairedOptions ?? const [],
@@ -605,6 +612,9 @@ final class CommandRegistry {
 
   /// Authored cross-references declared at this scope.
   final List<DocumentationReference> seeAlso;
+
+  /// Authored additional page sections declared at this scope.
+  final List<DocumentationSection> additionalSections;
 
   /// This command's aliases; null for the application root.
   final List<Alias>? commandAliases;
@@ -875,6 +885,7 @@ final class CommandRegistry {
     List<DocumentationEnvironmentVariable>? environmentVariables,
     List<DocumentationFile>? files,
     List<DocumentationReference>? seeAlso,
+    List<DocumentationSection>? additionalSections,
     List<MandatoryPositional<Object?>>? mandatoryPositionals,
     List<DiscretionaryPositional<Object?>>? discretionaryPositionals,
     Variadic? variadic,
@@ -896,6 +907,7 @@ final class CommandRegistry {
       environmentVariables: environmentVariables,
       files: files,
       seeAlso: seeAlso,
+      additionalSections: additionalSections,
       flags: flags,
       options: options,
       paired: pairedOptions,
@@ -918,6 +930,7 @@ final class CommandRegistry {
       environmentVariables: environmentVariables,
       files: files,
       seeAlso: seeAlso,
+      additionalSections: additionalSections,
       flags: flags,
       options: options,
       pairedOptions: pairedOptions,
@@ -954,6 +967,7 @@ final class CommandRegistry {
       environmentVariables: command.environmentVariables,
       files: command.documentedFiles,
       seeAlso: command.seeAlso,
+      additionalSections: command.additionalSections,
       flags: command.flags,
       options: command.options,
       paired: command.pairedOptions,
@@ -1007,6 +1021,7 @@ final class CommandRegistry {
       environmentVariables: command.environmentVariables,
       files: command.documentedFiles,
       seeAlso: command.seeAlso,
+      additionalSections: command.additionalSections,
       commandAliases: command.aliases,
       parent: parent,
       isGroup: group != null,
@@ -1342,6 +1357,9 @@ final class CommandRegistry {
       seeAlso: registry.seeAlso.isEmpty
           ? null
           : List.unmodifiable(registry.seeAlso),
+      additionalSections: registry.additionalSections.isEmpty
+          ? null
+          : List.unmodifiable(registry.additionalSections),
       examples: registry.examples.isEmpty
           ? null
           : List.unmodifiable(registry.examples),
@@ -1403,6 +1421,7 @@ final class CommandRegistry {
       environmentVariables: record.environmentVariables,
       files: record.files,
       seeAlso: record.seeAlso,
+      additionalSections: record.additionalSections,
       aliases: registry.commandAliases == null
           ? null
           : List.unmodifiable(registry.commandAliases!),
@@ -1689,6 +1708,7 @@ final class CommandRegistry {
     List<DocumentationEnvironmentVariable>? environmentVariables,
     List<DocumentationFile>? files,
     List<DocumentationReference>? seeAlso,
+    List<DocumentationSection>? additionalSections,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
     List<PairedOptionsDefinition>? paired,
@@ -1821,6 +1841,50 @@ final class CommandRegistry {
       if (!referenceKeys.add(referenceKey(reference))) {
         throw MambaRegistryError(
           'A reference for command "$name" is documented twice.',
+        );
+      }
+    }
+    const reservedAdditionalSectionTitles = {
+      'NAME',
+      'SYNOPSIS',
+      'DESCRIPTION',
+      'COMMANDS',
+      'ARGUMENTS',
+      'OPTIONS',
+      'EXIT STATUS',
+      'ENVIRONMENT',
+      'FILES',
+      'EXAMPLES',
+      'SEE ALSO',
+    };
+    bool hasControlLineWhitespace(String value) => value.runes.any(
+      (rune) =>
+          const {0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029}.contains(rune),
+    );
+    final sectionTitles = <String>{};
+    for (final section
+        in additionalSections ?? const <DocumentationSection>[]) {
+      if (section.title.trim().isEmpty ||
+          hasControlLineWhitespace(section.title)) {
+        throw MambaRegistryError(
+          'An additional section for command "$name" must have a meaningful single-line title.',
+        );
+      }
+      if (reservedAdditionalSectionTitles.contains(
+        section.title.trim().toUpperCase(),
+      )) {
+        throw MambaRegistryError(
+          'Additional section "${section.title}" for command "$name" duplicates a generated manual section.',
+        );
+      }
+      if (section.body.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Additional section "${section.title}" for command "$name" must have a meaningful body.',
+        );
+      }
+      if (!sectionTitles.add(section.title)) {
+        throw MambaRegistryError(
+          'Additional section "${section.title}" for command "$name" is documented twice.',
         );
       }
     }

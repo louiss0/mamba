@@ -107,7 +107,7 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 
 - Documentation uses a semantic block/inline representation rather than target-specific markup.
 - Authoring is hybrid: ordinary prose is written as lightweight markup strings, while advanced sections may use typed semantic documentation blocks and inlines.
-- Initial lightweight markup supports paragraphs, flat bullet and numbered lists, indented or fenced literal blocks, `*emphasis*`, `**strong**`, `` `literal` ``, and `[label](uri)` hyperlinks.
+- Initial lightweight markup supports paragraphs, flat bullet and numbered lists, indented or fenced literal blocks (fence info strings are ignored), `*emphasis*`, `**strong**`, `` `literal` ``, and `[label](uri)` hyperlinks. The first implementation interprets this markup in `DocumentationSection` bodies: emphasis, strong text, and inline literals use portable font escapes; hyperlinks degrade to `label <uri>` prose; ambiguous or unsupported inline markup remains plain text. Other generated prose fields remain plain escaped prose until the semantic documentation model is generalized.
 - The semantic inline model includes CLI-specific roles from the start: command, flag, argument placeholder, path, and environment variable. String markup does not need syntax for every role initially; generated content and typed blocks can use them.
 - Tables are deferred. The model should not prevent a future table block, but tables are not promised or implemented initially.
 - Unsupported or ambiguous inline markup degrades to plain text rather than failing generation.
@@ -125,6 +125,7 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 - `ENVIRONMENT` renders effective environment-variable documentation in root-to-command scope order as tagged bold variable entries. Registry snapshots keep `environmentVariables` scope-local; formatters accumulate root and group entries while traversing descendants. Nonempty scope-local entries make a group page useful, while inherited entries alone do not.
 - `FILES` renders effective file documentation in root-to-command scope order as tagged bold path entries. Registry snapshots keep `files` scope-local; formatters accumulate root and group entries while traversing descendants. Nonempty scope-local entries make a group page useful, while inherited entries alone do not. Documented paths are reference documentation and need not exist. Paths are roff-escaped and whitespace-containing macro arguments are quoted.
 - `EXAMPLES` renders scope-local authored examples as indented no-fill literal blocks using portable `.RS 4`/`.nf`/`.fi`/`.RE` structure. Optional explanatory prose follows its literal block as a paragraph. Multiline literal content and leading whitespace are preserved, with roff control input escaped.
+- Additional authored sections render scope-local content in authored order after `EXAMPLES` and before `SEE ALSO`. Titles are meaningful single-line text and exact title spellings are unique within one page; titles duplicating generated top-level page headings are reserved regardless of letter case or surrounding whitespace, and whitespace-containing titles are quoted as macro arguments. Additional sections do not propagate to descendants, and nonempty scope-local values make a group page useful.
 - `SEE ALSO` renders scope-local references in authored order as the final section. Manual-page references use conventional bold/roman `name(section)` forms; URI references render as plain prose, prefixed by their optional label. References do not propagate to descendants.
 - Positionals use `ARGUMENTS`; they are not inherited across command scopes.
 - Initial positional synopsis rendering uses uppercase placeholder names, exact choice alternatives as `(one|other)`, finite repetition as `NAME{minimum,maximum}`, discretionary forms in square brackets, and trailing values as `[--] [...]` or `[--] [(one|other)]`.
@@ -225,6 +226,7 @@ DocumentationSection(
   'Use `--token` or the `RIG_TOKEN` environment variable.',
 )
 
+// Typed documentation blocks remain a later semantic-model slice:
 DocumentationSection.blocks(
   'AUTHENTICATION',
   [/* typed documentation blocks */],
@@ -244,7 +246,7 @@ Candidate strict validation rules:
 - documented file paths are nonempty single-line strings and exact path spellings are unique within the inherited effective set; descriptions must be meaningful
 - manual-page references have portable page names and valid manual sections
 - URI references are absolute URIs with a scheme and optional meaningful single-line labels; no network reachability check occurs. Exact manual-page `(name, section)` pairs or URI spellings are unique within one command scope
-- additional section titles are nonempty single-line strings and unique within one page
+- additional section titles are meaningful single-line strings and exact title spellings are unique within one page; titles duplicating generated top-level page headings are reserved regardless of letter case or surrounding whitespace, line-breaking control whitespace is rejected, and section bodies must be meaningful lightweight markup
 - authored page names are portable filename-safe manual page names without path separators
 - page identity collisions, including command-path hyphenation collisions, are registry errors
 - redeclaring inherited environment-variable names or exact documented file path spellings in a descendant is a registry error
@@ -258,14 +260,14 @@ A group page is useful when at least one of these is true:
 - the group declares inputs propagated to descendants
 - the group has a default child path
 
-Nonempty `exitStatuses`, `examples`, `environmentVariables`, `files`, or `seeAlso` also make a group page useful. As the remaining typed documentation fields are added, their nonempty scope-local values will become usefulness criteria as well.
+Nonempty `exitStatuses`, `examples`, `environmentVariables`, `files`, `seeAlso`, or `additionalSections` also make a group page useful. As the remaining typed documentation fields are added, their nonempty scope-local values will become usefulness criteria as well.
 
 Useful group pages are generated in addition to leaf-command pages; purely organizational groups do not receive pages. A group page uses optional `[COMMAND] [ARGS...]` synopsis forms after applicable named inputs, omits leaf-specific `ARGUMENTS` and automatic `EXIT STATUS` sections, labels its own input subsection `Group options`, and contains a `COMMANDS` section listing immediate child commands with their aliases and short descriptions. A default child path is documented as a generated description paragraph such as `Default command path: add.` Child argument contracts remain documented on the self-contained leaf pages.
 
 ## Open design questions
 
-1. What exact public types and validation rules apply to authored pages and additional sections?
-2. How exactly should the semantic block/inline model be represented in the public API?
+1. What exact public types and validation rules apply to authored manual pages?
+2. How exactly should the semantic block/inline model be represented in the public API, and which existing prose fields should adopt it?
 3. What exact first `man(7)` macro subset is sufficient for the semantic model and reliably parsed by Pandoc?
 
 ## Next design step

@@ -958,6 +958,134 @@ void main() {
     });
   });
 
+  group('additional section documentation metadata', () {
+    test('rejects empty or multiline section titles', () {
+      for (final title in ['', '   ', 'one\ntwo', 'one\rtwo']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            additionalSections: [DocumentationSection(title, 'Body text.')],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: title,
+        );
+      }
+    });
+
+    test('rejects empty section bodies', () {
+      for (final body in ['', '   ', '\n']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            additionalSections: [DocumentationSection('NOTES', body)],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: body,
+        );
+      }
+    });
+
+    test(
+      'rejects additional section titles duplicating generated headings',
+      () {
+        for (final title in [
+          'NAME',
+          'SYNOPSIS',
+          'DESCRIPTION',
+          'COMMANDS',
+          'ARGUMENTS',
+          'OPTIONS',
+          'EXIT STATUS',
+          'ENVIRONMENT',
+          'FILES',
+          'EXAMPLES',
+          'SEE ALSO',
+          'options',
+          ' OPTIONS',
+          'options ',
+        ]) {
+          expect(
+            () => CommandRegistry.create(
+              'tool',
+              'Tool command.',
+              additionalSections: [DocumentationSection(title, 'Body text.')],
+            ),
+            throwsA(isA<MambaRegistryError>()),
+            reason: title,
+          );
+        }
+      },
+    );
+
+    test('rejects control line whitespace in additional section titles', () {
+      for (final control in [11, 12, 0x85, 0x2028, 0x2029]) {
+        final title = 'one${String.fromCharCode(control)}two';
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            additionalSections: [DocumentationSection(title, 'Body text.')],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: 'U+${control.toRadixString(16)}',
+        );
+      }
+    });
+
+    test('rejects duplicate section titles within one command scope', () {
+      expect(
+        () => CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          commands: [
+            TestCommand(
+              'run',
+              'Run command.',
+              additionalSections: const [
+                DocumentationSection('NOTES', 'First note.'),
+                DocumentationSection('NOTES', 'Second note.'),
+              ],
+            ),
+          ],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+
+    test(
+      'snapshots scope-local sections in authored order without propagation',
+      () {
+        final record = CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          additionalSections: const [
+            DocumentationSection('ROOT NOTES', 'Root note.'),
+          ],
+          commands: [
+            TestCommand(
+              'run',
+              'Run command.',
+              additionalSections: const [
+                DocumentationSection('AUTHENTICATION', 'Authentication note.'),
+                DocumentationSection('BUGS', 'Bug note.'),
+              ],
+            ),
+          ],
+        ).toRecord();
+
+        expect(record.additionalSections, hasLength(1));
+        expect(
+          record.commands!.single.additionalSections!.map(
+            (section) => section.title,
+          ),
+          ['AUTHENTICATION', 'BUGS'],
+        );
+      },
+    );
+  });
+
   group('version metadata', () {
     test('snapshots a semantic application version', () {
       final record = CommandRegistry.create(

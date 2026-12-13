@@ -484,6 +484,7 @@ RegistryRecord _copyRegistryRecord(
     environmentVariables: record.environmentVariables,
     files: record.files,
     seeAlso: record.seeAlso,
+    additionalSections: record.additionalSections,
     commands: record.commands,
     variadic: record.variadic,
     positionals: record.positionals,
@@ -1244,6 +1245,278 @@ Deployment guide: https://example.com/deploy
       expect(
         groupPage.contents.indexOf('.SH EXAMPLES'),
         lessThan(groupPage.contents.indexOf('.SH SEE ALSO')),
+      );
+    });
+
+    test(
+      'renders additional sections with lightweight markup before see also',
+      () {
+        final registry = CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          commands: [
+            TestCommand(
+              'deploy',
+              'Deploy a build.',
+              examples: const [DocumentationExample(literal: 'rig deploy')],
+              additionalSections: const [
+                DocumentationSection(
+                  'AUTHENTICATION',
+                  'Use `--token` **carefully** and *never* share it.\n\n'
+                      '- Read the deployment guide.\n'
+                      '- Store the token securely.\n\n'
+                      '1. Create the token.\n'
+                      '2. Deploy the application.\n\n'
+                      '```\n'
+                      'rig deploy --token secret\n'
+                      '```',
+                ),
+                DocumentationSection(
+                  'REPORTING BUGS',
+                  'See [the issue tracker](https://example.com/issues).\n\n'
+                      '    literal indented text',
+                ),
+              ],
+              seeAlso: [
+                DocumentationReference.uri('https://example.com/deploy'),
+              ],
+            ),
+          ],
+        );
+
+        final page = MambaManPageFormatter()
+            .format(registry.toRecord())
+            .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+        expect(
+          page.contents,
+          contains(r'''
+.SH AUTHENTICATION
+Use \f(CR--token\fR \fBcarefully\fR and \fInever\fR share it.
+.PP
+.IP \[bu] 2
+Read the deployment guide.
+.IP \[bu] 2
+Store the token securely.
+.PP
+.IP 1. 4
+Create the token.
+.IP 2. 4
+Deploy the application.
+.PP
+.RS 4
+.nf
+rig deploy --token secret
+.fi
+.RE
+.SH "REPORTING BUGS"
+See the issue tracker <https://example.com/issues>.
+.PP
+.RS 4
+.nf
+literal indented text
+.fi
+.RE
+.SH SEE ALSO
+'''),
+        );
+        expect(
+          page.contents.indexOf('.SH EXAMPLES'),
+          lessThan(page.contents.indexOf('.SH AUTHENTICATION')),
+        );
+        expect(
+          page.contents.indexOf('.SH "REPORTING BUGS"'),
+          lessThan(page.contents.indexOf('.SH SEE ALSO')),
+        );
+      },
+    );
+
+    test('separates adjacent bullet and numbered lists', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection(
+                'NOTES',
+                '- Read the guide.\n1. Create the token.',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains(
+          '.IP \\[bu] 2\n'
+          'Read the guide.\n'
+          '.PP\n'
+          '.IP 1. 4\n'
+          'Create the token.',
+        ),
+      );
+    });
+
+    test(
+      'additional sections make a group page useful without propagating',
+      () {
+        final registry = CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          commands: [
+            TestGroupCommand(
+              'remote',
+              [TestCommand('add', 'Add a remote.')],
+              'Manage remotes.',
+              additionalSections: const [
+                DocumentationSection('NOTES', 'Group-only note.'),
+              ],
+            ),
+          ],
+        );
+
+        final pages = MambaManPageFormatter().format(registry.toRecord());
+        final groupPage = pages.firstWhere(
+          (page) => page.path == 'man1/rig-remote.1',
+        );
+        final leafPage = pages.firstWhere(
+          (page) => page.path == 'man1/rig-remote-add.1',
+        );
+
+        expect(groupPage.contents, contains('.SH NOTES\nGroup-only note.'));
+        expect(leafPage.contents, isNot(contains('.SH NOTES')));
+      },
+    );
+
+    test('interleaved lightweight markup delimiters degrade to plain text', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection(
+                'NOTES',
+                '**a*b** stays plain.\n'
+                    '***bold*** stays plain.\n'
+                    '[**bad**](link with spaces) stays plain.',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(page.contents, contains('**a*b** stays plain.'));
+      expect(page.contents, contains('***bold*** stays plain.'));
+      expect(
+        page.contents,
+        contains('[**bad**](link with spaces) stays plain.'),
+      );
+      expect(page.contents, isNot(contains(r'\fBbad\fR')));
+    });
+
+    test('unclosed literal fences degrade to plain text', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection(
+                'NOTES',
+                'Before the fence.\n```\nunterminated literal',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains('Before the fence.\n.PP\n```\nunterminated literal'),
+      );
+    });
+
+    test('balances hyperlink target parentheses', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection(
+                'NOTES',
+                'See [the guide](https://example.com/a(b)).\n'
+                    '[bad](https://example.com/a(b) stays plain.',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains('See the guide <https://example.com/a(b)>.'),
+      );
+      expect(
+        page.contents,
+        contains('[bad](https://example.com/a(b) stays plain.'),
+      );
+    });
+
+    test('ambiguous lightweight markup degrades to plain text', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection(
+                'NOTES',
+                'This **is not closed and [bad](link with spaces) stays plain.',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains(
+          'This **is not closed and [bad](link with spaces) stays plain.',
+        ),
       );
     });
 
@@ -2120,6 +2393,16 @@ Command-line parsing or validation failed.
                 ManualSection.fileFormats,
               ),
             ],
+            additionalSections: const [
+              DocumentationSection(
+                'AUTHENTICATION',
+                'Use `--token` **carefully**.\n\n'
+                    '- Read the guide.\n\n'
+                    '```\n'
+                    'rig exampled --token secret\n'
+                    '```',
+              ),
+            ],
           ),
         ],
       );
@@ -2153,11 +2436,17 @@ Command-line parsing or validation failed.
           expect(plain, contains('rig.yaml'));
           expect(plain, contains('SEE ALSO'));
           expect(plain, contains('rig-config(5)'));
+          expect(plain, contains('AUTHENTICATION'));
+          expect(plain, contains('carefully'));
           final environmentIndex = plain.indexOf('ENVIRONMENT');
           final filesIndex = plain.indexOf('FILES');
           final examplesIndex = plain.indexOf('EXAMPLES');
+          final additionalIndex = plain.indexOf('AUTHENTICATION');
+          final seeAlsoIndex = plain.indexOf('SEE ALSO');
           expect(environmentIndex, lessThan(filesIndex));
           expect(filesIndex, lessThan(examplesIndex));
+          expect(examplesIndex, lessThan(additionalIndex));
+          expect(additionalIndex, lessThan(seeAlsoIndex));
         }
       }
     }, skip: _pandocCommand() == null ? 'Pandoc unavailable' : false);

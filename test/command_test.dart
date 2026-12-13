@@ -786,6 +786,9 @@ void main() {
             ManualSection.fileFormats,
           ),
         ];
+        final additionalSections = <DocumentationSection>[
+          const DocumentationSection('NOTES', 'Additional note.'),
+        ];
         final command = fixtures.TestCommand(
           'read',
           'Read.',
@@ -799,6 +802,7 @@ void main() {
           environmentVariables: environmentVariables,
           files: files,
           seeAlso: references,
+          additionalSections: additionalSections,
           conflicts: conflicts,
         );
         expect(identical(command.aliases, aliases), isTrue);
@@ -814,6 +818,10 @@ void main() {
         );
         expect(identical(command.documentedFiles, files), isTrue);
         expect(identical(command.seeAlso, references), isTrue);
+        expect(
+          identical(command.additionalSections, additionalSections),
+          isTrue,
+        );
         expect(identical(command.conflicts, conflicts), isTrue);
         final commands = <Command>[command];
         final group = fixtures.TestGroupCommand(
@@ -825,6 +833,7 @@ void main() {
           exitStatuses: exitStatuses,
           examples: examples,
           environmentVariables: environmentVariables,
+          additionalSections: additionalSections,
         );
         expect(identical(group.commands, commands), isTrue);
         expect(identical(group.inheritedFlags, flags), isTrue);
@@ -835,6 +844,7 @@ void main() {
           identical(group.environmentVariables, environmentVariables),
           isTrue,
         );
+        expect(identical(group.additionalSections, additionalSections), isTrue);
         const constantPair = PairedOptions<int>([PairIntOption('a')]);
         const constantSelected = SelectedOptions<int>([PairIntOption('a')]);
         const constantAccessor = AccessorListOption('config', [

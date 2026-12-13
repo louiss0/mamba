@@ -83,6 +83,7 @@ export 'command.dart'
         DocumentationExitStatus,
         DocumentationFile,
         DocumentationReference,
+        DocumentationSection,
         DefaultedAccessorOption,
         DefaultedInput,
         DefaultedOption,

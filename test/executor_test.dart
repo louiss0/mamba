@@ -994,6 +994,9 @@ void main() {
           ManualSection.fileFormats,
         ),
       ];
+      final additionalSections = <DocumentationSection>[
+        const DocumentationSection('NOTES', 'Additional note.'),
+      ];
       final executor = Executor(
         'tool',
         'Tool.',
@@ -1004,6 +1007,7 @@ void main() {
         environmentVariables: environmentVariables,
         files: files,
         seeAlso: references,
+        additionalSections: additionalSections,
         flags: flags,
         options: options,
         accessors: accessors,
@@ -1021,6 +1025,10 @@ void main() {
       );
       expect(identical(executor.documentedFiles, files), isTrue);
       expect(identical(executor.seeAlso, references), isTrue);
+      expect(
+        identical(executor.additionalSections, additionalSections),
+        isTrue,
+      );
       expect(identical(executor.defaultCommandPath, defaultPath), isTrue);
     },
   );

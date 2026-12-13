@@ -4437,6 +4437,28 @@ final class DocumentationExample {
   final String? description;
 }
 
+/// An authored additional page section.
+///
+/// Registry creation validates that [title] is meaningful single-line text,
+/// that [body] is meaningful lightweight documentation markup, and that titles
+/// are unique within one command scope. Titles duplicating generated sections
+/// such as `OPTIONS` or `SEE ALSO` are reserved. Additional sections are
+/// scope-local and do not propagate to descendant command pages.
+///
+/// The lightweight markup supports paragraphs, flat bullet and numbered lists,
+/// indented or fenced literal blocks, `*emphasis*`, `**strong**`, `` `literal` ``,
+/// and `[label](uri)` hyperlinks. Ambiguous markup degrades to plain text.
+final class DocumentationSection {
+  /// Records one additional section in authored order.
+  const new(this.title, this.body);
+
+  /// The section heading rendered in the manual page.
+  final String title;
+
+  /// Lightweight documentation markup for the section body.
+  final String body;
+}
+
 /// A command's local syntax, help metadata, and application-owned behavior.
 ///
 /// Subclass this type and implement [name], [shortDescription], and [run]. Retain
@@ -4524,6 +4546,11 @@ abstract class Command {
   /// References do not propagate to descendant commands.
   final List<DocumentationReference>? seeAlso;
 
+  /// Authored additional page sections for this command scope.
+  ///
+  /// Sections do not propagate to descendant commands.
+  final List<DocumentationSection>? additionalSections;
+
   /// Authored file documentation for this command scope.
   ///
   /// Entries propagate to descendant command pages and cannot be redeclared by
@@ -4572,6 +4599,7 @@ abstract class Command {
     this.selectedOptions,
     this.accessors,
     this.seeAlso,
+    this.additionalSections,
     List<DocumentationFile>? files,
     this.environmentVariables,
     this.examples,
@@ -4651,6 +4679,7 @@ abstract class GroupCommand extends Command {
     super.selectedOptions,
     super.accessors,
     super.seeAlso,
+    super.additionalSections,
     super.files,
     super.environmentVariables,
     super.examples,

@@ -133,6 +133,9 @@ Reference documentation associating a meaningful file path with the way a comman
 **Reference documentation**:
 A typed cross-reference from one documented command scope to a related manual page or absolute URI. References do not propagate to descendant command pages and need not resolve locally.
 
+**Additional page section**:
+An authored headed region within one manual page, rendered in application-supplied order after `EXAMPLES` and before `SEE ALSO`. Its content is scope-local, so root or group sections do not propagate to descendant command pages.
+
 **Documentation prose**:
 Authored free-text documentation written in Mamba's lightweight markup and interpreted as semantic documentation content. It is neither raw roff nor full Markdown.
 _Avoid_: Markdown documentation

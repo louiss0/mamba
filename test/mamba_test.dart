@@ -137,6 +137,15 @@ void main() {
       expect(uri, isA<UriDocumentationReference>());
       expect((uri as UriDocumentationReference).label, 'Documentation');
     });
+
+    test(
+      'the public barrel exposes additional section documentation metadata',
+      () {
+        const section = DocumentationSection('NOTES', 'Additional note.');
+        expect(section.title, 'NOTES');
+        expect(section.body, 'Additional note.');
+      },
+    );
   });
 
   group('Alias exports', () {
