@@ -141,6 +141,41 @@ void main() {
     );
 
     test(
+      'writes inherited file documentation from executor and command metadata',
+      () async {
+        final directory = tempDirectory('mamba_manual_files_');
+        final result = await Executor(
+          'probe',
+          'Probe tool.',
+          '1.0.0',
+          [
+            ManualCommand.preset(),
+            TestCommand(
+              'run',
+              'Run a probe.',
+              files: const [
+                DocumentationFile('probe.cache', 'Probe cache file.'),
+              ],
+            ),
+          ],
+          files: const [
+            DocumentationFile('probe.yaml', 'Probe configuration file.'),
+          ],
+        ).fake().execute(['manual', '--output-root', directory.path]);
+
+        expect(result, isA<MambaSuccessResult>());
+        final rootPage = File('${directory.path}/man1/probe.1')
+            .readAsStringSync();
+        final leafPage = File('${directory.path}/man1/probe-run.1')
+            .readAsStringSync();
+        expect(rootPage, contains('.SH FILES'));
+        expect(rootPage, contains('.B probe.yaml'));
+        expect(leafPage, contains('.B probe.yaml'));
+        expect(leafPage, contains('.B probe.cache'));
+      },
+    );
+
+    test(
       'uses the OS-aware default manual root for an installed executable',
       () async {
         final installation = tempDirectory('mamba_manual_install_');

@@ -39,6 +39,7 @@ typedef RegistryRecord = ({
   List<DocumentationExitStatus>? exitStatuses,
   List<DocumentationExample>? examples,
   List<DocumentationEnvironmentVariable>? environmentVariables,
+  List<DocumentationFile>? files,
   List<RegistryCommand>? commands,
   RegistryVariadic? variadic,
   List<RegistryPositional>? positionals,
@@ -192,6 +193,7 @@ final class RegistryCommand {
     this.exitStatuses,
     this.examples,
     this.environmentVariables,
+    this.files,
     this.aliases,
     this.commands,
     this.variadic,
@@ -219,6 +221,7 @@ final class RegistryCommand {
   final List<DocumentationExitStatus>? exitStatuses;
   final List<DocumentationExample>? examples;
   final List<DocumentationEnvironmentVariable>? environmentVariables;
+  final List<DocumentationFile>? files;
   final List<Alias>? aliases;
   final List<RegistryCommand>? commands;
   final RegistryVariadic? variadic;
@@ -530,6 +533,7 @@ final class CommandRegistry {
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
     List<DocumentationEnvironmentVariable>? environmentVariables,
+    List<DocumentationFile>? files,
     this.commandAliases,
     this.parent,
     this.isGroup = false,
@@ -549,6 +553,7 @@ final class CommandRegistry {
   }) : exitStatuses = exitStatuses ?? const [],
        examples = examples ?? const [],
        environmentVariables = environmentVariables ?? const [],
+       files = files ?? const [],
        flags = flags ?? const [],
        options = options ?? const [],
        pairedOptionGroups = pairedOptions ?? const [],
@@ -589,6 +594,9 @@ final class CommandRegistry {
 
   /// Authored environment-variable documentation declared at this scope.
   final List<DocumentationEnvironmentVariable> environmentVariables;
+
+  /// Authored file documentation declared at this scope.
+  final List<DocumentationFile> files;
 
   /// This command's aliases; null for the application root.
   final List<Alias>? commandAliases;
@@ -857,6 +865,7 @@ final class CommandRegistry {
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
     List<DocumentationEnvironmentVariable>? environmentVariables,
+    List<DocumentationFile>? files,
     List<MandatoryPositional<Object?>>? mandatoryPositionals,
     List<DiscretionaryPositional<Object?>>? discretionaryPositionals,
     Variadic? variadic,
@@ -876,6 +885,7 @@ final class CommandRegistry {
       exitStatuses: exitStatuses,
       examples: examples,
       environmentVariables: environmentVariables,
+      files: files,
       flags: flags,
       options: options,
       paired: pairedOptions,
@@ -896,6 +906,7 @@ final class CommandRegistry {
       exitStatuses: exitStatuses,
       examples: examples,
       environmentVariables: environmentVariables,
+      files: files,
       flags: flags,
       options: options,
       pairedOptions: pairedOptions,
@@ -930,6 +941,7 @@ final class CommandRegistry {
       exitStatuses: command.exitStatuses,
       examples: command.examples,
       environmentVariables: command.environmentVariables,
+      files: command.documentedFiles,
       flags: command.flags,
       options: command.options,
       paired: command.pairedOptions,
@@ -959,6 +971,20 @@ final class CommandRegistry {
         );
       }
     }
+    final declaredFilePaths = {
+      for (final file in command.documentedFiles ?? const <DocumentationFile>[])
+        file.path,
+    };
+    for (CommandRegistry? scope = parent; scope != null; scope = scope.parent) {
+      final inherited = scope.files
+          .where((file) => declaredFilePaths.contains(file.path))
+          .firstOrNull;
+      if (inherited != null) {
+        throw MambaRegistryError(
+          'File "${inherited.path}" for command "${command.name}" redeclares documentation inherited from "${scope.name}".',
+        );
+      }
+    }
     return CommandRegistry._(
       name: command.name,
       defaultCommandPath: group?.defaultSubCommandPath,
@@ -967,6 +993,7 @@ final class CommandRegistry {
       exitStatuses: command.exitStatuses,
       examples: command.examples,
       environmentVariables: command.environmentVariables,
+      files: command.documentedFiles,
       commandAliases: command.aliases,
       parent: parent,
       isGroup: group != null,
@@ -1298,6 +1325,7 @@ final class CommandRegistry {
       environmentVariables: registry.environmentVariables.isEmpty
           ? null
           : List.unmodifiable(registry.environmentVariables),
+      files: registry.files.isEmpty ? null : List.unmodifiable(registry.files),
       examples: registry.examples.isEmpty
           ? null
           : List.unmodifiable(registry.examples),
@@ -1357,6 +1385,7 @@ final class CommandRegistry {
       exitStatuses: record.exitStatuses,
       examples: record.examples,
       environmentVariables: record.environmentVariables,
+      files: record.files,
       aliases: registry.commandAliases == null
           ? null
           : List.unmodifiable(registry.commandAliases!),
@@ -1641,6 +1670,7 @@ final class CommandRegistry {
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
     List<DocumentationEnvironmentVariable>? environmentVariables,
+    List<DocumentationFile>? files,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
     List<PairedOptionsDefinition>? paired,
@@ -1713,6 +1743,26 @@ final class CommandRegistry {
       if (!environmentVariableNames.add(variable.name)) {
         throw MambaRegistryError(
           'Environment variable "${variable.name}" for command "$name" is documented twice.',
+        );
+      }
+    }
+    final filePaths = <String>{};
+    for (final file in files ?? const <DocumentationFile>[]) {
+      if (file.path.trim().isEmpty ||
+          file.path.contains('\n') ||
+          file.path.contains('\r')) {
+        throw MambaRegistryError(
+          'A documented file for command "$name" must have a single-line path.',
+        );
+      }
+      if (file.description.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Documented file "${file.path}" for command "$name" must have a description.',
+        );
+      }
+      if (!filePaths.add(file.path)) {
+        throw MambaRegistryError(
+          'File "${file.path}" for command "$name" is documented twice.',
         );
       }
     }

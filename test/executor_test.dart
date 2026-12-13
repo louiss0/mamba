@@ -985,6 +985,9 @@ void main() {
       final environmentVariables = <DocumentationEnvironmentVariable>[
         const DocumentationEnvironmentVariable('RIG_TOKEN', 'Access token.'),
       ];
+      final files = <DocumentationFile>[
+        const DocumentationFile('config.yaml', 'Configuration file.'),
+      ];
       final executor = Executor(
         'tool',
         'Tool.',
@@ -993,6 +996,7 @@ void main() {
         exitStatuses: exitStatuses,
         examples: examples,
         environmentVariables: environmentVariables,
+        files: files,
         flags: flags,
         options: options,
         accessors: accessors,
@@ -1008,6 +1012,7 @@ void main() {
         identical(executor.environmentVariables, environmentVariables),
         isTrue,
       );
+      expect(identical(executor.documentedFiles, files), isTrue);
       expect(identical(executor.defaultCommandPath, defaultPath), isTrue);
     },
   );

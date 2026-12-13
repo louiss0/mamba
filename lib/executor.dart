@@ -224,6 +224,7 @@ final class Executor {
     this.exitStatuses,
     this.examples,
     this.environmentVariables,
+    List<DocumentationFile>? files,
     List<AccessorListOption>? accessors,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
@@ -232,7 +233,8 @@ final class Executor {
     this.helpFormatter,
     this.helpPresentation,
     int? standardInputLimitBytes = 33554432,
-  }) : standardInputLimitBytes = _validateStandardInputLimit(
+  }) : documentedFiles = files,
+       standardInputLimitBytes = _validateStandardInputLimit(
          standardInputLimitBytes,
        ),
        _version = requireSemanticVersion(version),
@@ -262,6 +264,9 @@ final class Executor {
 
   /// Authored environment-variable documentation propagated from the root.
   final List<DocumentationEnvironmentVariable>? environmentVariables;
+
+  /// Authored file documentation propagated from the root.
+  final List<DocumentationFile>? documentedFiles;
 
   /// Retained root accessor declarations available at every command scope.
   final List<AccessorListOption> accessors;
@@ -451,6 +456,7 @@ final class _Execution {
         exitStatuses: executor.exitStatuses,
         examples: executor.examples,
         environmentVariables: executor.environmentVariables,
+        files: executor.documentedFiles,
         flags: executor.flags,
         options: executor.options,
         accessors: executor.accessors,

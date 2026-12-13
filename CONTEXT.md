@@ -127,6 +127,9 @@ Reference documentation pairing a literal command invocation example with option
 **Environment-variable documentation**:
 Reference documentation associating a portable shell environment-variable name with the way a command uses it. It propagates to descendant command pages, and a descendant cannot redeclare an inherited variable's documentation.
 
+**File documentation**:
+Reference documentation associating a meaningful file path with the way a command uses that file. It propagates to descendant command pages, a descendant cannot redeclare an inherited path's documentation, and the documented file need not exist.
+
 **Documentation prose**:
 Authored free-text documentation written in Mamba's lightweight markup and interpreted as semantic documentation content. It is neither raw roff nor full Markdown.
 _Avoid_: Markdown documentation

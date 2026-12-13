@@ -286,6 +286,7 @@ RegistryRecord _complexRecord() {
     exitStatuses: null,
     examples: null,
     environmentVariables: null,
+    files: null,
     commands: [child],
     variadic: (
       description: 'Root files.',
@@ -404,6 +405,7 @@ RegistryRecord _emptyRecord() => (
   exitStatuses: null,
   examples: null,
   environmentVariables: null,
+  files: null,
   commands: null,
   variadic: null,
   positionals: null,
@@ -779,6 +781,7 @@ Assert-Names 'alias-probe old obsolete --format ' 'ParameterValue' @('json', 'te
         exitStatuses: null,
         examples: null,
         environmentVariables: null,
+        files: null,
         conflicts: const {},
         defaultCommandPath: null,
         commands: null,
@@ -1158,6 +1161,7 @@ foreach (\$match in \$results) {
         exitStatuses: base.exitStatuses,
         examples: base.examples,
         environmentVariables: base.environmentVariables,
+        files: base.files,
         commands: base.commands,
         conflicts: base.conflicts,
         defaultCommandPath: base.defaultCommandPath,
@@ -1459,6 +1463,7 @@ foreach (\$match in \$results) {
         exitStatuses: base.exitStatuses,
         examples: base.examples,
         environmentVariables: base.environmentVariables,
+        files: base.files,
         commands: <RegistryCommand>[
           RegistryCommand(
             name: 'read',
@@ -1570,6 +1575,7 @@ foreach (\$match in \$results) {
               exitStatuses: base.exitStatuses,
               examples: base.examples,
               environmentVariables: base.environmentVariables,
+              files: base.files,
               commands: base.commands,
               conflicts: base.conflicts,
               defaultCommandPath: base.defaultCommandPath,

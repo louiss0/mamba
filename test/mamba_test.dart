@@ -116,6 +116,12 @@ void main() {
       expect(variable.name, 'RIG_TOKEN');
       expect(variable.description, 'Access token.');
     });
+
+    test('the public barrel exposes file documentation metadata', () {
+      const file = DocumentationFile('config.yaml', 'Configuration file.');
+      expect(file.path, 'config.yaml');
+      expect(file.description, 'Configuration file.');
+    });
   });
 
   group('Alias exports', () {

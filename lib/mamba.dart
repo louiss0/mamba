@@ -79,6 +79,7 @@ export 'command.dart'
         DocumentationEnvironmentVariable,
         DocumentationExample,
         DocumentationExitStatus,
+        DocumentationFile,
         DefaultedAccessorOption,
         DefaultedInput,
         DefaultedOption,

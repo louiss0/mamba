@@ -777,6 +777,9 @@ void main() {
         final environmentVariables = <DocumentationEnvironmentVariable>[
           const DocumentationEnvironmentVariable('RIG_TOKEN', 'Access token.'),
         ];
+        final files = <DocumentationFile>[
+          const DocumentationFile('config.yaml', 'Configuration file.'),
+        ];
         final command = fixtures.TestCommand(
           'read',
           'Read.',
@@ -788,6 +791,7 @@ void main() {
           exitStatuses: exitStatuses,
           examples: examples,
           environmentVariables: environmentVariables,
+          files: files,
           conflicts: conflicts,
         );
         expect(identical(command.aliases, aliases), isTrue);
@@ -801,6 +805,7 @@ void main() {
           identical(command.environmentVariables, environmentVariables),
           isTrue,
         );
+        expect(identical(command.documentedFiles, files), isTrue);
         expect(identical(command.conflicts, conflicts), isTrue);
         final commands = <Command>[command];
         final group = fixtures.TestGroupCommand(

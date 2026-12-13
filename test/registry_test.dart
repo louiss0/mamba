@@ -671,6 +671,149 @@ void main() {
     });
   });
 
+  group('file documentation metadata', () {
+    test('rejects empty or multiline documented file paths', () {
+      for (final path in ['', '   ', 'a\nb', 'a\rb']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                files: [DocumentationFile(path, 'Configuration file.')],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: path,
+        );
+      }
+    });
+
+    test('rejects empty documented file descriptions', () {
+      for (final description in ['', '   ']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                files: [DocumentationFile('config.yaml', description)],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: description,
+        );
+      }
+    });
+
+    test('rejects duplicate file paths within one command scope', () {
+      expect(
+        () => CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          commands: [
+            TestCommand(
+              'run',
+              'Run command.',
+              files: const [
+                DocumentationFile('config.yaml', 'User configuration.'),
+                DocumentationFile('config.yaml', 'Duplicate configuration.'),
+              ],
+            ),
+          ],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+
+    test('rejects descendant redeclaration of inherited file paths', () {
+      for (final inheritedAtRoot in [true, false]) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            files: inheritedAtRoot
+                ? const [
+                    DocumentationFile(
+                      'config.yaml',
+                      'User configuration file.',
+                    ),
+                  ]
+                : null,
+            commands: [
+              TestGroupCommand(
+                'admin',
+                [
+                  TestCommand(
+                    'reset',
+                    'Reset command.',
+                    files: const [
+                      DocumentationFile(
+                        'config.yaml',
+                        'Conflicting configuration file.',
+                      ),
+                    ],
+                  ),
+                ],
+                'Admin commands.',
+                files: inheritedAtRoot
+                    ? null
+                    : const [
+                        DocumentationFile(
+                          'config.yaml',
+                          'Admin configuration file.',
+                        ),
+                      ],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: 'inheritedAtRoot: $inheritedAtRoot',
+        );
+      }
+    });
+    test('snapshots scope-local file documentation without propagation', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool command.',
+        files: const [
+          DocumentationFile('root.yaml', 'Root configuration file.'),
+        ],
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [
+              TestCommand(
+                'add',
+                'Add command.',
+                files: const [
+                  DocumentationFile('leaf.yaml', 'Leaf configuration file.'),
+                ],
+              ),
+            ],
+            'Manage remotes.',
+            files: const [
+              DocumentationFile('group.yaml', 'Group configuration file.'),
+            ],
+          ),
+        ],
+      ).toRecord();
+
+      final group = record.commands!.single;
+      final leaf = group.commands!.single;
+      expect(record.files!.single.path, 'root.yaml');
+      expect(group.files!.single.path, 'group.yaml');
+      expect(leaf.files!.single.path, 'leaf.yaml');
+      expect(leaf.files, hasLength(1));
+    });
+  });
+
   group('version metadata', () {
     test('snapshots a semantic application version', () {
       final record = CommandRegistry.create(

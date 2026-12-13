@@ -482,6 +482,7 @@ RegistryRecord _copyRegistryRecord(
     exitStatuses: record.exitStatuses,
     examples: record.examples,
     environmentVariables: record.environmentVariables,
+    files: record.files,
     commands: record.commands,
     variadic: record.variadic,
     positionals: record.positionals,
@@ -1024,6 +1025,147 @@ Leaf token.
         expect(leafPage.contents, contains('.B RIG_ROOT'));
       },
     );
+
+    test('renders inherited files in root-to-leaf order', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        files: const [
+          DocumentationFile('root.yaml', 'Root configuration file.'),
+        ],
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [
+              TestCommand(
+                'add',
+                'Add a remote.',
+                files: const [
+                  DocumentationFile('leaf.yaml', 'Leaf cache file.'),
+                ],
+              ),
+            ],
+            'Manage remotes.',
+            files: const [
+              DocumentationFile('group.yaml', 'Group endpoint file.'),
+            ],
+          ),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final rootPage = pages.firstWhere((page) => page.path == 'man1/rig.1');
+      final leafPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote-add.1',
+      );
+
+      expect(rootPage.contents, contains('.SH FILES'));
+      expect(rootPage.contents, contains('root.yaml'));
+      expect(rootPage.contents, isNot(contains('group.yaml')));
+      expect(leafPage.contents, contains('.SH FILES'));
+      for (final path in ['root.yaml', 'group.yaml', 'leaf.yaml']) {
+        expect(leafPage.contents, contains(path));
+      }
+      expect(
+        leafPage.contents.indexOf('root.yaml'),
+        lessThan(leafPage.contents.indexOf('group.yaml')),
+      );
+      expect(
+        leafPage.contents.indexOf('group.yaml'),
+        lessThan(leafPage.contents.indexOf('leaf.yaml')),
+      );
+      expect(
+        leafPage.contents,
+        contains('''
+.SH FILES
+.TP
+.B root.yaml
+Root configuration file.
+.TP
+.B group.yaml
+Group endpoint file.
+.TP
+.B leaf.yaml
+Leaf cache file.
+'''),
+      );
+      expect(
+        leafPage.contents.indexOf('.SH ENVIRONMENT'),
+        lessThan(leafPage.contents.indexOf('.SH FILES')),
+      );
+    });
+
+    test('escapes documented file paths in roff macro arguments', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        files: const [
+          DocumentationFile(r'C:\rig.yaml', 'Windows configuration file.'),
+          DocumentationFile('my config.yaml', 'Spaced configuration file.'),
+        ],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).first;
+
+      expect(page.contents, contains(r'.B C:\erig.yaml'));
+      expect(page.contents, contains('.B "my config.yaml"'));
+    });
+
+    test('authored files make a group page useful', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        files: const [
+          DocumentationFile('root.yaml', 'Root configuration file.'),
+        ],
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [TestCommand('add', 'Add a remote.')],
+            'Manage remotes.',
+            files: const [
+              DocumentationFile('group.yaml', 'Group endpoint file.'),
+            ],
+          ),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final groupPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote.1',
+      );
+
+      expect(groupPage.contents, contains('.SH FILES'));
+      expect(groupPage.contents, contains('root.yaml'));
+      expect(groupPage.contents, contains('group.yaml'));
+    });
+
+    test('inherited files alone do not make a group useful', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        files: const [
+          DocumentationFile('root.yaml', 'Root configuration file.'),
+        ],
+        commands: [
+          TestGroupCommand('remote', [
+            TestCommand('add', 'Add a remote.'),
+          ], 'Manage remotes.'),
+        ],
+      );
+
+      final paths = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .map((page) => page.path);
+
+      expect(paths, isNot(contains('man1/rig-remote.1')));
+      expect(paths, contains('man1/rig-remote-add.1'));
+      final leafPage = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-remote-add.1');
+      expect(leafPage.contents, contains('.SH FILES'));
+      expect(leafPage.contents, contains('.B root.yaml'));
+    });
 
     test('renders authored examples after exit status', () {
       final registry = CommandRegistry.create(
@@ -1862,6 +2004,7 @@ Command-line parsing or validation failed.
         environmentVariables: const [
           DocumentationEnvironmentVariable('RIG_CONFIG', 'Configuration file.'),
         ],
+        files: const [DocumentationFile('rig.yaml', 'Rig configuration file.')],
         flags: [BooleanFlag('verbose')],
         options: [StringOption('config')],
         commands: [
@@ -1914,6 +2057,13 @@ Command-line parsing or validation failed.
           expect(plain, contains('rig exampled --fast'));
           expect(plain, contains('ENVIRONMENT'));
           expect(plain, contains('RIG_CONFIG'));
+          expect(plain, contains('FILES'));
+          expect(plain, contains('rig.yaml'));
+          final environmentIndex = plain.indexOf('ENVIRONMENT');
+          final filesIndex = plain.indexOf('FILES');
+          final examplesIndex = plain.indexOf('EXAMPLES');
+          expect(environmentIndex, lessThan(filesIndex));
+          expect(filesIndex, lessThan(examplesIndex));
         }
       }
     }, skip: _pandocCommand() == null ? 'Pandoc unavailable' : false);

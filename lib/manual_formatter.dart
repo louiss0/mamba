@@ -24,6 +24,16 @@ typedef _AccessorLeaf = ({RegistryAccessor leaf, String path});
 
 typedef _CommandAliasScope = ({String name, List<Alias>? aliases});
 
+typedef _PropagatedDocumentation = ({
+  List<DocumentationEnvironmentVariable> environmentVariables,
+  List<DocumentationFile> files,
+});
+
+const _emptyPropagatedDocumentation = (
+  environmentVariables: <DocumentationEnvironmentVariable>[],
+  files: <DocumentationFile>[],
+);
+
 /// The initial traditional `man(7)` formatter.
 final class MambaManPageFormatter implements ManPageFormatter {
   /// Creates a formatter with deterministic optional publication metadata.
@@ -51,6 +61,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         exitStatuses: registry.exitStatuses,
         examples: registry.examples,
         environmentVariables: registry.environmentVariables,
+        files: registry.files,
         positionals: registry.positionals,
         variadic: registry.variadic,
         inputScopes: registry.inputScopes,
@@ -64,8 +75,10 @@ final class MambaManPageFormatter implements ManPageFormatter {
         registry.commands,
         [registry.name],
         defaultSource,
-        inheritedEnvironmentVariables:
-            registry.environmentVariables ?? const [],
+        inheritedDocumentation: (
+          environmentVariables: registry.environmentVariables ?? const [],
+          files: registry.files ?? const [],
+        ),
       ),
     ];
     final paths = <String>{};
@@ -84,8 +97,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<String> path,
     String? defaultSource, {
     List<_CommandAliasScope> aliasScopes = const <_CommandAliasScope>[],
-    List<DocumentationEnvironmentVariable> inheritedEnvironmentVariables =
-        const <DocumentationEnvironmentVariable>[],
+    _PropagatedDocumentation inheritedDocumentation =
+        _emptyPropagatedDocumentation,
   }) {
     commands ??= const <RegistryCommand>[];
     return [
@@ -95,7 +108,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
           path,
           defaultSource,
           aliasScopes,
-          inheritedEnvironmentVariables,
+          inheritedDocumentation,
         ),
     ];
   }
@@ -105,13 +118,19 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<String> path,
     String? defaultSource,
     List<_CommandAliasScope> aliasScopes,
-    List<DocumentationEnvironmentVariable> inheritedEnvironmentVariables,
+    _PropagatedDocumentation inheritedDocumentation,
   ) {
-    final effectiveEnvironmentVariables = [
-      ...inheritedEnvironmentVariables,
-      ...command.environmentVariables ??
-          const <DocumentationEnvironmentVariable>[],
-    ];
+    final effectiveDocumentation = (
+      environmentVariables: [
+        ...inheritedDocumentation.environmentVariables,
+        ...command.environmentVariables ??
+            const <DocumentationEnvironmentVariable>[],
+      ],
+      files: [
+        ...inheritedDocumentation.files,
+        ...command.files ?? const <DocumentationFile>[],
+      ],
+    );
     final currentScopes = [
       ...aliasScopes,
       (name: command.name, aliases: command.aliases),
@@ -125,14 +144,14 @@ final class MambaManPageFormatter implements ManPageFormatter {
             command,
             defaultSource,
             currentScopes,
-            effectiveEnvironmentVariables,
+            effectiveDocumentation,
           ),
         ..._leaves(
           command.commands,
           commandPath,
           defaultSource,
           aliasScopes: currentScopes,
-          inheritedEnvironmentVariables: effectiveEnvironmentVariables,
+          inheritedDocumentation: effectiveDocumentation,
         ),
       ];
     }
@@ -149,7 +168,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
         automaticExitStatuses: true,
         exitStatuses: command.exitStatuses,
         examples: command.examples,
-        environmentVariables: effectiveEnvironmentVariables,
+        environmentVariables: effectiveDocumentation.environmentVariables,
+        files: effectiveDocumentation.files,
         flags: command.flags,
         options: command.options,
         accessors: command.accessors,
@@ -165,14 +185,15 @@ final class MambaManPageFormatter implements ManPageFormatter {
       command.propagatesInputs ||
       command.exitStatuses?.isNotEmpty == true ||
       command.examples?.isNotEmpty == true ||
-      command.environmentVariables?.isNotEmpty == true;
+      command.environmentVariables?.isNotEmpty == true ||
+      command.files?.isNotEmpty == true;
 
   GeneratedManualPage _groupPage(
     List<String> path,
     RegistryCommand command,
     String? defaultSource,
     List<_CommandAliasScope> aliasScopes,
-    List<DocumentationEnvironmentVariable> environmentVariables,
+    _PropagatedDocumentation documentation,
   ) {
     final pageName = path.join('-');
     final summary = command.shortDescription.split('\n').first;
@@ -194,7 +215,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_childCommands(command.commands)}'
           '${_options(path, command.inputScopes, groupPage: true, flags: command.flags, options: command.options, accessors: command.accessors, optionGroups: command.optionGroups, conflicts: command.conflicts)}'
           '${_exitStatus(command.exitStatuses)}'
-          '${_environment(environmentVariables)}'
+          '${_environment(documentation.environmentVariables)}'
+          '${_files(documentation.files)}'
           '${_examples(command.examples)}',
     );
   }
@@ -248,6 +270,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
     List<DocumentationEnvironmentVariable>? environmentVariables,
+    List<DocumentationFile>? files,
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
@@ -274,6 +297,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_options(path, inputScopes, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, conflicts: conflicts)}'
           '${_exitStatus(exitStatuses, automatic: automaticExitStatuses)}'
           '${_environment(environmentVariables)}'
+          '${_files(files)}'
           '${_examples(examples)}',
     );
   }
@@ -707,6 +731,17 @@ final class MambaManPageFormatter implements ManPageFormatter {
             '${_roffText(variable.description, lineStart: true)}',
     ];
     return '.SH ENVIRONMENT\n${rendered.join('\n')}\n';
+  }
+
+  String _files(List<DocumentationFile>? files) {
+    if (files == null || files.isEmpty) return '';
+    final rendered = [
+      for (final file in files)
+        '.TP\n'
+            '.B ${_macroText(file.path)}\n'
+            '${_roffText(file.description, lineStart: true)}',
+    ];
+    return '.SH FILES\n${rendered.join('\n')}\n';
   }
 
   String _examples(List<DocumentationExample>? examples) {

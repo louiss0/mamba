@@ -4333,6 +4333,23 @@ final class DocumentationExitStatus {
   final String description;
 }
 
+/// Reference documentation for one file relevant to a command.
+///
+/// Registry creation validates that [path] is a meaningful single-line string,
+/// that [description] is meaningful, and that the path is unique within its
+/// inherited effective documentation set. File documentation propagates to
+/// descendant command pages; documented files need not exist.
+final class DocumentationFile {
+  /// Records one documented file.
+  const new(this.path, this.description);
+
+  /// The documented path text, preserved as authored.
+  final String path;
+
+  /// Explains how the command uses the file.
+  final String description;
+}
+
 /// Reference documentation for one environment variable.
 ///
 /// Registry creation validates that [name] is a portable shell variable name,
@@ -4449,6 +4466,14 @@ abstract class Command {
   /// Dotted input trees available only when this command is selected.
   final List<AccessorListOption>? accessors;
 
+  /// Authored file documentation for this command scope.
+  ///
+  /// Entries propagate to descendant command pages and cannot be redeclared by
+  /// those descendants. The constructor label is `files`; the retained property
+  /// is named [documentedFiles] so command classes may still use `files` for an
+  /// input declaration handle.
+  final List<DocumentationFile>? documentedFiles;
+
   /// Authored environment-variable documentation for this command scope.
   ///
   /// Entries propagate to descendant command pages and cannot be redeclared by
@@ -4488,11 +4513,12 @@ abstract class Command {
     this.pairedOptions,
     this.selectedOptions,
     this.accessors,
+    List<DocumentationFile>? files,
     this.environmentVariables,
     this.examples,
     this.exitStatuses,
     this.conflicts,
-  });
+  }) : documentedFiles = files;
 
   /// The canonical command spelling, without the application name.
   String get name;
@@ -4565,6 +4591,7 @@ abstract class GroupCommand extends Command {
     super.pairedOptions,
     super.selectedOptions,
     super.accessors,
+    super.files,
     super.environmentVariables,
     super.examples,
     super.exitStatuses,
