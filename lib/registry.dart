@@ -37,6 +37,7 @@ typedef RegistryRecord = ({
   String shortDescription,
   String? longDescription,
   List<DocumentationExitStatus>? exitStatuses,
+  List<DocumentationExample>? examples,
   List<RegistryCommand>? commands,
   RegistryVariadic? variadic,
   List<RegistryPositional>? positionals,
@@ -188,6 +189,7 @@ final class RegistryCommand {
     required this.shortDescription,
     this.longDescription,
     this.exitStatuses,
+    this.examples,
     this.aliases,
     this.commands,
     this.variadic,
@@ -213,6 +215,7 @@ final class RegistryCommand {
   final String shortDescription;
   final String? longDescription;
   final List<DocumentationExitStatus>? exitStatuses;
+  final List<DocumentationExample>? examples;
   final List<Alias>? aliases;
   final List<RegistryCommand>? commands;
   final RegistryVariadic? variadic;
@@ -522,6 +525,7 @@ final class CommandRegistry {
     this.defaultCommandPath,
     this.longDescription,
     List<DocumentationExitStatus>? exitStatuses,
+    List<DocumentationExample>? examples,
     this.commandAliases,
     this.parent,
     this.isGroup = false,
@@ -539,6 +543,7 @@ final class CommandRegistry {
     List<Option<Object?>>? publishedOptions,
     List<AccessorListOption>? publishedAccessors,
   }) : exitStatuses = exitStatuses ?? const [],
+       examples = examples ?? const [],
        flags = flags ?? const [],
        options = options ?? const [],
        pairedOptionGroups = pairedOptions ?? const [],
@@ -573,6 +578,9 @@ final class CommandRegistry {
 
   /// Authored exit-status documentation declared at this scope.
   final List<DocumentationExitStatus> exitStatuses;
+
+  /// Authored invocation examples declared at this scope.
+  final List<DocumentationExample> examples;
 
   /// This command's aliases; null for the application root.
   final List<Alias>? commandAliases;
@@ -839,6 +847,7 @@ final class CommandRegistry {
     String? longDescription,
     String? version,
     List<DocumentationExitStatus>? exitStatuses,
+    List<DocumentationExample>? examples,
     List<MandatoryPositional<Object?>>? mandatoryPositionals,
     List<DiscretionaryPositional<Object?>>? discretionaryPositionals,
     Variadic? variadic,
@@ -856,6 +865,7 @@ final class CommandRegistry {
       name,
       shortDescription,
       exitStatuses: exitStatuses,
+      examples: examples,
       flags: flags,
       options: options,
       paired: pairedOptions,
@@ -874,6 +884,7 @@ final class CommandRegistry {
       version: version,
       longDescription: longDescription,
       exitStatuses: exitStatuses,
+      examples: examples,
       flags: flags,
       options: options,
       pairedOptions: pairedOptions,
@@ -906,6 +917,7 @@ final class CommandRegistry {
       command.name,
       command.shortDescription,
       exitStatuses: command.exitStatuses,
+      examples: command.examples,
       flags: command.flags,
       options: command.options,
       paired: command.pairedOptions,
@@ -925,6 +937,7 @@ final class CommandRegistry {
       shortDescription: command.shortDescription,
       longDescription: command.longDescription,
       exitStatuses: command.exitStatuses,
+      examples: command.examples,
       commandAliases: command.aliases,
       parent: parent,
       isGroup: group != null,
@@ -1253,6 +1266,9 @@ final class CommandRegistry {
       exitStatuses: registry.exitStatuses.isEmpty
           ? null
           : List.unmodifiable(registry.exitStatuses),
+      examples: registry.examples.isEmpty
+          ? null
+          : List.unmodifiable(registry.examples),
       commands: registry.commandRegistries.isEmpty
           ? null
           : List.unmodifiable([
@@ -1307,6 +1323,7 @@ final class CommandRegistry {
       shortDescription: record.shortDescription,
       longDescription: record.longDescription,
       exitStatuses: record.exitStatuses,
+      examples: record.examples,
       aliases: registry.commandAliases == null
           ? null
           : List.unmodifiable(registry.commandAliases!),
@@ -1589,6 +1606,7 @@ final class CommandRegistry {
     String name,
     String description, {
     List<DocumentationExitStatus>? exitStatuses,
+    List<DocumentationExample>? examples,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
     List<PairedOptionsDefinition>? paired,
@@ -1623,6 +1641,24 @@ final class CommandRegistry {
       if (!statuses.add(entry.status)) {
         throw MambaRegistryError(
           'Exit status ${entry.status} for command "$name" is documented twice.',
+        );
+      }
+    }
+    final exampleLiterals = <String>{};
+    for (final example in examples ?? const <DocumentationExample>[]) {
+      if (example.literal.trim().isEmpty) {
+        throw MambaRegistryError(
+          'An example for command "$name" must have a literal.',
+        );
+      }
+      if (example.description != null && example.description!.trim().isEmpty) {
+        throw MambaRegistryError(
+          'An example for command "$name" must have a meaningful description when supplied.',
+        );
+      }
+      if (!exampleLiterals.add(example.literal)) {
+        throw MambaRegistryError(
+          'Example literal "${example.literal}" for command "$name" is documented twice.',
         );
       }
     }

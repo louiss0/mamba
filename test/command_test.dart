@@ -771,6 +771,9 @@ void main() {
         final exitStatuses = <DocumentationExitStatus>[
           const DocumentationExitStatus(2, 'Read failure.'),
         ];
+        final examples = <DocumentationExample>[
+          const DocumentationExample(literal: 'tool read input.txt'),
+        ];
         final command = fixtures.TestCommand(
           'read',
           'Read.',
@@ -780,6 +783,7 @@ void main() {
           mandatoryPositionals: inputs,
           accessors: accessors,
           exitStatuses: exitStatuses,
+          examples: examples,
           conflicts: conflicts,
         );
         expect(identical(command.aliases, aliases), isTrue);
@@ -788,6 +792,7 @@ void main() {
         expect(identical(command.mandatoryPositionals, inputs), isTrue);
         expect(identical(command.accessors, accessors), isTrue);
         expect(identical(command.exitStatuses, exitStatuses), isTrue);
+        expect(identical(command.examples, examples), isTrue);
         expect(identical(command.conflicts, conflicts), isTrue);
         final commands = <Command>[command];
         final group = fixtures.TestGroupCommand(
@@ -797,11 +802,13 @@ void main() {
           propagatedFlags: flags,
           propagatedOptions: options,
           exitStatuses: exitStatuses,
+          examples: examples,
         );
         expect(identical(group.commands, commands), isTrue);
         expect(identical(group.inheritedFlags, flags), isTrue);
         expect(identical(group.inheritedOptions, options), isTrue);
         expect(identical(group.exitStatuses, exitStatuses), isTrue);
+        expect(identical(group.examples, examples), isTrue);
         const constantPair = PairedOptions<int>([PairIntOption('a')]);
         const constantSelected = SelectedOptions<int>([PairIntOption('a')]);
         const constantAccessor = AccessorListOption('config', [

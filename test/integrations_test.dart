@@ -284,6 +284,7 @@ RegistryRecord _complexRecord() {
     shortDescription: 'Manage releases.',
     longDescription: 'Use responsibly.',
     exitStatuses: null,
+    examples: null,
     commands: [child],
     variadic: (
       description: 'Root files.',
@@ -400,6 +401,7 @@ RegistryRecord _emptyRecord() => (
   shortDescription: 'Empty command.',
   longDescription: null,
   exitStatuses: null,
+  examples: null,
   commands: null,
   variadic: null,
   positionals: null,
@@ -773,6 +775,7 @@ Assert-Names 'alias-probe old obsolete --format ' 'ParameterValue' @('json', 'te
         shortDescription: 'App.',
         longDescription: null,
         exitStatuses: null,
+        examples: null,
         conflicts: const {},
         defaultCommandPath: null,
         commands: null,
@@ -1150,6 +1153,7 @@ foreach (\$match in \$results) {
         shortDescription: base.shortDescription,
         longDescription: base.longDescription,
         exitStatuses: base.exitStatuses,
+        examples: base.examples,
         commands: base.commands,
         conflicts: base.conflicts,
         defaultCommandPath: base.defaultCommandPath,
@@ -1449,6 +1453,7 @@ foreach (\$match in \$results) {
         shortDescription: base.shortDescription,
         longDescription: base.longDescription,
         exitStatuses: base.exitStatuses,
+        examples: base.examples,
         commands: <RegistryCommand>[
           RegistryCommand(
             name: 'read',
@@ -1558,6 +1563,7 @@ foreach (\$match in \$results) {
               shortDescription: base.shortDescription,
               longDescription: base.longDescription,
               exitStatuses: base.exitStatuses,
+              examples: base.examples,
               commands: base.commands,
               conflicts: base.conflicts,
               defaultCommandPath: base.defaultCommandPath,

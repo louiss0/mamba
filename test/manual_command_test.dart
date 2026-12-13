@@ -64,6 +64,48 @@ void main() {
     );
 
     test(
+      'writes authored examples from executor and command metadata',
+      () async {
+        final directory = tempDirectory('mamba_manual_examples_');
+        final result = await Executor(
+          'probe',
+          'Probe tool.',
+          '1.0.0',
+          [
+            ManualCommand.preset(),
+            TestCommand(
+              'run',
+              'Run a probe.',
+              examples: const [
+                DocumentationExample(literal: 'probe run --fast'),
+              ],
+            ),
+          ],
+          examples: const [
+            DocumentationExample(
+              literal: 'probe --help',
+              description: 'Show application help.',
+            ),
+          ],
+        ).fake().execute(['manual', '--output-root', directory.path]);
+
+        expect(result, isA<MambaSuccessResult>());
+        expect(
+          File('${directory.path}/man1/probe.1').readAsStringSync(),
+          contains('.SH EXAMPLES'),
+        );
+        expect(
+          File('${directory.path}/man1/probe.1').readAsStringSync(),
+          contains('probe --help'),
+        );
+        expect(
+          File('${directory.path}/man1/probe-run.1').readAsStringSync(),
+          contains('probe run --fast'),
+        );
+      },
+    );
+
+    test(
       'uses the OS-aware default manual root for an installed executable',
       () async {
         final installation = tempDirectory('mamba_manual_install_');

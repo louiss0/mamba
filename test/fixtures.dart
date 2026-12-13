@@ -21,6 +21,7 @@ class TestGroupCommand extends GroupCommand {
     super.discretionaryPositionals,
     super.variadic,
     super.exitStatuses,
+    super.examples,
   });
 
   @override
@@ -45,6 +46,7 @@ class TestCommand extends Command {
     super.conflicts,
     super.accessors,
     super.exitStatuses,
+    super.examples,
   });
 
   @override

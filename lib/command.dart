@@ -4333,6 +4333,23 @@ final class DocumentationExitStatus {
   final String description;
 }
 
+/// Reference documentation for one command invocation example.
+///
+/// Registry creation validates that [literal] is meaningful and that examples
+/// are unique at their declaring scope. [description] is optional explanatory
+/// prose; when supplied it must be meaningful. Examples do not propagate to
+/// descendant commands.
+final class DocumentationExample {
+  /// Records one literal example and optional explanation.
+  const new({required this.literal, this.description});
+
+  /// The literal command or commands being demonstrated.
+  final String literal;
+
+  /// Explains what the example demonstrates, or `null` when self-explanatory.
+  final String? description;
+}
+
 /// A command's local syntax, help metadata, and application-owned behavior.
 ///
 /// Subclass this type and implement [name], [shortDescription], and [run]. Retain
@@ -4415,6 +4432,11 @@ abstract class Command {
   /// Dotted input trees available only when this command is selected.
   final List<AccessorListOption>? accessors;
 
+  /// Authored invocation examples for this command scope.
+  ///
+  /// Examples do not propagate to descendant commands.
+  final List<DocumentationExample>? examples;
+
   /// Authored exit-status documentation for this command scope.
   ///
   /// Entries do not propagate to descendant commands. On executable commands,
@@ -4443,6 +4465,7 @@ abstract class Command {
     this.pairedOptions,
     this.selectedOptions,
     this.accessors,
+    this.examples,
     this.exitStatuses,
     this.conflicts,
   });
@@ -4518,6 +4541,7 @@ abstract class GroupCommand extends Command {
     super.pairedOptions,
     super.selectedOptions,
     super.accessors,
+    super.examples,
     super.exitStatuses,
     super.conflicts,
   }) : inheritedFlags = propagatedFlags,

@@ -222,6 +222,7 @@ final class Executor {
     this.commands, {
     this.longDescription,
     this.exitStatuses,
+    this.examples,
     List<AccessorListOption>? accessors,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
@@ -254,6 +255,9 @@ final class Executor {
 
   /// Authored exit-status documentation for the application root page.
   final List<DocumentationExitStatus>? exitStatuses;
+
+  /// Authored invocation examples for the application root page.
+  final List<DocumentationExample>? examples;
 
   /// Retained root accessor declarations available at every command scope.
   final List<AccessorListOption> accessors;
@@ -441,6 +445,7 @@ final class _Execution {
         longDescription: executor.longDescription,
         version: executor._version,
         exitStatuses: executor.exitStatuses,
+        examples: executor.examples,
         flags: executor.flags,
         options: executor.options,
         accessors: executor.accessors,

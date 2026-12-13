@@ -979,12 +979,16 @@ void main() {
       final exitStatuses = <DocumentationExitStatus>[
         const DocumentationExitStatus(64, 'Invalid configuration.'),
       ];
+      final examples = <DocumentationExample>[
+        const DocumentationExample(literal: 'tool run'),
+      ];
       final executor = Executor(
         'tool',
         'Tool.',
         '1.0.0',
         commands,
         exitStatuses: exitStatuses,
+        examples: examples,
         flags: flags,
         options: options,
         accessors: accessors,
@@ -995,6 +999,7 @@ void main() {
       expect(identical(executor.options, options), isTrue);
       expect(identical(executor.accessors, accessors), isTrue);
       expect(identical(executor.exitStatuses, exitStatuses), isTrue);
+      expect(identical(executor.examples, examples), isTrue);
       expect(identical(executor.defaultCommandPath, defaultPath), isTrue);
     },
   );

@@ -121,6 +121,9 @@ _Avoid_: mandoc when the language is meant
 **Exit-status documentation**:
 Reference documentation associating one process exit status with its meaning at the command scope where it is declared. It does not propagate to descendant commands; executable leaf manual pages also distinguish the framework's universal success and parse-failure statuses from application-specific runtime statuses.
 
+**Example documentation**:
+Reference documentation pairing a literal command invocation example with optional explanatory prose at the command scope where it is declared. Examples do not propagate to descendant commands.
+
 **Documentation prose**:
 Authored free-text documentation written in Mamba's lightweight markup and interpreted as semantic documentation content. It is neither raw roff nor full Markdown.
 _Avoid_: Markdown documentation

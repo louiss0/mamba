@@ -76,6 +76,7 @@ export 'command.dart'
         ChoiceVariadic,
         Command,
         CountFlag,
+        DocumentationExample,
         DocumentationExitStatus,
         DefaultedAccessorOption,
         DefaultedInput,

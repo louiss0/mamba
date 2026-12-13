@@ -49,6 +49,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         registry.longDescription,
         defaultSource,
         exitStatuses: registry.exitStatuses,
+        examples: registry.examples,
         positionals: registry.positionals,
         variadic: registry.variadic,
         inputScopes: registry.inputScopes,
@@ -114,6 +115,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         aliasScopes: currentScopes,
         automaticExitStatuses: true,
         exitStatuses: command.exitStatuses,
+        examples: command.examples,
         flags: command.flags,
         options: command.options,
         accessors: command.accessors,
@@ -127,7 +129,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
       command.longDescription != null ||
       command.defaultCommandPath != null ||
       command.propagatesInputs ||
-      command.exitStatuses?.isNotEmpty == true;
+      command.exitStatuses?.isNotEmpty == true ||
+      command.examples?.isNotEmpty == true;
 
   GeneratedManualPage _groupPage(
     List<String> path,
@@ -154,7 +157,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_paragraphs(description)}\n'
           '${_childCommands(command.commands)}'
           '${_options(path, command.inputScopes, groupPage: true, flags: command.flags, options: command.options, accessors: command.accessors, optionGroups: command.optionGroups, conflicts: command.conflicts)}'
-          '${_exitStatus(command.exitStatuses)}',
+          '${_exitStatus(command.exitStatuses)}'
+          '${_examples(command.examples)}',
     );
   }
 
@@ -205,6 +209,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<_CommandAliasScope>? aliasScopes,
     bool automaticExitStatuses = false,
     List<DocumentationExitStatus>? exitStatuses,
+    List<DocumentationExample>? examples,
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
@@ -229,7 +234,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_paragraphs(description)}\n'
           '${_arguments(positionals, variadic)}'
           '${_options(path, inputScopes, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, conflicts: conflicts)}'
-          '${_exitStatus(exitStatuses, automatic: automaticExitStatuses)}',
+          '${_exitStatus(exitStatuses, automatic: automaticExitStatuses)}'
+          '${_examples(examples)}',
     );
   }
 
@@ -651,6 +657,21 @@ final class MambaManPageFormatter implements ManPageFormatter {
         '.TP\n.B $status\n${_roffText(entries[status]!, lineStart: true)}',
     ];
     return '.SH EXIT STATUS\n${rendered.join('\n')}\n';
+  }
+
+  String _examples(List<DocumentationExample>? examples) {
+    if (examples == null || examples.isEmpty) return '';
+    final rendered = [
+      for (final example in examples)
+        '.PP\n'
+            '.RS 4\n'
+            '.nf\n'
+            '${_roffText(example.literal, lineStart: true)}\n'
+            '.fi\n'
+            '.RE'
+            '${example.description == null ? '' : '\n.PP\n${_paragraphs(example.description!)}'}',
+    ];
+    return '.SH EXAMPLES\n${rendered.join('\n')}\n';
   }
 
   List<String> _relationshipEntries({

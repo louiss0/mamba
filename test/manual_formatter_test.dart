@@ -480,6 +480,7 @@ RegistryRecord _copyRegistryRecord(
     shortDescription: record.shortDescription,
     longDescription: record.longDescription,
     exitStatuses: record.exitStatuses,
+    examples: record.examples,
     commands: record.commands,
     variadic: record.variadic,
     positionals: record.positionals,
@@ -893,6 +894,102 @@ Command-line parsing or validation failed.
         ),
       );
       expect(page.contents, isNot(contains('Successful completion.')));
+    });
+
+    test('renders authored examples after exit status', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            examples: const [
+              DocumentationExample(
+                literal: 'rig deploy production --format json',
+                description: 'Deploy production and emit JSON.',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.SH EXAMPLES\n'
+          '.PP\n'
+          '.RS 4\n'
+          '.nf\n'
+          'rig deploy production --format json\n'
+          '.fi\n'
+          '.RE\n'
+          '.PP\n'
+          'Deploy production and emit JSON.\n',
+        ),
+      );
+      expect(
+        page.contents.indexOf('.SH EXIT STATUS'),
+        lessThan(page.contents.indexOf('.SH EXAMPLES')),
+      );
+    });
+
+    test('preserves multiline examples and escapes roff control input', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            examples: const [
+              DocumentationExample(
+                literal: '.rig deploy \\ production\n  --format json',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.nf\n'
+          '\\&.rig deploy \\e production\n'
+          '  --format json\n'
+          '.fi\n',
+        ),
+      );
+    });
+
+    test('authored examples make a group page useful', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [TestCommand('add', 'Add a remote.')],
+            'Manage remotes.',
+            examples: const [
+              DocumentationExample(literal: 'rig remote add origin'),
+            ],
+          ),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final groupPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote.1',
+      );
+
+      expect(groupPage.contents, contains('.SH EXAMPLES\n'));
+      expect(groupPage.contents, contains('rig remote add origin'));
+      expect(groupPage.contents, isNot(contains('.SH EXIT STATUS')));
     });
 
     test('authored exit statuses make a group page useful', () {
@@ -1647,6 +1744,16 @@ Command-line parsing or validation failed.
           _GroupSynopsisCommand(),
           _AccessorSynopsisCommand(),
           _SynopsisCommand(),
+          TestCommand(
+            'exampled',
+            'Demonstrate examples.',
+            examples: const [
+              DocumentationExample(
+                literal: 'rig exampled --fast',
+                description: 'Run the example quickly.',
+              ),
+            ],
+          ),
         ],
       );
       final pages = MambaManPageFormatter().format(registry.toRecord());
@@ -1669,6 +1776,10 @@ Command-line parsing or validation failed.
           expect(plain, contains('--output OUTPUT'));
           expect(plain, contains('[--count COUNT]'));
           expect(plain, isNot(contains('--outputOUTPUT')));
+        }
+        if (page.path == 'man1/rig-exampled.1') {
+          expect(plain, contains('EXAMPLES'));
+          expect(plain, contains('rig exampled --fast'));
         }
       }
     }, skip: _pandocCommand() == null ? 'Pandoc unavailable' : false);

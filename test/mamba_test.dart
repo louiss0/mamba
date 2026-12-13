@@ -98,6 +98,15 @@ void main() {
       expect(entry.status, 2);
       expect(entry.description, 'Execution failed.');
     });
+
+    test('the public barrel exposes example documentation metadata', () {
+      const example = DocumentationExample(
+        literal: 'tool run --fast',
+        description: 'Run quickly.',
+      );
+      expect(example.literal, 'tool run --fast');
+      expect(example.description, 'Run quickly.');
+    });
   });
 
   group('Alias exports', () {

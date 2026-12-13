@@ -348,6 +348,111 @@ void main() {
     });
   });
 
+  group('example documentation metadata', () {
+    test('rejects empty example literals', () {
+      for (final literal in ['', '   ', ' \n ']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                examples: [DocumentationExample(literal: literal)],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+
+    test('rejects empty example descriptions when supplied', () {
+      for (final description in ['', '   ']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                examples: [
+                  DocumentationExample(
+                    literal: 'tool run',
+                    description: description,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+
+    test('rejects duplicate example literals at one command scope', () {
+      expect(
+        () => CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          commands: [
+            TestCommand(
+              'run',
+              'Run command.',
+              examples: [
+                DocumentationExample(literal: 'tool run'),
+                DocumentationExample(
+                  literal: 'tool run',
+                  description: 'Run with defaults.',
+                ),
+              ],
+            ),
+          ],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+
+    test('snapshots authored examples without propagation', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool command.',
+        examples: const [
+          DocumentationExample(
+            literal: 'tool --help',
+            description: 'Show application help.',
+          ),
+        ],
+        commands: [
+          TestGroupCommand(
+            'group',
+            [
+              TestCommand(
+                'run',
+                'Run command.',
+                examples: const [
+                  DocumentationExample(literal: 'tool group run --fast'),
+                ],
+              ),
+            ],
+            'Group command.',
+            examples: const [DocumentationExample(literal: 'tool group run')],
+          ),
+        ],
+      ).toRecord();
+
+      final group = record.commands!.single;
+      final run = group.commands!.single;
+      expect(record.examples!.single.literal, 'tool --help');
+      expect(record.examples!.single.description, 'Show application help.');
+      expect(group.examples!.single.literal, 'tool group run');
+      expect(run.examples!.single.literal, 'tool group run --fast');
+      expect(run.examples, hasLength(1));
+    });
+  });
+
   group('version metadata', () {
     test('snapshots a semantic application version', () {
       final record = CommandRegistry.create(
