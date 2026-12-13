@@ -124,6 +124,9 @@ Reference documentation associating one process exit status with its meaning at 
 **Example documentation**:
 Reference documentation pairing a literal command invocation example with optional explanatory prose at the command scope where it is declared. Examples do not propagate to descendant commands.
 
+**Environment-variable documentation**:
+Reference documentation associating a portable shell environment-variable name with the way a command uses it. It propagates to descendant command pages, and a descendant cannot redeclare an inherited variable's documentation.
+
 **Documentation prose**:
 Authored free-text documentation written in Mamba's lightweight markup and interpreted as semantic documentation content. It is neither raw roff nor full Markdown.
 _Avoid_: Markdown documentation

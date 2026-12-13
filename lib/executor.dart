@@ -223,6 +223,7 @@ final class Executor {
     this.longDescription,
     this.exitStatuses,
     this.examples,
+    this.environmentVariables,
     List<AccessorListOption>? accessors,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
@@ -258,6 +259,9 @@ final class Executor {
 
   /// Authored invocation examples for the application root page.
   final List<DocumentationExample>? examples;
+
+  /// Authored environment-variable documentation propagated from the root.
+  final List<DocumentationEnvironmentVariable>? environmentVariables;
 
   /// Retained root accessor declarations available at every command scope.
   final List<AccessorListOption> accessors;
@@ -446,6 +450,7 @@ final class _Execution {
         version: executor._version,
         exitStatuses: executor.exitStatuses,
         examples: executor.examples,
+        environmentVariables: executor.environmentVariables,
         flags: executor.flags,
         options: executor.options,
         accessors: executor.accessors,

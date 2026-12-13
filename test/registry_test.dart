@@ -453,6 +453,224 @@ void main() {
     });
   });
 
+  group('environment documentation metadata', () {
+    test(
+      'rejects environment variable names that are not portable shell names',
+      () {
+        for (final name in [
+          '',
+          '   ',
+          '1TOKEN',
+          'RIG-TOKEN',
+          'RIG TOKEN',
+          'RIG.TOKEN',
+        ]) {
+          expect(
+            () => CommandRegistry.create(
+              'tool',
+              'Tool command.',
+              commands: [
+                TestCommand(
+                  'run',
+                  'Run command.',
+                  environmentVariables: [
+                    DocumentationEnvironmentVariable(name, 'Deployment token.'),
+                  ],
+                ),
+              ],
+            ),
+            throwsA(isA<MambaRegistryError>()),
+            reason: name,
+          );
+        }
+      },
+    );
+
+    test('accepts portable shell environment variable names', () {
+      for (final name in ['RIG_TOKEN', '_TOKEN', 'lowercase', 'A1']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            environmentVariables: [
+              DocumentationEnvironmentVariable(name, 'Meaning.'),
+            ],
+          ),
+          returnsNormally,
+          reason: name,
+        );
+      }
+    });
+
+    test('rejects empty environment variable descriptions', () {
+      for (final description in ['', '   ']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                environmentVariables: [
+                  DocumentationEnvironmentVariable('RIG_TOKEN', description),
+                ],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+
+    test(
+      'rejects duplicate environment variables within one command scope',
+      () {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                environmentVariables: const [
+                  DocumentationEnvironmentVariable(
+                    'RIG_TOKEN',
+                    'First meaning.',
+                  ),
+                  DocumentationEnvironmentVariable(
+                    'RIG_TOKEN',
+                    'Second meaning.',
+                  ),
+                ],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      },
+    );
+
+    test('rejects redeclaring an inherited environment variable', () {
+      expect(
+        () => CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          environmentVariables: const [
+            DocumentationEnvironmentVariable('RIG_TOKEN', 'Root token.'),
+          ],
+          commands: [
+            TestGroupCommand('remote', [
+              TestCommand(
+                'add',
+                'Add a remote.',
+                environmentVariables: const [
+                  DocumentationEnvironmentVariable('RIG_TOKEN', 'Child token.'),
+                ],
+              ),
+            ], 'Manage remotes.'),
+          ],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+
+    test('rejects redeclaring a group environment variable in a child', () {
+      expect(
+        () => CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          commands: [
+            TestGroupCommand(
+              'remote',
+              [
+                TestCommand(
+                  'add',
+                  'Add a remote.',
+                  environmentVariables: const [
+                    DocumentationEnvironmentVariable(
+                      'RIG_TOKEN',
+                      'Child token.',
+                    ),
+                  ],
+                ),
+              ],
+              'Manage remotes.',
+              environmentVariables: const [
+                DocumentationEnvironmentVariable('RIG_TOKEN', 'Group token.'),
+              ],
+            ),
+          ],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+
+    test('allows the same environment variable in sibling scopes', () {
+      final registry = CommandRegistry.create(
+        'tool',
+        'Tool command.',
+        commands: [
+          TestCommand(
+            'first',
+            'First command.',
+            environmentVariables: const [
+              DocumentationEnvironmentVariable('RIG_TOKEN', 'First token.'),
+            ],
+          ),
+          TestCommand(
+            'second',
+            'Second command.',
+            environmentVariables: const [
+              DocumentationEnvironmentVariable('RIG_TOKEN', 'Second token.'),
+            ],
+          ),
+        ],
+      );
+
+      expect(registry.commandRegistries, hasLength(2));
+    });
+
+    test('snapshots environment variables as scope-local metadata', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool command.',
+        environmentVariables: const [
+          DocumentationEnvironmentVariable('RIG_ROOT', 'Root variable.'),
+        ],
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [
+              TestCommand(
+                'add',
+                'Add a remote.',
+                environmentVariables: const [
+                  DocumentationEnvironmentVariable(
+                    'RIG_LEAF',
+                    'Leaf variable.',
+                  ),
+                ],
+              ),
+            ],
+            'Manage remotes.',
+            environmentVariables: const [
+              DocumentationEnvironmentVariable('RIG_GROUP', 'Group variable.'),
+            ],
+          ),
+        ],
+      ).toRecord();
+
+      final group = record.commands!.single;
+      final leaf = group.commands!.single;
+      expect(record.environmentVariables!.single.name, 'RIG_ROOT');
+      expect(group.environmentVariables!.single.name, 'RIG_GROUP');
+      expect(leaf.environmentVariables!.single.name, 'RIG_LEAF');
+      expect(leaf.environmentVariables, hasLength(1));
+    });
+  });
+
   group('version metadata', () {
     test('snapshots a semantic application version', () {
       final record = CommandRegistry.create(

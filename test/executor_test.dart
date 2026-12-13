@@ -982,6 +982,9 @@ void main() {
       final examples = <DocumentationExample>[
         const DocumentationExample(literal: 'tool run'),
       ];
+      final environmentVariables = <DocumentationEnvironmentVariable>[
+        const DocumentationEnvironmentVariable('RIG_TOKEN', 'Access token.'),
+      ];
       final executor = Executor(
         'tool',
         'Tool.',
@@ -989,6 +992,7 @@ void main() {
         commands,
         exitStatuses: exitStatuses,
         examples: examples,
+        environmentVariables: environmentVariables,
         flags: flags,
         options: options,
         accessors: accessors,
@@ -1000,6 +1004,10 @@ void main() {
       expect(identical(executor.accessors, accessors), isTrue);
       expect(identical(executor.exitStatuses, exitStatuses), isTrue);
       expect(identical(executor.examples, examples), isTrue);
+      expect(
+        identical(executor.environmentVariables, environmentVariables),
+        isTrue,
+      );
       expect(identical(executor.defaultCommandPath, defaultPath), isTrue);
     },
   );

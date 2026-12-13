@@ -774,6 +774,9 @@ void main() {
         final examples = <DocumentationExample>[
           const DocumentationExample(literal: 'tool read input.txt'),
         ];
+        final environmentVariables = <DocumentationEnvironmentVariable>[
+          const DocumentationEnvironmentVariable('RIG_TOKEN', 'Access token.'),
+        ];
         final command = fixtures.TestCommand(
           'read',
           'Read.',
@@ -784,6 +787,7 @@ void main() {
           accessors: accessors,
           exitStatuses: exitStatuses,
           examples: examples,
+          environmentVariables: environmentVariables,
           conflicts: conflicts,
         );
         expect(identical(command.aliases, aliases), isTrue);
@@ -793,6 +797,10 @@ void main() {
         expect(identical(command.accessors, accessors), isTrue);
         expect(identical(command.exitStatuses, exitStatuses), isTrue);
         expect(identical(command.examples, examples), isTrue);
+        expect(
+          identical(command.environmentVariables, environmentVariables),
+          isTrue,
+        );
         expect(identical(command.conflicts, conflicts), isTrue);
         final commands = <Command>[command];
         final group = fixtures.TestGroupCommand(
@@ -803,12 +811,17 @@ void main() {
           propagatedOptions: options,
           exitStatuses: exitStatuses,
           examples: examples,
+          environmentVariables: environmentVariables,
         );
         expect(identical(group.commands, commands), isTrue);
         expect(identical(group.inheritedFlags, flags), isTrue);
         expect(identical(group.inheritedOptions, options), isTrue);
         expect(identical(group.exitStatuses, exitStatuses), isTrue);
         expect(identical(group.examples, examples), isTrue);
+        expect(
+          identical(group.environmentVariables, environmentVariables),
+          isTrue,
+        );
         const constantPair = PairedOptions<int>([PairIntOption('a')]);
         const constantSelected = SelectedOptions<int>([PairIntOption('a')]);
         const constantAccessor = AccessorListOption('config', [

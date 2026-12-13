@@ -4333,6 +4333,23 @@ final class DocumentationExitStatus {
   final String description;
 }
 
+/// Reference documentation for one environment variable.
+///
+/// Registry creation validates that [name] is a portable shell variable name,
+/// that [description] is meaningful, and that the variable is unique within its
+/// inherited effective documentation set. Environment-variable documentation
+/// propagates to descendant command pages.
+final class DocumentationEnvironmentVariable {
+  /// Records one documented environment variable.
+  const new(this.name, this.description);
+
+  /// The environment variable's portable shell name.
+  final String name;
+
+  /// Explains how the command uses the variable.
+  final String description;
+}
+
 /// Reference documentation for one command invocation example.
 ///
 /// Registry creation validates that [literal] is meaningful and that examples
@@ -4432,6 +4449,12 @@ abstract class Command {
   /// Dotted input trees available only when this command is selected.
   final List<AccessorListOption>? accessors;
 
+  /// Authored environment-variable documentation for this command scope.
+  ///
+  /// Entries propagate to descendant command pages and cannot be redeclared by
+  /// those descendants.
+  final List<DocumentationEnvironmentVariable>? environmentVariables;
+
   /// Authored invocation examples for this command scope.
   ///
   /// Examples do not propagate to descendant commands.
@@ -4465,6 +4488,7 @@ abstract class Command {
     this.pairedOptions,
     this.selectedOptions,
     this.accessors,
+    this.environmentVariables,
     this.examples,
     this.exitStatuses,
     this.conflicts,
@@ -4541,6 +4565,7 @@ abstract class GroupCommand extends Command {
     super.pairedOptions,
     super.selectedOptions,
     super.accessors,
+    super.environmentVariables,
     super.examples,
     super.exitStatuses,
     super.conflicts,

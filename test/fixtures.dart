@@ -22,6 +22,7 @@ class TestGroupCommand extends GroupCommand {
     super.variadic,
     super.exitStatuses,
     super.examples,
+    super.environmentVariables,
   });
 
   @override
@@ -47,6 +48,7 @@ class TestCommand extends Command {
     super.accessors,
     super.exitStatuses,
     super.examples,
+    super.environmentVariables,
   });
 
   @override

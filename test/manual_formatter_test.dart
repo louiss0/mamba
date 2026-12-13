@@ -481,6 +481,7 @@ RegistryRecord _copyRegistryRecord(
     longDescription: record.longDescription,
     exitStatuses: record.exitStatuses,
     examples: record.examples,
+    environmentVariables: record.environmentVariables,
     commands: record.commands,
     variadic: record.variadic,
     positionals: record.positionals,
@@ -895,6 +896,134 @@ Command-line parsing or validation failed.
       );
       expect(page.contents, isNot(contains('Successful completion.')));
     });
+
+    test('renders inherited environment variables in root-to-leaf order', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        environmentVariables: const [
+          DocumentationEnvironmentVariable('RIG_ROOT', 'Root configuration.'),
+        ],
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [
+              TestCommand(
+                'add',
+                'Add a remote.',
+                environmentVariables: const [
+                  DocumentationEnvironmentVariable('RIG_LEAF', 'Leaf token.'),
+                ],
+              ),
+            ],
+            'Manage remotes.',
+            environmentVariables: const [
+              DocumentationEnvironmentVariable('RIG_GROUP', 'Group endpoint.'),
+            ],
+          ),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final rootPage = pages.firstWhere((page) => page.path == 'man1/rig.1');
+      final leafPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote-add.1',
+      );
+
+      expect(rootPage.contents, contains('.SH ENVIRONMENT'));
+      expect(rootPage.contents, contains('RIG_ROOT'));
+      expect(rootPage.contents, isNot(contains('RIG_GROUP')));
+      expect(leafPage.contents, contains('.SH ENVIRONMENT'));
+      for (final name in ['RIG_ROOT', 'RIG_GROUP', 'RIG_LEAF']) {
+        expect(leafPage.contents, contains(name));
+      }
+      expect(
+        leafPage.contents.indexOf('RIG_ROOT'),
+        lessThan(leafPage.contents.indexOf('RIG_GROUP')),
+      );
+      expect(
+        leafPage.contents.indexOf('RIG_GROUP'),
+        lessThan(leafPage.contents.indexOf('RIG_LEAF')),
+      );
+      expect(
+        leafPage.contents,
+        contains('''
+.SH ENVIRONMENT
+.TP
+.B RIG_ROOT
+Root configuration.
+.TP
+.B RIG_GROUP
+Group endpoint.
+.TP
+.B RIG_LEAF
+Leaf token.
+'''),
+      );
+      expect(
+        leafPage.contents.indexOf('.SH EXIT STATUS'),
+        lessThan(leafPage.contents.indexOf('.SH ENVIRONMENT')),
+      );
+    });
+
+    test('authored environment variables make a group page useful', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        environmentVariables: const [
+          DocumentationEnvironmentVariable('RIG_ROOT', 'Root configuration.'),
+        ],
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [TestCommand('add', 'Add a remote.')],
+            'Manage remotes.',
+            environmentVariables: const [
+              DocumentationEnvironmentVariable('RIG_GROUP', 'Group endpoint.'),
+            ],
+          ),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final groupPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote.1',
+      );
+
+      expect(groupPage.contents, contains('.SH ENVIRONMENT'));
+      expect(groupPage.contents, contains('RIG_ROOT'));
+      expect(groupPage.contents, contains('RIG_GROUP'));
+    });
+
+    test(
+      'inherited environment variables alone do not make a group useful',
+      () {
+        final registry = CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          environmentVariables: const [
+            DocumentationEnvironmentVariable('RIG_ROOT', 'Root configuration.'),
+          ],
+          commands: [
+            TestGroupCommand('remote', [
+              TestCommand('add', 'Add a remote.'),
+            ], 'Manage remotes.'),
+          ],
+        );
+
+        final paths = MambaManPageFormatter()
+            .format(registry.toRecord())
+            .map((page) => page.path);
+
+        expect(paths, isNot(contains('man1/rig-remote.1')));
+        expect(paths, contains('man1/rig-remote-add.1'));
+        final leafPage = MambaManPageFormatter()
+            .format(registry.toRecord())
+            .firstWhere((page) => page.path == 'man1/rig-remote-add.1');
+        expect(leafPage.contents, contains('.SH ENVIRONMENT'));
+        expect(leafPage.contents, contains('.B RIG_ROOT'));
+      },
+    );
 
     test('renders authored examples after exit status', () {
       final registry = CommandRegistry.create(
@@ -1730,6 +1859,9 @@ Command-line parsing or validation failed.
       final registry = CommandRegistry.create(
         'rig',
         'Deployment tools.',
+        environmentVariables: const [
+          DocumentationEnvironmentVariable('RIG_CONFIG', 'Configuration file.'),
+        ],
         flags: [BooleanFlag('verbose')],
         options: [StringOption('config')],
         commands: [
@@ -1780,6 +1912,8 @@ Command-line parsing or validation failed.
         if (page.path == 'man1/rig-exampled.1') {
           expect(plain, contains('EXAMPLES'));
           expect(plain, contains('rig exampled --fast'));
+          expect(plain, contains('ENVIRONMENT'));
+          expect(plain, contains('RIG_CONFIG'));
         }
       }
     }, skip: _pandocCommand() == null ? 'Pandoc unavailable' : false);

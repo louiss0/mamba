@@ -50,6 +50,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         defaultSource,
         exitStatuses: registry.exitStatuses,
         examples: registry.examples,
+        environmentVariables: registry.environmentVariables,
         positionals: registry.positionals,
         variadic: registry.variadic,
         inputScopes: registry.inputScopes,
@@ -59,7 +60,13 @@ final class MambaManPageFormatter implements ManPageFormatter {
         optionGroups: registry.optionGroups,
         conflicts: registry.conflicts,
       ),
-      ..._leaves(registry.commands, [registry.name], defaultSource),
+      ..._leaves(
+        registry.commands,
+        [registry.name],
+        defaultSource,
+        inheritedEnvironmentVariables:
+            registry.environmentVariables ?? const [],
+      ),
     ];
     final paths = <String>{};
     for (final page in pages) {
@@ -75,13 +82,21 @@ final class MambaManPageFormatter implements ManPageFormatter {
   List<GeneratedManualPage> _leaves(
     List<RegistryCommand>? commands,
     List<String> path,
-    String? defaultSource, [
+    String? defaultSource, {
     List<_CommandAliasScope> aliasScopes = const <_CommandAliasScope>[],
-  ]) {
+    List<DocumentationEnvironmentVariable> inheritedEnvironmentVariables =
+        const <DocumentationEnvironmentVariable>[],
+  }) {
     commands ??= const <RegistryCommand>[];
     return [
       for (final command in commands)
-        ..._leavesFor(command, path, defaultSource, aliasScopes),
+        ..._leavesFor(
+          command,
+          path,
+          defaultSource,
+          aliasScopes,
+          inheritedEnvironmentVariables,
+        ),
     ];
   }
 
@@ -90,7 +105,13 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<String> path,
     String? defaultSource,
     List<_CommandAliasScope> aliasScopes,
+    List<DocumentationEnvironmentVariable> inheritedEnvironmentVariables,
   ) {
+    final effectiveEnvironmentVariables = [
+      ...inheritedEnvironmentVariables,
+      ...command.environmentVariables ??
+          const <DocumentationEnvironmentVariable>[],
+    ];
     final currentScopes = [
       ...aliasScopes,
       (name: command.name, aliases: command.aliases),
@@ -99,8 +120,20 @@ final class MambaManPageFormatter implements ManPageFormatter {
       final commandPath = [...path, command.name];
       return [
         if (_hasUsefulGroupPage(command))
-          _groupPage(commandPath, command, defaultSource, currentScopes),
-        ..._leaves(command.commands, commandPath, defaultSource, currentScopes),
+          _groupPage(
+            commandPath,
+            command,
+            defaultSource,
+            currentScopes,
+            effectiveEnvironmentVariables,
+          ),
+        ..._leaves(
+          command.commands,
+          commandPath,
+          defaultSource,
+          aliasScopes: currentScopes,
+          inheritedEnvironmentVariables: effectiveEnvironmentVariables,
+        ),
       ];
     }
     return [
@@ -116,6 +149,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         automaticExitStatuses: true,
         exitStatuses: command.exitStatuses,
         examples: command.examples,
+        environmentVariables: effectiveEnvironmentVariables,
         flags: command.flags,
         options: command.options,
         accessors: command.accessors,
@@ -130,13 +164,15 @@ final class MambaManPageFormatter implements ManPageFormatter {
       command.defaultCommandPath != null ||
       command.propagatesInputs ||
       command.exitStatuses?.isNotEmpty == true ||
-      command.examples?.isNotEmpty == true;
+      command.examples?.isNotEmpty == true ||
+      command.environmentVariables?.isNotEmpty == true;
 
   GeneratedManualPage _groupPage(
     List<String> path,
     RegistryCommand command,
     String? defaultSource,
     List<_CommandAliasScope> aliasScopes,
+    List<DocumentationEnvironmentVariable> environmentVariables,
   ) {
     final pageName = path.join('-');
     final summary = command.shortDescription.split('\n').first;
@@ -158,6 +194,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_childCommands(command.commands)}'
           '${_options(path, command.inputScopes, groupPage: true, flags: command.flags, options: command.options, accessors: command.accessors, optionGroups: command.optionGroups, conflicts: command.conflicts)}'
           '${_exitStatus(command.exitStatuses)}'
+          '${_environment(environmentVariables)}'
           '${_examples(command.examples)}',
     );
   }
@@ -210,6 +247,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     bool automaticExitStatuses = false,
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
+    List<DocumentationEnvironmentVariable>? environmentVariables,
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
@@ -235,6 +273,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_arguments(positionals, variadic)}'
           '${_options(path, inputScopes, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, conflicts: conflicts)}'
           '${_exitStatus(exitStatuses, automatic: automaticExitStatuses)}'
+          '${_environment(environmentVariables)}'
           '${_examples(examples)}',
     );
   }
@@ -657,6 +696,17 @@ final class MambaManPageFormatter implements ManPageFormatter {
         '.TP\n.B $status\n${_roffText(entries[status]!, lineStart: true)}',
     ];
     return '.SH EXIT STATUS\n${rendered.join('\n')}\n';
+  }
+
+  String _environment(List<DocumentationEnvironmentVariable>? variables) {
+    if (variables == null || variables.isEmpty) return '';
+    final rendered = [
+      for (final variable in variables)
+        '.TP\n'
+            '.B ${variable.name}\n'
+            '${_roffText(variable.description, lineStart: true)}',
+    ];
+    return '.SH ENVIRONMENT\n${rendered.join('\n')}\n';
   }
 
   String _examples(List<DocumentationExample>? examples) {

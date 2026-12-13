@@ -44,7 +44,7 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 
 - Manual support should be an extension of Mamba's existing declarative command model.
 - Applications supply documentation through unprefixed direct fields such as `examples`, `exitStatuses`, `environmentVariables`, `files`, `seeAlso`, and related fields rather than a nested manual-configuration object.
-- `exitStatuses` and `examples` are the first concrete direct fields; the exact field list and validation rules for the remaining documentation metadata are still open.
+- `exitStatuses`, `examples`, and `environmentVariables` are the first concrete direct fields; the exact field list and validation rules for the remaining documentation metadata are still open.
 - Documentation metadata is validated and retained by `CommandRegistry`, then copied into the immutable `RegistryRecord` integration snapshot so custom formatters can consume it without inspecting concrete command classes.
 - The formatter seam follows the completion-integration model: a manual formatter receives the immutable `RegistryRecord` snapshot rather than mutable command instances or the full `CommandRegistry` structure.
 
@@ -121,6 +121,7 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 - Input entries carry compact contract annotations using Mamba's established help vocabulary: value kind, requiredness, cardinality, uniqueness, exact choices, numeric bounds/steps, file suffixes, URL schemes, and defaults. These annotations appear in `ARGUMENTS` and scoped `OPTIONS` entries. Automatic `--help`/`--version` parser controls omit repetitive contract annotations because they are universal controls rather than application declarations. Regular-expression patterns remain validation implementation detail rather than opaque generated prose.
 - Paired, selected, and conflicting named inputs are summarized in an `Option relationships` subsection inside `OPTIONS`. Hidden members suppress incomplete group documentation, hidden conflict endpoints suppress individual conflict entries, and conflict documentation is limited to explicitly supplied occurrences.
 - Executable leaf-command pages automatically render an `EXIT STATUS` section with status `0` for successful completion and status `1` for command-line parsing or validation failure. Root overview pages do not receive these entries merely because an application exists; group and authored topic pages do not receive them either. Authored entries replace same-numbered automatic entries or augment them, and all entries render in ascending numeric order.
+- `ENVIRONMENT` renders effective environment-variable documentation in root-to-command scope order as tagged bold variable entries. Registry snapshots keep `environmentVariables` scope-local; formatters accumulate root and group entries while traversing descendants. Nonempty scope-local entries make a group page useful, while inherited entries alone do not.
 - `EXAMPLES` renders scope-local authored examples as indented no-fill literal blocks using portable `.RS 4`/`.nf`/`.fi`/`.RE` structure. Optional explanatory prose follows its literal block as a paragraph. Multiline literal content and leading whitespace are preserved, with roff control input escaped.
 - Positionals use `ARGUMENTS`; they are not inherited across command scopes.
 - Initial positional synopsis rendering uses uppercase placeholder names, exact choice alternatives as `(one|other)`, finite repetition as `NAME{minimum,maximum}`, discretionary forms in square brackets, and trailing values as `[--] [...]` or `[--] [(one|other)]`.
@@ -236,7 +237,7 @@ Candidate strict validation rules:
 - required strings must be nonempty after trimming surrounding whitespace; original meaningful content is otherwise retained
 - exit statuses are integers from 0 through 255 and unique within one page
 - example literals are meaningful required strings and exact literal spellings are unique within one command scope; optional example descriptions must be meaningful when supplied
-- environment-variable names use portable shell syntax and are unique within the inherited effective set
+- environment-variable names use portable shell syntax (`[A-Za-z_][A-Za-z0-9_]*`) and are unique within the inherited effective set; descriptions must be meaningful
 - documented file paths are nonempty single-line strings and unique within the inherited effective set
 - manual-page references have portable page names and valid manual sections
 - URI references are absolute URIs with a scheme; no network reachability check occurs
@@ -254,13 +255,13 @@ A group page is useful when at least one of these is true:
 - the group declares inputs propagated to descendants
 - the group has a default child path
 
-Nonempty `exitStatuses` or `examples` also make a group page useful. As the remaining typed documentation fields are added, their nonempty scope-local values will become usefulness criteria as well.
+Nonempty `exitStatuses`, `examples`, or `environmentVariables` also make a group page useful. As the remaining typed documentation fields are added, their nonempty scope-local values will become usefulness criteria as well.
 
 Useful group pages are generated in addition to leaf-command pages; purely organizational groups do not receive pages. A group page uses optional `[COMMAND] [ARGS...]` synopsis forms after applicable named inputs, omits leaf-specific `ARGUMENTS` and automatic `EXIT STATUS` sections, labels its own input subsection `Group options`, and contains a `COMMANDS` section listing immediate child commands with their aliases and short descriptions. A default child path is documented as a generated description paragraph such as `Default command path: add.` Child argument contracts remain documented on the self-contained leaf pages.
 
 ## Open design questions
 
-1. What exact public types and validation rules apply to environment variables, files, references, authored pages, and additional sections?
+1. What exact public types and validation rules apply to files, references, authored pages, and additional sections?
 2. How exactly should the semantic block/inline model be represented in the public API?
 3. What exact first `man(7)` macro subset is sufficient for the semantic model and reliably parsed by Pandoc?
 

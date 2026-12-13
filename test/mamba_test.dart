@@ -107,6 +107,15 @@ void main() {
       expect(example.literal, 'tool run --fast');
       expect(example.description, 'Run quickly.');
     });
+
+    test('the public barrel exposes environment documentation metadata', () {
+      const variable = DocumentationEnvironmentVariable(
+        'RIG_TOKEN',
+        'Access token.',
+      );
+      expect(variable.name, 'RIG_TOKEN');
+      expect(variable.description, 'Access token.');
+    });
   });
 
   group('Alias exports', () {

@@ -106,6 +106,41 @@ void main() {
     );
 
     test(
+      'writes inherited environment documentation from executor metadata',
+      () async {
+        final directory = tempDirectory('mamba_manual_environment_');
+        final result = await Executor(
+          'probe',
+          'Probe tool.',
+          '1.0.0',
+          [
+            ManualCommand.preset(),
+            TestCommand(
+              'run',
+              'Run a probe.',
+              environmentVariables: const [
+                DocumentationEnvironmentVariable('PROBE_TOKEN', 'Run token.'),
+              ],
+            ),
+          ],
+          environmentVariables: const [
+            DocumentationEnvironmentVariable('PROBE_CONFIG', 'Root config.'),
+          ],
+        ).fake().execute(['manual', '--output-root', directory.path]);
+
+        expect(result, isA<MambaSuccessResult>());
+        final rootPage = File('${directory.path}/man1/probe.1')
+            .readAsStringSync();
+        final leafPage = File('${directory.path}/man1/probe-run.1')
+            .readAsStringSync();
+        expect(rootPage, contains('.SH ENVIRONMENT'));
+        expect(rootPage, contains('.B PROBE_CONFIG'));
+        expect(leafPage, contains('.B PROBE_CONFIG'));
+        expect(leafPage, contains('.B PROBE_TOKEN'));
+      },
+    );
+
+    test(
       'uses the OS-aware default manual root for an installed executable',
       () async {
         final installation = tempDirectory('mamba_manual_install_');

@@ -38,6 +38,7 @@ typedef RegistryRecord = ({
   String? longDescription,
   List<DocumentationExitStatus>? exitStatuses,
   List<DocumentationExample>? examples,
+  List<DocumentationEnvironmentVariable>? environmentVariables,
   List<RegistryCommand>? commands,
   RegistryVariadic? variadic,
   List<RegistryPositional>? positionals,
@@ -190,6 +191,7 @@ final class RegistryCommand {
     this.longDescription,
     this.exitStatuses,
     this.examples,
+    this.environmentVariables,
     this.aliases,
     this.commands,
     this.variadic,
@@ -216,6 +218,7 @@ final class RegistryCommand {
   final String? longDescription;
   final List<DocumentationExitStatus>? exitStatuses;
   final List<DocumentationExample>? examples;
+  final List<DocumentationEnvironmentVariable>? environmentVariables;
   final List<Alias>? aliases;
   final List<RegistryCommand>? commands;
   final RegistryVariadic? variadic;
@@ -526,6 +529,7 @@ final class CommandRegistry {
     this.longDescription,
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
+    List<DocumentationEnvironmentVariable>? environmentVariables,
     this.commandAliases,
     this.parent,
     this.isGroup = false,
@@ -544,6 +548,7 @@ final class CommandRegistry {
     List<AccessorListOption>? publishedAccessors,
   }) : exitStatuses = exitStatuses ?? const [],
        examples = examples ?? const [],
+       environmentVariables = environmentVariables ?? const [],
        flags = flags ?? const [],
        options = options ?? const [],
        pairedOptionGroups = pairedOptions ?? const [],
@@ -581,6 +586,9 @@ final class CommandRegistry {
 
   /// Authored invocation examples declared at this scope.
   final List<DocumentationExample> examples;
+
+  /// Authored environment-variable documentation declared at this scope.
+  final List<DocumentationEnvironmentVariable> environmentVariables;
 
   /// This command's aliases; null for the application root.
   final List<Alias>? commandAliases;
@@ -848,6 +856,7 @@ final class CommandRegistry {
     String? version,
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
+    List<DocumentationEnvironmentVariable>? environmentVariables,
     List<MandatoryPositional<Object?>>? mandatoryPositionals,
     List<DiscretionaryPositional<Object?>>? discretionaryPositionals,
     Variadic? variadic,
@@ -866,6 +875,7 @@ final class CommandRegistry {
       shortDescription,
       exitStatuses: exitStatuses,
       examples: examples,
+      environmentVariables: environmentVariables,
       flags: flags,
       options: options,
       paired: pairedOptions,
@@ -885,6 +895,7 @@ final class CommandRegistry {
       longDescription: longDescription,
       exitStatuses: exitStatuses,
       examples: examples,
+      environmentVariables: environmentVariables,
       flags: flags,
       options: options,
       pairedOptions: pairedOptions,
@@ -918,6 +929,7 @@ final class CommandRegistry {
       command.shortDescription,
       exitStatuses: command.exitStatuses,
       examples: command.examples,
+      environmentVariables: command.environmentVariables,
       flags: command.flags,
       options: command.options,
       paired: command.pairedOptions,
@@ -931,6 +943,22 @@ final class CommandRegistry {
       propagatedFlags: group?.inheritedFlags,
       propagatedOptions: group?.inheritedOptions,
     );
+    final declaredEnvironmentNames = {
+      for (final variable
+          in command.environmentVariables ??
+              const <DocumentationEnvironmentVariable>[])
+        variable.name,
+    };
+    for (CommandRegistry? scope = parent; scope != null; scope = scope.parent) {
+      final inherited = scope.environmentVariables
+          .where((variable) => declaredEnvironmentNames.contains(variable.name))
+          .firstOrNull;
+      if (inherited != null) {
+        throw MambaRegistryError(
+          'Environment variable "${inherited.name}" for command "${command.name}" redeclares documentation inherited from "${scope.name}".',
+        );
+      }
+    }
     return CommandRegistry._(
       name: command.name,
       defaultCommandPath: group?.defaultSubCommandPath,
@@ -938,6 +966,7 @@ final class CommandRegistry {
       longDescription: command.longDescription,
       exitStatuses: command.exitStatuses,
       examples: command.examples,
+      environmentVariables: command.environmentVariables,
       commandAliases: command.aliases,
       parent: parent,
       isGroup: group != null,
@@ -1266,6 +1295,9 @@ final class CommandRegistry {
       exitStatuses: registry.exitStatuses.isEmpty
           ? null
           : List.unmodifiable(registry.exitStatuses),
+      environmentVariables: registry.environmentVariables.isEmpty
+          ? null
+          : List.unmodifiable(registry.environmentVariables),
       examples: registry.examples.isEmpty
           ? null
           : List.unmodifiable(registry.examples),
@@ -1324,6 +1356,7 @@ final class CommandRegistry {
       longDescription: record.longDescription,
       exitStatuses: record.exitStatuses,
       examples: record.examples,
+      environmentVariables: record.environmentVariables,
       aliases: registry.commandAliases == null
           ? null
           : List.unmodifiable(registry.commandAliases!),
@@ -1607,6 +1640,7 @@ final class CommandRegistry {
     String description, {
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
+    List<DocumentationEnvironmentVariable>? environmentVariables,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
     List<PairedOptionsDefinition>? paired,
@@ -1659,6 +1693,26 @@ final class CommandRegistry {
       if (!exampleLiterals.add(example.literal)) {
         throw MambaRegistryError(
           'Example literal "${example.literal}" for command "$name" is documented twice.',
+        );
+      }
+    }
+    final environmentVariableNames = <String>{};
+    final portableEnvironmentName = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+    for (final variable
+        in environmentVariables ?? const <DocumentationEnvironmentVariable>[]) {
+      if (!portableEnvironmentName.hasMatch(variable.name)) {
+        throw MambaRegistryError(
+          'Environment variable name "${variable.name}" for command "$name" is not a portable shell variable name.',
+        );
+      }
+      if (variable.description.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Environment variable "${variable.name}" for command "$name" must have a description.',
+        );
+      }
+      if (!environmentVariableNames.add(variable.name)) {
+        throw MambaRegistryError(
+          'Environment variable "${variable.name}" for command "$name" is documented twice.',
         );
       }
     }
