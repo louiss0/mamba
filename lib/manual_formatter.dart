@@ -1,3 +1,4 @@
+import 'package:mamba/command.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 
@@ -19,6 +20,8 @@ abstract class ManPageFormatter {
 }
 
 typedef _AccessorLeaf = ({RegistryAccessor leaf, String path});
+
+typedef _CommandAliasScope = ({String name, List<Alias>? aliases});
 
 /// The initial traditional `man(7)` formatter.
 final class MambaManPageFormatter implements ManPageFormatter {
@@ -60,28 +63,50 @@ final class MambaManPageFormatter implements ManPageFormatter {
   List<GeneratedManualPage> _leaves(
     List<RegistryCommand>? commands,
     List<String> path,
-    String? defaultSource,
-  ) {
+    String? defaultSource, [
+    List<_CommandAliasScope> aliasScopes = const <_CommandAliasScope>[],
+  ]) {
     commands ??= const <RegistryCommand>[];
     return [
       for (final command in commands)
-        if (command.commands == null || command.commands!.isEmpty)
-          _page(
-            [...path, command.name],
-            command.shortDescription,
-            command.longDescription,
-            defaultSource,
-            positionals: command.positionals,
-            variadic: command.variadic,
-            inputScopes: command.inputScopes,
-            flags: command.flags,
-            options: command.options,
-            accessors: command.accessors,
-            optionGroups: command.optionGroups,
-            conflicts: command.conflicts,
-          )
-        else
-          ..._leaves(command.commands, [...path, command.name], defaultSource),
+        ..._leavesFor(command, path, defaultSource, aliasScopes),
+    ];
+  }
+
+  List<GeneratedManualPage> _leavesFor(
+    RegistryCommand command,
+    List<String> path,
+    String? defaultSource,
+    List<_CommandAliasScope> aliasScopes,
+  ) {
+    final currentScopes = [
+      ...aliasScopes,
+      (name: command.name, aliases: command.aliases),
+    ];
+    if (command.commands != null && command.commands!.isNotEmpty) {
+      return _leaves(
+        command.commands,
+        [...path, command.name],
+        defaultSource,
+        currentScopes,
+      );
+    }
+    return [
+      _page(
+        [...path, command.name],
+        command.shortDescription,
+        command.longDescription,
+        defaultSource,
+        positionals: command.positionals,
+        variadic: command.variadic,
+        inputScopes: command.inputScopes,
+        aliasScopes: currentScopes,
+        flags: command.flags,
+        options: command.options,
+        accessors: command.accessors,
+        optionGroups: command.optionGroups,
+        conflicts: command.conflicts,
+      ),
     ];
   }
 
@@ -93,6 +118,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<RegistryPositional>? positionals,
     RegistryVariadic? variadic,
     List<RegistryInputScope>? inputScopes,
+    List<_CommandAliasScope>? aliasScopes,
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
@@ -101,9 +127,11 @@ final class MambaManPageFormatter implements ManPageFormatter {
   }) {
     final pageName = path.join('-');
     final summary = shortDescription.split('\n').first;
-    final description = longDescription == null
-        ? shortDescription
-        : '$shortDescription\n\n$longDescription';
+    final description = [
+      shortDescription,
+      ?_aliasDescription(aliasScopes),
+      ?longDescription,
+    ].join('\n\n');
     return GeneratedManualPage(
       'man1/$pageName.1',
       '${_titleLine(pageName, defaultSource)}\n'
@@ -116,6 +144,16 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_arguments(positionals, variadic)}'
           '${_options(path, inputScopes, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, conflicts: conflicts)}',
     );
+  }
+
+  String? _aliasDescription(List<_CommandAliasScope>? scopes) {
+    final segments = [
+      for (final scope in scopes ?? const <_CommandAliasScope>[])
+        if (scope.aliases case final aliases? when aliases.isNotEmpty)
+          '${scope.name} may be spelled ${[for (final alias in aliases) '${alias.name}${alias.deprecated ? ' (deprecated)' : ''}'].join(', ')}',
+    ];
+    if (segments.isEmpty) return null;
+    return 'Aliases: ${segments.join('; ')}.';
   }
 
   String _synopsis(

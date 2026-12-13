@@ -17,6 +17,21 @@ final class _DeployCommand extends Command {
   String? run(valueOf, args) => null;
 }
 
+final class _AliasCommand extends Command {
+  new()
+    : super(
+        aliases: const [Alias('dep'), Alias('old-deploy', deprecated: true)],
+        longDescription: 'Long deployment detail.',
+      );
+
+  @override
+  String get name => 'deploy';
+  @override
+  String get shortDescription => 'Deploy a build.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
 final class _CopyCommand extends Command {
   new()
     : super(
@@ -524,6 +539,68 @@ Show the application version.
       expect(page.contents, contains('Deployment tools.\n.PP\nLong detail.'));
       expect(page.contents, isNot(contains('Legacy combined text.')));
     });
+
+    test('documents command aliases in the description', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_AliasCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.SH DESCRIPTION\n'
+          'Deploy a build.\n'
+          '.PP\n'
+          'Aliases: deploy may be spelled dep, old-deploy (deprecated).\n'
+          '.PP\n'
+          'Long deployment detail.\n',
+        ),
+      );
+    });
+
+    test(
+      'documents inherited command-path aliases without expanding spellings',
+      () {
+        final registry = CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          commands: [
+            TestGroupCommand(
+              'remote',
+              [
+                TestCommand(
+                  'add',
+                  'Add a remote.',
+                  aliases: const [
+                    Alias('a'),
+                    Alias('old-add', deprecated: true),
+                  ],
+                ),
+              ],
+              'Manage remotes.',
+              aliases: const [
+                Alias('r'),
+                Alias('old-remote', deprecated: true),
+              ],
+            ),
+          ],
+        );
+
+        final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+        expect(
+          page.contents,
+          contains(
+            'Aliases: remote may be spelled r, old-remote (deprecated); '
+            'add may be spelled a, old-add (deprecated).\n',
+          ),
+        );
+      },
+    );
 
     test('renders long descriptions as man paragraphs', () {
       final registry = CommandRegistry.create(
@@ -1191,7 +1268,7 @@ Show the application version.
         flags: [BooleanFlag('verbose')],
         options: [StringOption('config')],
         commands: [
-          _DeployCommand(),
+          _AliasCommand(),
           _CopyCommand(),
           _PackCommand(),
           _EscapedChoiceCommand(),

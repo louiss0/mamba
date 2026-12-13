@@ -37,6 +37,8 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 - Generate a root application page and leaf-command pages.
 - Generate group pages only for useful groups rather than for every intermediate scope.
 - Do not generate separate alias pages. Canonical pages mention accepted aliases, including deprecation where applicable.
+- Leaf-command pages document aliases for every segment in their command path, including inherited group-scope aliases, without expanding every accepted full command spelling. For example, a page may state that `remote` may be spelled `r` and that `add` may be spelled `a`; it does not need to enumerate `rig r a` and every other combination.
+- Alias documentation is rendered as a description paragraph after the short description and before the long description, using segment-qualified wording such as `Aliases: remote may be spelled r; add may be spelled a.`.
 
 ### Metadata API direction
 
