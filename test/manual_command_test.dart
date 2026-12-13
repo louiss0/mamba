@@ -176,6 +176,44 @@ void main() {
     );
 
     test(
+      'writes scope-local references from executor and command metadata',
+      () async {
+        final directory = tempDirectory('mamba_manual_references_');
+        final result = await Executor(
+          'probe',
+          'Probe tool.',
+          '1.0.0',
+          [
+            ManualCommand.preset(),
+            TestCommand(
+              'run',
+              'Run a probe.',
+              seeAlso: [
+                DocumentationReference.uri('https://example.com/probe-run'),
+              ],
+            ),
+          ],
+          seeAlso: [
+            DocumentationReference.manualPage(
+              'probe-config',
+              ManualSection.fileFormats,
+            ),
+          ],
+        ).fake().execute(['manual', '--output-root', directory.path]);
+
+        expect(result, isA<MambaSuccessResult>());
+        final rootPage = File('${directory.path}/man1/probe.1')
+            .readAsStringSync();
+        final leafPage = File('${directory.path}/man1/probe-run.1')
+            .readAsStringSync();
+        expect(rootPage, contains('.SH SEE ALSO'));
+        expect(rootPage, contains('.BR probe-config (5)'));
+        expect(leafPage, contains('https://example.com/probe-run'));
+        expect(leafPage, isNot(contains('probe-config')));
+      },
+    );
+
+    test(
       'uses the OS-aware default manual root for an installed executable',
       () async {
         final installation = tempDirectory('mamba_manual_install_');

@@ -780,6 +780,12 @@ void main() {
         final files = <DocumentationFile>[
           const DocumentationFile('config.yaml', 'Configuration file.'),
         ];
+        final references = <DocumentationReference>[
+          DocumentationReference.manualPage(
+            'tool-config',
+            ManualSection.fileFormats,
+          ),
+        ];
         final command = fixtures.TestCommand(
           'read',
           'Read.',
@@ -792,6 +798,7 @@ void main() {
           examples: examples,
           environmentVariables: environmentVariables,
           files: files,
+          seeAlso: references,
           conflicts: conflicts,
         );
         expect(identical(command.aliases, aliases), isTrue);
@@ -806,6 +813,7 @@ void main() {
           isTrue,
         );
         expect(identical(command.documentedFiles, files), isTrue);
+        expect(identical(command.seeAlso, references), isTrue);
         expect(identical(command.conflicts, conflicts), isTrue);
         final commands = <Command>[command];
         final group = fixtures.TestGroupCommand(

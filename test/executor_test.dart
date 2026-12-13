@@ -988,6 +988,12 @@ void main() {
       final files = <DocumentationFile>[
         const DocumentationFile('config.yaml', 'Configuration file.'),
       ];
+      final references = <DocumentationReference>[
+        DocumentationReference.manualPage(
+          'tool-config',
+          ManualSection.fileFormats,
+        ),
+      ];
       final executor = Executor(
         'tool',
         'Tool.',
@@ -997,6 +1003,7 @@ void main() {
         examples: examples,
         environmentVariables: environmentVariables,
         files: files,
+        seeAlso: references,
         flags: flags,
         options: options,
         accessors: accessors,
@@ -1013,6 +1020,7 @@ void main() {
         isTrue,
       );
       expect(identical(executor.documentedFiles, files), isTrue);
+      expect(identical(executor.seeAlso, references), isTrue);
       expect(identical(executor.defaultCommandPath, defaultPath), isTrue);
     },
   );

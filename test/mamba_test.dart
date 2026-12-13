@@ -122,6 +122,21 @@ void main() {
       expect(file.path, 'config.yaml');
       expect(file.description, 'Configuration file.');
     });
+
+    test('the public barrel exposes reference documentation metadata', () {
+      const manual = DocumentationReference.manualPage(
+        'rig-config',
+        ManualSection.fileFormats,
+      );
+      const uri = DocumentationReference.uri(
+        'https://example.com/docs',
+        label: 'Documentation',
+      );
+      expect(manual, isA<ManualPageDocumentationReference>());
+      expect((manual as ManualPageDocumentationReference).section.number, 5);
+      expect(uri, isA<UriDocumentationReference>());
+      expect((uri as UriDocumentationReference).label, 'Documentation');
+    });
   });
 
   group('Alias exports', () {

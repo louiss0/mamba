@@ -814,6 +814,150 @@ void main() {
     });
   });
 
+  group('reference documentation metadata', () {
+    test('rejects non-portable manual page reference names', () {
+      for (final name in [
+        '',
+        '   ',
+        'has space',
+        'has/slash',
+        r'has\slash',
+        '.hidden',
+      ]) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                seeAlso: [
+                  DocumentationReference.manualPage(
+                    name,
+                    ManualSection.userCommands,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: name,
+        );
+      }
+    });
+
+    test('rejects relative or whitespace-containing URI references', () {
+      for (final uri in [
+        '',
+        '   ',
+        'relative/path',
+        '//example.com/path',
+        'https://exa mple.com/path',
+      ]) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                seeAlso: [DocumentationReference.uri(uri)],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: uri,
+        );
+      }
+    });
+
+    test('rejects empty or multiline URI reference labels', () {
+      for (final label in ['', '   ', 'one\ntwo']) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [
+              TestCommand(
+                'run',
+                'Run command.',
+                seeAlso: [
+                  DocumentationReference.uri(
+                    'https://example.com/docs',
+                    label: label,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: label,
+        );
+      }
+    });
+
+    test('rejects duplicate references within one command scope', () {
+      for (final references in [
+        [
+          DocumentationReference.manualPage(
+            'rig-config',
+            ManualSection.fileFormats,
+          ),
+          DocumentationReference.manualPage(
+            'rig-config',
+            ManualSection.fileFormats,
+          ),
+        ],
+        [
+          DocumentationReference.uri('https://example.com/docs'),
+          DocumentationReference.uri(
+            'https://example.com/docs',
+            label: 'Documentation',
+          ),
+        ],
+      ]) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            commands: [TestCommand('run', 'Run command.', seeAlso: references)],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+
+    test('snapshots scope-local references without propagation', () {
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool command.',
+        seeAlso: [
+          DocumentationReference.manualPage(
+            'tool-config',
+            ManualSection.fileFormats,
+          ),
+        ],
+        commands: [
+          TestCommand(
+            'run',
+            'Run command.',
+            seeAlso: [
+              DocumentationReference.uri(
+                'https://example.com/run',
+                label: 'Run guide',
+              ),
+            ],
+          ),
+        ],
+      ).toRecord();
+
+      expect(record.seeAlso, hasLength(1));
+      expect(record.commands!.single.seeAlso, hasLength(1));
+    });
+  });
+
   group('version metadata', () {
     test('snapshots a semantic application version', () {
       final record = CommandRegistry.create(

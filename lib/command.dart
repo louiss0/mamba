@@ -4333,6 +4333,59 @@ final class DocumentationExitStatus {
   final String description;
 }
 
+/// A numbered manual-page category.
+enum ManualSection {
+  /// User commands, conventionally section 1.
+  userCommands(1),
+
+  /// File formats and conventions, conventionally section 5.
+  fileFormats(5),
+
+  /// Miscellaneous topics, conventionally section 7.
+  miscellaneous(7);
+
+  const new(this.number);
+
+  /// The numeric manual section.
+  final int number;
+}
+
+/// A typed cross-reference from reference documentation.
+sealed class DocumentationReference {
+  const new();
+
+  /// References another manual page by portable page name and section.
+  const factory manualPage(String name, ManualSection section) =
+      ManualPageDocumentationReference;
+
+  /// References an absolute URI, optionally with human-readable label text.
+  const factory uri(String uri, {String? label}) = UriDocumentationReference;
+}
+
+/// A reference to another manual page.
+final class ManualPageDocumentationReference extends DocumentationReference {
+  /// Records a manual-page reference.
+  const new(this.name, this.section);
+
+  /// The referenced portable manual page name.
+  final String name;
+
+  /// The referenced manual section.
+  final ManualSection section;
+}
+
+/// A reference to an absolute URI.
+final class UriDocumentationReference extends DocumentationReference {
+  /// Records a URI reference.
+  const new(this.uri, {this.label});
+
+  /// The absolute URI text.
+  final String uri;
+
+  /// Optional human-readable label text.
+  final String? label;
+}
+
 /// Reference documentation for one file relevant to a command.
 ///
 /// Registry creation validates that [path] is a meaningful single-line string,
@@ -4466,6 +4519,11 @@ abstract class Command {
   /// Dotted input trees available only when this command is selected.
   final List<AccessorListOption>? accessors;
 
+  /// Authored cross-references for this command scope.
+  ///
+  /// References do not propagate to descendant commands.
+  final List<DocumentationReference>? seeAlso;
+
   /// Authored file documentation for this command scope.
   ///
   /// Entries propagate to descendant command pages and cannot be redeclared by
@@ -4513,6 +4571,7 @@ abstract class Command {
     this.pairedOptions,
     this.selectedOptions,
     this.accessors,
+    this.seeAlso,
     List<DocumentationFile>? files,
     this.environmentVariables,
     this.examples,
@@ -4591,6 +4650,7 @@ abstract class GroupCommand extends Command {
     super.pairedOptions,
     super.selectedOptions,
     super.accessors,
+    super.seeAlso,
     super.files,
     super.environmentVariables,
     super.examples,

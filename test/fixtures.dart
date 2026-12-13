@@ -24,6 +24,7 @@ class TestGroupCommand extends GroupCommand {
     super.examples,
     super.environmentVariables,
     super.files,
+    super.seeAlso,
   });
 
   @override
@@ -51,6 +52,7 @@ class TestCommand extends Command {
     super.examples,
     super.environmentVariables,
     super.files,
+    super.seeAlso,
   });
 
   @override

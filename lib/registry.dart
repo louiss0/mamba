@@ -40,6 +40,7 @@ typedef RegistryRecord = ({
   List<DocumentationExample>? examples,
   List<DocumentationEnvironmentVariable>? environmentVariables,
   List<DocumentationFile>? files,
+  List<DocumentationReference>? seeAlso,
   List<RegistryCommand>? commands,
   RegistryVariadic? variadic,
   List<RegistryPositional>? positionals,
@@ -194,6 +195,7 @@ final class RegistryCommand {
     this.examples,
     this.environmentVariables,
     this.files,
+    this.seeAlso,
     this.aliases,
     this.commands,
     this.variadic,
@@ -222,6 +224,7 @@ final class RegistryCommand {
   final List<DocumentationExample>? examples;
   final List<DocumentationEnvironmentVariable>? environmentVariables;
   final List<DocumentationFile>? files;
+  final List<DocumentationReference>? seeAlso;
   final List<Alias>? aliases;
   final List<RegistryCommand>? commands;
   final RegistryVariadic? variadic;
@@ -534,6 +537,7 @@ final class CommandRegistry {
     List<DocumentationExample>? examples,
     List<DocumentationEnvironmentVariable>? environmentVariables,
     List<DocumentationFile>? files,
+    List<DocumentationReference>? seeAlso,
     this.commandAliases,
     this.parent,
     this.isGroup = false,
@@ -554,6 +558,7 @@ final class CommandRegistry {
        examples = examples ?? const [],
        environmentVariables = environmentVariables ?? const [],
        files = files ?? const [],
+       seeAlso = seeAlso ?? const [],
        flags = flags ?? const [],
        options = options ?? const [],
        pairedOptionGroups = pairedOptions ?? const [],
@@ -597,6 +602,9 @@ final class CommandRegistry {
 
   /// Authored file documentation declared at this scope.
   final List<DocumentationFile> files;
+
+  /// Authored cross-references declared at this scope.
+  final List<DocumentationReference> seeAlso;
 
   /// This command's aliases; null for the application root.
   final List<Alias>? commandAliases;
@@ -866,6 +874,7 @@ final class CommandRegistry {
     List<DocumentationExample>? examples,
     List<DocumentationEnvironmentVariable>? environmentVariables,
     List<DocumentationFile>? files,
+    List<DocumentationReference>? seeAlso,
     List<MandatoryPositional<Object?>>? mandatoryPositionals,
     List<DiscretionaryPositional<Object?>>? discretionaryPositionals,
     Variadic? variadic,
@@ -886,6 +895,7 @@ final class CommandRegistry {
       examples: examples,
       environmentVariables: environmentVariables,
       files: files,
+      seeAlso: seeAlso,
       flags: flags,
       options: options,
       paired: pairedOptions,
@@ -907,6 +917,7 @@ final class CommandRegistry {
       examples: examples,
       environmentVariables: environmentVariables,
       files: files,
+      seeAlso: seeAlso,
       flags: flags,
       options: options,
       pairedOptions: pairedOptions,
@@ -942,6 +953,7 @@ final class CommandRegistry {
       examples: command.examples,
       environmentVariables: command.environmentVariables,
       files: command.documentedFiles,
+      seeAlso: command.seeAlso,
       flags: command.flags,
       options: command.options,
       paired: command.pairedOptions,
@@ -994,6 +1006,7 @@ final class CommandRegistry {
       examples: command.examples,
       environmentVariables: command.environmentVariables,
       files: command.documentedFiles,
+      seeAlso: command.seeAlso,
       commandAliases: command.aliases,
       parent: parent,
       isGroup: group != null,
@@ -1326,6 +1339,9 @@ final class CommandRegistry {
           ? null
           : List.unmodifiable(registry.environmentVariables),
       files: registry.files.isEmpty ? null : List.unmodifiable(registry.files),
+      seeAlso: registry.seeAlso.isEmpty
+          ? null
+          : List.unmodifiable(registry.seeAlso),
       examples: registry.examples.isEmpty
           ? null
           : List.unmodifiable(registry.examples),
@@ -1386,6 +1402,7 @@ final class CommandRegistry {
       examples: record.examples,
       environmentVariables: record.environmentVariables,
       files: record.files,
+      seeAlso: record.seeAlso,
       aliases: registry.commandAliases == null
           ? null
           : List.unmodifiable(registry.commandAliases!),
@@ -1671,6 +1688,7 @@ final class CommandRegistry {
     List<DocumentationExample>? examples,
     List<DocumentationEnvironmentVariable>? environmentVariables,
     List<DocumentationFile>? files,
+    List<DocumentationReference>? seeAlso,
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
     List<PairedOptionsDefinition>? paired,
@@ -1763,6 +1781,46 @@ final class CommandRegistry {
       if (!filePaths.add(file.path)) {
         throw MambaRegistryError(
           'File "${file.path}" for command "$name" is documented twice.',
+        );
+      }
+    }
+    final portablePageName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
+    String referenceKey(DocumentationReference reference) {
+      switch (reference) {
+        case ManualPageDocumentationReference manual:
+          if (!portablePageName.hasMatch(manual.name)) {
+            throw MambaRegistryError(
+              'Manual page reference "${manual.name}" for command "$name" is not a portable page name.',
+            );
+          }
+          return 'manual:${manual.name}:${manual.section.number}';
+        case UriDocumentationReference uriReference:
+          final uri = uriReference.uri;
+          if (uri.trim().isEmpty ||
+              RegExp(r'\s').hasMatch(uri) ||
+              Uri.tryParse(uri)?.hasScheme != true) {
+            throw MambaRegistryError(
+              'URI reference "$uri" for command "$name" must be an absolute URI.',
+            );
+          }
+          final label = uriReference.label;
+          if (label != null &&
+              (label.trim().isEmpty ||
+                  label.contains('\n') ||
+                  label.contains('\r'))) {
+            throw MambaRegistryError(
+              'A URI reference label for command "$name" must be meaningful single-line text.',
+            );
+          }
+          return 'uri:$uri';
+      }
+    }
+
+    final referenceKeys = <String>{};
+    for (final reference in seeAlso ?? const <DocumentationReference>[]) {
+      if (!referenceKeys.add(referenceKey(reference))) {
+        throw MambaRegistryError(
+          'A reference for command "$name" is documented twice.',
         );
       }
     }

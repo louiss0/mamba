@@ -224,6 +224,7 @@ final class Executor {
     this.exitStatuses,
     this.examples,
     this.environmentVariables,
+    this.seeAlso,
     List<DocumentationFile>? files,
     List<AccessorListOption>? accessors,
     List<Flag<Object?>>? flags,
@@ -267,6 +268,9 @@ final class Executor {
 
   /// Authored file documentation propagated from the root.
   final List<DocumentationFile>? documentedFiles;
+
+  /// Authored cross-references for the application root page.
+  final List<DocumentationReference>? seeAlso;
 
   /// Retained root accessor declarations available at every command scope.
   final List<AccessorListOption> accessors;
@@ -457,6 +461,7 @@ final class _Execution {
         examples: executor.examples,
         environmentVariables: executor.environmentVariables,
         files: executor.documentedFiles,
+        seeAlso: executor.seeAlso,
         flags: executor.flags,
         options: executor.options,
         accessors: executor.accessors,

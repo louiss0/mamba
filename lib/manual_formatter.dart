@@ -62,6 +62,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         examples: registry.examples,
         environmentVariables: registry.environmentVariables,
         files: registry.files,
+        seeAlso: registry.seeAlso,
         positionals: registry.positionals,
         variadic: registry.variadic,
         inputScopes: registry.inputScopes,
@@ -170,6 +171,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         examples: command.examples,
         environmentVariables: effectiveDocumentation.environmentVariables,
         files: effectiveDocumentation.files,
+        seeAlso: command.seeAlso,
         flags: command.flags,
         options: command.options,
         accessors: command.accessors,
@@ -186,7 +188,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
       command.exitStatuses?.isNotEmpty == true ||
       command.examples?.isNotEmpty == true ||
       command.environmentVariables?.isNotEmpty == true ||
-      command.files?.isNotEmpty == true;
+      command.files?.isNotEmpty == true ||
+      command.seeAlso?.isNotEmpty == true;
 
   GeneratedManualPage _groupPage(
     List<String> path,
@@ -217,7 +220,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_exitStatus(command.exitStatuses)}'
           '${_environment(documentation.environmentVariables)}'
           '${_files(documentation.files)}'
-          '${_examples(command.examples)}',
+          '${_examples(command.examples)}'
+          '${_seeAlso(command.seeAlso)}',
     );
   }
 
@@ -271,6 +275,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<DocumentationExample>? examples,
     List<DocumentationEnvironmentVariable>? environmentVariables,
     List<DocumentationFile>? files,
+    List<DocumentationReference>? seeAlso,
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
@@ -298,7 +303,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_exitStatus(exitStatuses, automatic: automaticExitStatuses)}'
           '${_environment(environmentVariables)}'
           '${_files(files)}'
-          '${_examples(examples)}',
+          '${_examples(examples)}'
+          '${_seeAlso(seeAlso)}',
     );
   }
 
@@ -731,6 +737,22 @@ final class MambaManPageFormatter implements ManPageFormatter {
             '${_roffText(variable.description, lineStart: true)}',
     ];
     return '.SH ENVIRONMENT\n${rendered.join('\n')}\n';
+  }
+
+  String _seeAlso(List<DocumentationReference>? references) {
+    if (references == null || references.isEmpty) return '';
+    final entries = [
+      for (final reference in references)
+        switch (reference) {
+          ManualPageDocumentationReference manual =>
+            '.BR ${_macroText(manual.name)} (${manual.section.number})',
+          UriDocumentationReference uri => _roffText(
+            uri.label == null ? uri.uri : '${uri.label}: ${uri.uri}',
+            lineStart: true,
+          ),
+        },
+    ];
+    return '.SH SEE ALSO\n${entries.join('\n.PP\n')}\n';
   }
 
   String _files(List<DocumentationFile>? files) {

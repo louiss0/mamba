@@ -130,6 +130,9 @@ Reference documentation associating a portable shell environment-variable name w
 **File documentation**:
 Reference documentation associating a meaningful file path with the way a command uses that file. It propagates to descendant command pages, a descendant cannot redeclare an inherited path's documentation, and the documented file need not exist.
 
+**Reference documentation**:
+A typed cross-reference from one documented command scope to a related manual page or absolute URI. References do not propagate to descendant command pages and need not resolve locally.
+
 **Documentation prose**:
 Authored free-text documentation written in Mamba's lightweight markup and interpreted as semantic documentation content. It is neither raw roff nor full Markdown.
 _Avoid_: Markdown documentation

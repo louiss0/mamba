@@ -483,6 +483,7 @@ RegistryRecord _copyRegistryRecord(
     examples: record.examples,
     environmentVariables: record.environmentVariables,
     files: record.files,
+    seeAlso: record.seeAlso,
     commands: record.commands,
     variadic: record.variadic,
     positionals: record.positionals,
@@ -1165,6 +1166,85 @@ Leaf cache file.
           .firstWhere((page) => page.path == 'man1/rig-remote-add.1');
       expect(leafPage.contents, contains('.SH FILES'));
       expect(leafPage.contents, contains('.B root.yaml'));
+    });
+
+    test('renders scope-local references without propagation', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        seeAlso: [
+          DocumentationReference.manualPage(
+            'rig-config',
+            ManualSection.fileFormats,
+          ),
+        ],
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            seeAlso: [
+              DocumentationReference.uri(
+                'https://example.com/deploy',
+                label: 'Deployment guide',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final rootPage = pages.firstWhere((page) => page.path == 'man1/rig.1');
+      final leafPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-deploy.1',
+      );
+
+      expect(
+        rootPage.contents,
+        contains('''
+.SH SEE ALSO
+.BR rig-config (5)
+'''),
+      );
+      expect(rootPage.contents, isNot(contains('https://example.com/deploy')));
+      expect(
+        leafPage.contents,
+        contains('''
+.SH SEE ALSO
+Deployment guide: https://example.com/deploy
+'''),
+      );
+      expect(leafPage.contents, isNot(contains('rig-config')));
+    });
+
+    test('references make a group page useful and render after examples', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [TestCommand('add', 'Add a remote.')],
+            'Manage remotes.',
+            examples: const [
+              DocumentationExample(literal: 'rig remote add origin'),
+            ],
+            seeAlso: [
+              DocumentationReference.uri('https://example.com/remotes'),
+            ],
+          ),
+        ],
+      );
+
+      final groupPage = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-remote.1');
+
+      expect(groupPage.contents, contains('.SH SEE ALSO'));
+      expect(groupPage.contents, contains('https://example.com/remotes'));
+      expect(
+        groupPage.contents.indexOf('.SH EXAMPLES'),
+        lessThan(groupPage.contents.indexOf('.SH SEE ALSO')),
+      );
     });
 
     test('renders authored examples after exit status', () {
@@ -2005,6 +2085,12 @@ Command-line parsing or validation failed.
           DocumentationEnvironmentVariable('RIG_CONFIG', 'Configuration file.'),
         ],
         files: const [DocumentationFile('rig.yaml', 'Rig configuration file.')],
+        seeAlso: [
+          DocumentationReference.manualPage(
+            'rig-config',
+            ManualSection.fileFormats,
+          ),
+        ],
         flags: [BooleanFlag('verbose')],
         options: [StringOption('config')],
         commands: [
@@ -2026,6 +2112,12 @@ Command-line parsing or validation failed.
               DocumentationExample(
                 literal: 'rig exampled --fast',
                 description: 'Run the example quickly.',
+              ),
+            ],
+            seeAlso: [
+              DocumentationReference.manualPage(
+                'rig-config',
+                ManualSection.fileFormats,
               ),
             ],
           ),
@@ -2059,6 +2151,8 @@ Command-line parsing or validation failed.
           expect(plain, contains('RIG_CONFIG'));
           expect(plain, contains('FILES'));
           expect(plain, contains('rig.yaml'));
+          expect(plain, contains('SEE ALSO'));
+          expect(plain, contains('rig-config(5)'));
           final environmentIndex = plain.indexOf('ENVIRONMENT');
           final filesIndex = plain.indexOf('FILES');
           final examplesIndex = plain.indexOf('EXAMPLES');

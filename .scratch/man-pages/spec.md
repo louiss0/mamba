@@ -44,7 +44,7 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 
 - Manual support should be an extension of Mamba's existing declarative command model.
 - Applications supply documentation through unprefixed direct fields such as `examples`, `exitStatuses`, `environmentVariables`, `files`, `seeAlso`, and related fields rather than a nested manual-configuration object.
-- `exitStatuses`, `examples`, `environmentVariables`, and `files` are concrete direct fields; the exact field list and validation rules for the remaining documentation metadata are still open.
+- `exitStatuses`, `examples`, `environmentVariables`, `files`, and `seeAlso` are concrete direct fields; the exact field list and validation rules for the remaining documentation metadata are still open.
 - Documentation metadata is validated and retained by `CommandRegistry`, then copied into the immutable `RegistryRecord` integration snapshot so custom formatters can consume it without inspecting concrete command classes.
 - `files` remains the author-facing constructor label, but commands retain it as `documentedFiles` because `files` is a common input-handle name in command subclasses. Registry snapshots may use the shorter `files` field because records are not extended by application command classes.
 - The formatter seam follows the completion-integration model: a manual formatter receives the immutable `RegistryRecord` snapshot rather than mutable command instances or the full `CommandRegistry` structure.
@@ -125,6 +125,7 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 - `ENVIRONMENT` renders effective environment-variable documentation in root-to-command scope order as tagged bold variable entries. Registry snapshots keep `environmentVariables` scope-local; formatters accumulate root and group entries while traversing descendants. Nonempty scope-local entries make a group page useful, while inherited entries alone do not.
 - `FILES` renders effective file documentation in root-to-command scope order as tagged bold path entries. Registry snapshots keep `files` scope-local; formatters accumulate root and group entries while traversing descendants. Nonempty scope-local entries make a group page useful, while inherited entries alone do not. Documented paths are reference documentation and need not exist. Paths are roff-escaped and whitespace-containing macro arguments are quoted.
 - `EXAMPLES` renders scope-local authored examples as indented no-fill literal blocks using portable `.RS 4`/`.nf`/`.fi`/`.RE` structure. Optional explanatory prose follows its literal block as a paragraph. Multiline literal content and leading whitespace are preserved, with roff control input escaped.
+- `SEE ALSO` renders scope-local references in authored order as the final section. Manual-page references use conventional bold/roman `name(section)` forms; URI references render as plain prose, prefixed by their optional label. References do not propagate to descendants.
 - Positionals use `ARGUMENTS`; they are not inherited across command scopes.
 - Initial positional synopsis rendering uses uppercase placeholder names, exact choice alternatives as `(one|other)`, finite repetition as `NAME{minimum,maximum}`, discretionary forms in square brackets, and trailing values as `[--] [...]` or `[--] [(one|other)]`.
 - Because Mamba always accepts trailing strings after `--`, even without a `Variadic` validator, generated pages document that universal trailing form; declared validators refine its value shape and description.
@@ -242,7 +243,7 @@ Candidate strict validation rules:
 - environment-variable names use portable shell syntax (`[A-Za-z_][A-Za-z0-9_]*`) and are unique within the inherited effective set; descriptions must be meaningful
 - documented file paths are nonempty single-line strings and exact path spellings are unique within the inherited effective set; descriptions must be meaningful
 - manual-page references have portable page names and valid manual sections
-- URI references are absolute URIs with a scheme; no network reachability check occurs
+- URI references are absolute URIs with a scheme and optional meaningful single-line labels; no network reachability check occurs. Exact manual-page `(name, section)` pairs or URI spellings are unique within one command scope
 - additional section titles are nonempty single-line strings and unique within one page
 - authored page names are portable filename-safe manual page names without path separators
 - page identity collisions, including command-path hyphenation collisions, are registry errors
@@ -257,13 +258,13 @@ A group page is useful when at least one of these is true:
 - the group declares inputs propagated to descendants
 - the group has a default child path
 
-Nonempty `exitStatuses`, `examples`, `environmentVariables`, or `files` also make a group page useful. As the remaining typed documentation fields are added, their nonempty scope-local values will become usefulness criteria as well.
+Nonempty `exitStatuses`, `examples`, `environmentVariables`, `files`, or `seeAlso` also make a group page useful. As the remaining typed documentation fields are added, their nonempty scope-local values will become usefulness criteria as well.
 
 Useful group pages are generated in addition to leaf-command pages; purely organizational groups do not receive pages. A group page uses optional `[COMMAND] [ARGS...]` synopsis forms after applicable named inputs, omits leaf-specific `ARGUMENTS` and automatic `EXIT STATUS` sections, labels its own input subsection `Group options`, and contains a `COMMANDS` section listing immediate child commands with their aliases and short descriptions. A default child path is documented as a generated description paragraph such as `Default command path: add.` Child argument contracts remain documented on the self-contained leaf pages.
 
 ## Open design questions
 
-1. What exact public types and validation rules apply to references, authored pages, and additional sections?
+1. What exact public types and validation rules apply to authored pages and additional sections?
 2. How exactly should the semantic block/inline model be represented in the public API?
 3. What exact first `man(7)` macro subset is sufficient for the semantic model and reliably parsed by Pandoc?
 
