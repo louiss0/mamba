@@ -153,9 +153,25 @@ void main() {
       () {
         const section = DocumentationSection('NOTES', 'Additional note.');
         expect(section.title, 'NOTES');
-        expect(section.body, 'Additional note.');
+        expect(
+          (section as LightweightDocumentationSection).body,
+          'Additional note.',
+        );
       },
     );
+
+    test('the public barrel exposes semantic documentation content', () {
+      const section = DocumentationSection.blocks('AUTHENTICATION', [
+        DocumentationBlock.paragraph([
+          DocumentationInline.text('Use '),
+          DocumentationInline.flag('--token'),
+        ]),
+      ]);
+
+      final block = (section as BlockDocumentationSection).blocks.single;
+      final paragraph = block as ParagraphDocumentationBlock;
+      expect(paragraph.inlines.last, isA<FlagDocumentationInline>());
+    });
   });
 
   group('Alias exports', () {

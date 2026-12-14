@@ -1176,6 +1176,86 @@ void main() {
       );
     });
 
+    test('rejects invalid typed documentation content', () {
+      final invalidSections = <DocumentationSection>[
+        const DocumentationSection.blocks('NOTES', []),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.paragraph([]),
+        ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.paragraph([DocumentationInline.text(' ')]),
+        ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.paragraph([
+            DocumentationInline.command('one\ntwo'),
+          ]),
+        ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.paragraph([
+            DocumentationInline.environmentVariable('1BAD'),
+          ]),
+        ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.paragraph([
+            DocumentationInline.manualPage(
+              'bad/name',
+              ManualSection.userCommands,
+            ),
+          ]),
+        ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.paragraph([
+            DocumentationInline.hyperlink('Guide', 'not absolute'),
+          ]),
+        ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.literal(' '),
+        ]),
+      ];
+
+      for (final section in invalidSections) {
+        expect(
+          () => CommandRegistry.create(
+            'tool',
+            'Tool command.',
+            additionalSections: [section],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+          reason: section.title,
+        );
+      }
+    });
+
+    test('snapshots typed documentation blocks and inline roles', () {
+      const section = DocumentationSection.blocks('AUTHENTICATION', [
+        DocumentationBlock.paragraph([
+          DocumentationInline.text('Use '),
+          DocumentationInline.emphasis('careful '),
+          DocumentationInline.strong('--token'),
+          DocumentationInline.literal('secret'),
+          DocumentationInline.hyperlink('Guide', 'https://example.com/guide'),
+          DocumentationInline.manualPage(
+            'rig-config',
+            ManualSection.fileFormats,
+          ),
+          DocumentationInline.command('rig deploy'),
+          DocumentationInline.flag('--token'),
+          DocumentationInline.argument('TARGET'),
+          DocumentationInline.path('rig.yaml'),
+          DocumentationInline.environmentVariable('RIG_TOKEN'),
+        ]),
+        DocumentationBlock.literal('rig deploy --token secret'),
+      ]);
+
+      final record = CommandRegistry.create(
+        'tool',
+        'Tool command.',
+        additionalSections: const [section],
+      ).toRecord();
+
+      expect(identical(record.additionalSections!.single, section), isTrue);
+    });
+
     test(
       'snapshots scope-local sections in authored order without propagation',
       () {

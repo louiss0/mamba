@@ -53,7 +53,7 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 
 - Manual support should be an extension of Mamba's existing declarative command model.
 - Applications supply documentation through unprefixed direct fields such as `examples`, `exitStatuses`, `environmentVariables`, `files`, `seeAlso`, and related fields rather than a nested manual-configuration object.
-- `exitStatuses`, `examples`, `environmentVariables`, `files`, `seeAlso`, `additionalSections`, and root-level `authoredPages` are concrete direct fields; the exact representation of typed semantic documentation blocks and inlines remains open.
+- `exitStatuses`, `examples`, `environmentVariables`, `files`, `seeAlso`, `additionalSections`, and root-level `authoredPages` are concrete direct fields. Typed additional-section content uses the sealed `DocumentationBlock` and `DocumentationInline` hierarchies.
 - Documentation metadata is validated and retained by `CommandRegistry`, then copied into the immutable `RegistryRecord` integration snapshot so custom formatters can consume it without inspecting concrete command classes.
 - `files` remains the author-facing constructor label, but commands retain it as `documentedFiles` because `files` is a common input-handle name in command subclasses. Registry snapshots may use the shorter `files` field because records are not extended by application command classes.
 - The formatter seam follows the completion-integration model: a manual formatter receives the immutable `RegistryRecord` snapshot rather than mutable command instances or the full `CommandRegistry` structure.
@@ -61,7 +61,7 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 ### Metadata types and validation
 
 - Documentation metadata uses typed direct fields, not plain string lists and not a nested manual-configuration object.
-- Public entry types include `DocumentationExample`, `DocumentationExitStatus`, `DocumentationEnvironmentVariable`, `DocumentationFile`, `DocumentationReference`, `DocumentationSection`, and root-level `AuthoredManualPage`.
+- Public entry types include `DocumentationExample`, `DocumentationExitStatus`, `DocumentationEnvironmentVariable`, `DocumentationFile`, `DocumentationReference`, `DocumentationSection`, typed `DocumentationBlock` and `DocumentationInline` content, and root-level `AuthoredManualPage`.
 - The `Documentation...` naming reflects that the metadata is semantic documentation rather than `man(7)`-specific output configuration.
 - Structural metadata is strict: invalid names, empty required text, duplicates, malformed references, and colliding page identities are registry errors.
 - Lightweight prose markup remains forgiving: ambiguous or unclosed inline markup degrades to plain text rather than failing registry creation or generation.
@@ -69,8 +69,8 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 - Redeclaring an inherited environment-variable name or documented file path in a descendant scope is a registry error rather than an override; descendants must not duplicate inherited documentation entries.
 - Executable command pages automatically document exit status `0` for successful completion and `1` for command-line parse/validation failure. Authors may replace either automatic entry by documenting the same status, or augment them with application-specific statuses. `EXIT STATUS` entries render in ascending numeric status order. Authored entries apply only to the scope where they are declared, so root, useful group, and leaf pages can each carry their own entries; only executable leaf pages receive the automatic entries.
 - Typed semantic inline nodes are leaf-only initially; semantic roles do not nest inside one another.
-- Semantic inline roles use a sealed class hierarchy with one precise type per role, so values carry only the data meaningful for that role and custom formatters can exhaustively pattern-match the closed vocabulary.
-- Typed list items may contain multiple documentation blocks and nested lists, even though lightweight string markup supports only flat lists.
+- Semantic inline roles use a sealed class hierarchy with one precise type per role, so values carry only the data meaningful for that role and custom formatters can exhaustively pattern-match the closed vocabulary. The initial roles are plain text, emphasis, strong text, inline literal, hyperlink, manual-page reference, command invocation, flag, argument placeholder, path, and environment variable.
+- Typed documentation blocks also use a sealed hierarchy. The first implemented blocks are paragraphs containing ordered inlines and literal blocks preserving multiline text. Typed list blocks remain a later slice; their items should be able to contain multiple documentation blocks and nested lists, even though lightweight string markup supports only flat lists.
 - Documented files need not exist, environment variables need not be set, hyperlinks need not be reachable, and manual references may point outside the application.
 
 ### Optional command factory
@@ -116,8 +116,8 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 
 - Documentation uses a semantic block/inline representation rather than target-specific markup.
 - Authoring is hybrid: ordinary prose is written as lightweight markup strings, while advanced sections may use typed semantic documentation blocks and inlines.
-- Initial lightweight markup supports paragraphs, flat bullet and numbered lists, indented or fenced literal blocks (fence info strings are ignored), `*emphasis*`, `**strong**`, `` `literal` ``, and `[label](uri)` hyperlinks. The first implementation interprets this markup in `DocumentationSection` bodies: emphasis, strong text, and inline literals use portable font escapes; hyperlinks degrade to `label <uri>` prose; ambiguous or unsupported inline markup remains plain text. Other generated prose fields remain plain escaped prose until the semantic documentation model is generalized.
-- The semantic inline model includes CLI-specific roles from the start: command, flag, argument placeholder, path, and environment variable. String markup does not need syntax for every role initially; generated content and typed blocks can use them.
+- Initial lightweight markup supports paragraphs, flat bullet and numbered lists, indented or fenced literal blocks (fence info strings are ignored), `*emphasis*`, `**strong**`, `` `literal` ``, and `[label](uri)` hyperlinks. `DocumentationSection(title, body)` remains the forgiving lightweight-prose constructor. Emphasis, strong text, and inline literals use portable font escapes; hyperlinks degrade to `label <uri>` prose; ambiguous or unsupported inline markup remains plain text. Other generated prose fields remain plain escaped prose until the semantic documentation model is generalized.
+- `DocumentationSection.blocks(title, blocks)` is the precise typed constructor for advanced content. Semantic paragraphs concatenate ordered inline nodes exactly—separating whitespace belongs in neighboring plain-text roles—and literal blocks use the same indented no-fill rendering as example literals. The semantic inline model includes CLI-specific roles from the start: command, flag, argument placeholder, path, and environment variable. String markup does not need syntax for every role; generated content and typed blocks can use them.
 - Tables are deferred. The model should not prevent a future table block, but tables are not promised or implemented initially.
 - Unsupported or ambiguous inline markup degrades to plain text rather than failing generation.
 
@@ -235,11 +235,16 @@ DocumentationSection(
   'Use `--token` or the `RIG_TOKEN` environment variable.',
 )
 
-// Typed documentation blocks remain a later semantic-model slice:
-DocumentationSection.blocks(
-  'AUTHENTICATION',
-  [/* typed documentation blocks */],
-)
+DocumentationSection.blocks('AUTHENTICATION', [
+  DocumentationBlock.paragraph([
+    DocumentationInline.text('Use '),
+    DocumentationInline.flag('--token'),
+    DocumentationInline.text(' or '),
+    DocumentationInline.environmentVariable('RIG_TOKEN'),
+    DocumentationInline.text('.'),
+  ]),
+  DocumentationBlock.literal('rig deploy --token secret'),
+])
 ```
 
 `ManualSection` initially represents user commands (1), file formats (5), and miscellaneous topics (7).
@@ -255,7 +260,8 @@ Implemented strict validation rules:
 - documented file paths are nonempty single-line strings and exact path spellings are unique within the inherited effective set; descriptions must be meaningful
 - manual-page references have portable page names and valid manual sections
 - URI references are absolute URIs with a scheme and optional meaningful single-line labels; no network reachability check occurs. Exact manual-page `(name, section)` pairs or URI spellings are unique within one command scope
-- additional section titles are meaningful single-line strings and exact title spellings are unique within one page; titles duplicating generated top-level page headings are reserved regardless of letter case or surrounding whitespace, line-breaking control whitespace is rejected, and section bodies must be meaningful lightweight markup
+- additional section titles are meaningful single-line strings and exact title spellings are unique within one page; titles duplicating generated top-level page headings are reserved regardless of letter case or surrounding whitespace, line-breaking control whitespace is rejected, lightweight section bodies must be meaningful lightweight markup, and typed sections must contain at least one block
+- typed paragraphs must contain inline content; inline text roles must be meaningful single-line strings; hyperlink URIs must be absolute and whitespace-free; manual-page inline names must be portable page names; environment-variable inline names must use portable shell syntax; and typed literal blocks must be meaningful
 - authored page names are portable filename-safe manual page names without path separators
 - page identity collisions, including command-path hyphenation collisions, are registry errors
 - redeclaring inherited environment-variable names or exact documented file path spellings in a descendant is a registry error
@@ -275,9 +281,10 @@ Useful group pages are generated in addition to leaf-command pages; purely organ
 
 ## Open design questions
 
-1. How exactly should the semantic block/inline model be represented in the public API, and which existing prose fields should adopt it?
-2. What exact first `man(7)` macro subset is sufficient for the semantic model and reliably parsed by Pandoc?
+1. Which existing prose fields should adopt typed blocks or inline roles, and how should authors migrate without losing the forgiving lightweight-prose path?
+2. What exact typed list block representation best supports multiple blocks per item and nested lists while remaining portable across `man(7)` and `mdoc(7)`?
+3. What exact first `mdoc(7)` adapter subset is sufficient for the semantic model?
 
 ## Next design step
 
-Design the typed semantic documentation block/inline API and decide which existing prose fields adopt it first.
+Design typed list blocks and decide which existing prose fields adopt semantic inline roles first.

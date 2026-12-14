@@ -353,6 +353,26 @@ void main() {
     expect(page.seeAlso, isNull);
   });
 
+  test('retains semantic documentation blocks and inline roles', () {
+    const section = DocumentationSection.blocks('AUTHENTICATION', [
+      DocumentationBlock.paragraph([
+        DocumentationInline.text('Use '),
+        DocumentationInline.strong('--token'),
+        DocumentationInline.hyperlink('Guide', 'https://example.com/guide'),
+      ]),
+      DocumentationBlock.literal('rig deploy --token secret'),
+    ]);
+
+    final typed = section as BlockDocumentationSection;
+    expect(typed.title, 'AUTHENTICATION');
+    expect(typed.blocks, hasLength(2));
+    final paragraph = typed.blocks.first as ParagraphDocumentationBlock;
+    expect(paragraph.inlines.first, isA<TextDocumentationInline>());
+    expect(paragraph.inlines[1], isA<StrongDocumentationInline>());
+    expect(paragraph.inlines.last, isA<HyperlinkDocumentationInline>());
+    expect(typed.blocks.last, isA<LiteralDocumentationBlock>());
+  });
+
   group('Numeric positionals', () {
     test('all scalar presence forms share conversion and omission rules', () {
       final requiredInt = IntPositional.required(

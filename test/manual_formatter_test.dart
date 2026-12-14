@@ -1570,6 +1570,71 @@ literal indented text
       },
     );
 
+    test('renders typed semantic blocks and inline roles', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection.blocks('AUTHENTICATION', [
+                DocumentationBlock.paragraph([
+                  DocumentationInline.text('Use '),
+                  DocumentationInline.flag('--token'),
+                  DocumentationInline.text(' with '),
+                  DocumentationInline.environmentVariable('RIG_TOKEN'),
+                  DocumentationInline.text(' and see '),
+                  DocumentationInline.manualPage(
+                    'rig-config',
+                    ManualSection.fileFormats,
+                  ),
+                  DocumentationInline.text('. Read '),
+                  DocumentationInline.path('rig.yaml'),
+                  DocumentationInline.text(' before running '),
+                  DocumentationInline.command('rig deploy'),
+                  DocumentationInline.text(' with '),
+                  DocumentationInline.argument('TARGET'),
+                  DocumentationInline.text('. Use '),
+                  DocumentationInline.emphasis('caution'),
+                  DocumentationInline.text(' and '),
+                  DocumentationInline.strong('never'),
+                  DocumentationInline.text(' expose '),
+                  DocumentationInline.literal('secret'),
+                  DocumentationInline.text('; read the '),
+                  DocumentationInline.hyperlink(
+                    'deployment guide',
+                    'https://example.com/deploy',
+                  ),
+                  DocumentationInline.text('.'),
+                ]),
+                DocumentationBlock.literal('rig deploy --token secret'),
+              ]),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains(r'''
+.SH AUTHENTICATION
+Use \fB--token\fR with \fBRIG_TOKEN\fR and see \fBrig-config\fR(5). Read \fIrig.yaml\fR before running \fBrig deploy\fR with \fITARGET\fR. Use \fIcaution\fR and \fBnever\fR expose \f(CRsecret\fR; read the deployment guide <https://example.com/deploy>.
+.PP
+.RS 4
+.nf
+rig deploy --token secret
+.fi
+.RE
+'''),
+      );
+    });
+
     test('separates adjacent bullet and numbered lists', () {
       final registry = CommandRegistry.create(
         'rig',
@@ -2677,6 +2742,15 @@ Command-line parsing or validation failed.
                     'rig exampled --token secret\n'
                     '```',
               ),
+              DocumentationSection.blocks('TYPED SEMANTICS', [
+                DocumentationBlock.paragraph([
+                  DocumentationInline.text('Use '),
+                  DocumentationInline.flag('--token'),
+                  DocumentationInline.text(' with '),
+                  DocumentationInline.environmentVariable('RIG_TOKEN'),
+                  DocumentationInline.text('.'),
+                ]),
+              ]),
             ],
           ),
         ],
@@ -2717,6 +2791,8 @@ Command-line parsing or validation failed.
           expect(plain, contains('rig-config(5)'));
           expect(plain, contains('AUTHENTICATION'));
           expect(plain, contains('carefully'));
+          expect(plain, contains('TYPED SEMANTICS'));
+          expect(plain, contains('RIG_TOKEN'));
           final environmentIndex = plain.indexOf('ENVIRONMENT');
           final filesIndex = plain.indexOf('FILES');
           final examplesIndex = plain.indexOf('EXAMPLES');

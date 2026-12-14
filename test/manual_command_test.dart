@@ -249,6 +249,34 @@ void main() {
       },
     );
 
+    test('writes typed semantic documentation sections', () async {
+      final directory = tempDirectory('mamba_manual_semantic_');
+      final result = await Executor('probe', 'Probe tool.', '1.0.0', [
+        ManualCommand.preset(),
+        TestCommand(
+          'run',
+          'Run a probe.',
+          additionalSections: const [
+            DocumentationSection.blocks('AUTHENTICATION', [
+              DocumentationBlock.paragraph([
+                DocumentationInline.text('Use '),
+                DocumentationInline.flag('--token'),
+                DocumentationInline.text(' or '),
+                DocumentationInline.environmentVariable('PROBE_TOKEN'),
+                DocumentationInline.text('.'),
+              ]),
+            ]),
+          ],
+        ),
+      ]).fake().execute(['manual', '--output-root', directory.path]);
+
+      expect(result, isA<MambaSuccessResult>());
+      final page = File('${directory.path}/man1/probe-run.1')
+          .readAsStringSync();
+      expect(page, contains('.SH AUTHENTICATION'));
+      expect(page, contains(r'Use \fB--token\fR or \fBPROBE_TOKEN\fR.'));
+    });
+
     test('writes authored non-command manual pages', () async {
       final directory = tempDirectory('mamba_manual_authored_');
       final result = await Executor(
@@ -262,7 +290,13 @@ void main() {
             section: ManualSection.fileFormats,
             shortDescription: 'Probe configuration format.',
             additionalSections: [
-              DocumentationSection('SCHEMA', 'Use **strict** YAML.'),
+              DocumentationSection.blocks('SCHEMA', [
+                DocumentationBlock.paragraph([
+                  DocumentationInline.text('Use '),
+                  DocumentationInline.strong('strict'),
+                  DocumentationInline.text(' YAML.'),
+                ]),
+              ]),
             ],
           ),
         ],
@@ -278,6 +312,7 @@ void main() {
         contains('probe-config \\- Probe configuration format.'),
       );
       expect(contents, contains('.SH SCHEMA'));
+      expect(contents, contains(r'Use \fBstrict\fR YAML.'));
       expect(contents, isNot(contains('.SH SYNOPSIS')));
     });
 

@@ -4437,26 +4437,236 @@ final class DocumentationExample {
   final String? description;
 }
 
+/// A meaning-bearing region within semantic documentation content.
+///
+/// Inline roles are leaf values: they do not nest inside one another. Registry
+/// creation validates their text as meaningful single-line content unless a
+/// role documents a more precise contract.
+sealed class DocumentationInline {
+  const new();
+
+  /// Plain prose text.
+  const factory text(String text) = TextDocumentationInline;
+
+  /// Emphasized prose text.
+  const factory emphasis(String text) = EmphasisDocumentationInline;
+
+  /// Strongly emphasized prose text.
+  const factory strong(String text) = StrongDocumentationInline;
+
+  /// Inline literal text such as a value or fragment of syntax.
+  const factory literal(String text) = LiteralDocumentationInline;
+
+  /// A hyperlink with plain-text label and absolute URI target.
+  const factory hyperlink(String label, String uri) =
+      HyperlinkDocumentationInline;
+
+  /// A reference to another manual page.
+  const factory manualPage(String name, ManualSection section) =
+      ManualPageDocumentationInline;
+
+  /// A command or command-path spelling.
+  const factory command(String name) = CommandDocumentationInline;
+
+  /// A command-line flag or option spelling.
+  const factory flag(String spelling) = FlagDocumentationInline;
+
+  /// An argument placeholder.
+  const factory argument(String placeholder) = ArgumentDocumentationInline;
+
+  /// A filesystem path.
+  const factory path(String path) = PathDocumentationInline;
+
+  /// A shell environment-variable name.
+  const factory environmentVariable(String name) =
+      EnvironmentVariableDocumentationInline;
+}
+
+/// Plain prose text.
+final class TextDocumentationInline extends DocumentationInline {
+  /// Records plain prose text.
+  const new(this.text);
+
+  /// The prose text.
+  final String text;
+}
+
+/// Emphasized prose text.
+final class EmphasisDocumentationInline extends DocumentationInline {
+  /// Records emphasized prose text.
+  const new(this.text);
+
+  /// The emphasized text.
+  final String text;
+}
+
+/// Strongly emphasized prose text.
+final class StrongDocumentationInline extends DocumentationInline {
+  /// Records strongly emphasized prose text.
+  const new(this.text);
+
+  /// The strongly emphasized text.
+  final String text;
+}
+
+/// Inline literal text.
+final class LiteralDocumentationInline extends DocumentationInline {
+  /// Records inline literal text.
+  const new(this.text);
+
+  /// The literal text.
+  final String text;
+}
+
+/// A hyperlink with plain-text label and absolute URI target.
+final class HyperlinkDocumentationInline extends DocumentationInline {
+  /// Records a hyperlink.
+  const new(this.label, this.uri);
+
+  /// The human-readable label.
+  final String label;
+
+  /// The absolute URI target.
+  final String uri;
+}
+
+/// An inline reference to another manual page.
+final class ManualPageDocumentationInline extends DocumentationInline {
+  /// Records a manual-page reference.
+  const new(this.name, this.section);
+
+  /// The referenced portable manual page name.
+  final String name;
+
+  /// The referenced manual section.
+  final ManualSection section;
+}
+
+/// A command or command-path spelling.
+final class CommandDocumentationInline extends DocumentationInline {
+  /// Records a command spelling.
+  const new(this.name);
+
+  /// The command or command-path spelling.
+  final String name;
+}
+
+/// A command-line flag or option spelling.
+final class FlagDocumentationInline extends DocumentationInline {
+  /// Records a flag or option spelling.
+  const new(this.spelling);
+
+  /// The flag or option spelling.
+  final String spelling;
+}
+
+/// An argument placeholder.
+final class ArgumentDocumentationInline extends DocumentationInline {
+  /// Records an argument placeholder.
+  const new(this.placeholder);
+
+  /// The argument placeholder.
+  final String placeholder;
+}
+
+/// A filesystem path.
+final class PathDocumentationInline extends DocumentationInline {
+  /// Records a filesystem path.
+  const new(this.path);
+
+  /// The filesystem path.
+  final String path;
+}
+
+/// A shell environment-variable name.
+final class EnvironmentVariableDocumentationInline extends DocumentationInline {
+  /// Records an environment-variable name.
+  const new(this.name);
+
+  /// The environment-variable name.
+  final String name;
+}
+
+/// A vertical unit of semantic documentation content.
+sealed class DocumentationBlock {
+  const new();
+
+  /// A paragraph composed of inline content.
+  ///
+  /// Inline roles concatenate exactly; include separating whitespace in
+  /// neighboring plain-text roles where prose requires it.
+  const factory paragraph(List<DocumentationInline> inlines) =
+      ParagraphDocumentationBlock;
+
+  /// A preformatted literal block.
+  const factory literal(String literal) = LiteralDocumentationBlock;
+}
+
+/// A paragraph composed of inline content.
+final class ParagraphDocumentationBlock extends DocumentationBlock {
+  /// Records a paragraph.
+  const new(this.inlines);
+
+  /// The paragraph's inline content in authored order.
+  final List<DocumentationInline> inlines;
+}
+
+/// A preformatted literal block.
+final class LiteralDocumentationBlock extends DocumentationBlock {
+  /// Records a literal block.
+  const new(this.literal);
+
+  /// The literal content, including meaningful line breaks.
+  final String literal;
+}
+
 /// An authored additional page section.
 ///
+/// Use the lightweight-string constructor for ordinary prose markup or
+/// [DocumentationSection.blocks] when content needs typed semantic roles.
 /// Registry creation validates that [title] is meaningful single-line text,
-/// that [body] is meaningful lightweight documentation markup, and that titles
-/// are unique within one command scope. Titles duplicating generated sections
-/// such as `OPTIONS` or `SEE ALSO` are reserved. Additional sections are
-/// scope-local and do not propagate to descendant command pages.
-///
-/// The lightweight markup supports paragraphs, flat bullet and numbered lists,
-/// indented or fenced literal blocks, `*emphasis*`, `**strong**`, `` `literal` ``,
-/// and `[label](uri)` hyperlinks. Ambiguous markup degrades to plain text.
-final class DocumentationSection {
-  /// Records one additional section in authored order.
-  const new(this.title, this.body);
+/// that the body is meaningful, and that titles are unique within one command
+/// scope. Titles duplicating generated sections such as `OPTIONS` or
+/// `SEE ALSO` are reserved. Additional sections are scope-local and do not
+/// propagate to descendant command pages.
+sealed class DocumentationSection {
+  const new _();
+
+  /// Records one lightweight-markup section in authored order.
+  const factory(String title, String body) = LightweightDocumentationSection;
+
+  /// Records one typed semantic-content section in authored order.
+  const factory blocks(String title, List<DocumentationBlock> blocks) =
+      BlockDocumentationSection;
 
   /// The section heading rendered in the manual page.
+  String get title;
+}
+
+/// An additional page section authored as lightweight markup.
+final class LightweightDocumentationSection extends DocumentationSection {
+  /// Records one lightweight-markup section.
+  const new(this.title, this.body) : super._();
+
+  /// The section heading rendered in the manual page.
+  @override
   final String title;
 
   /// Lightweight documentation markup for the section body.
   final String body;
+}
+
+/// An additional page section authored as typed semantic content.
+final class BlockDocumentationSection extends DocumentationSection {
+  /// Records one typed semantic-content section.
+  const new(this.title, this.blocks) : super._();
+
+  /// The section heading rendered in the manual page.
+  @override
+  final String title;
+
+  /// The section's semantic blocks in authored order.
+  final List<DocumentationBlock> blocks;
 }
 
 /// A manual page supplied directly by an application.

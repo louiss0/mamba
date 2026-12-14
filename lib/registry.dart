@@ -1850,6 +1850,77 @@ final class CommandRegistry {
       (rune) =>
           const {0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029}.contains(rune),
     );
+    void requireInlineText(String value, String role) {
+      if (value.trim().isEmpty || hasControlLineWhitespace(value)) {
+        throw MambaRegistryError(
+          'A $role inline for $owner must be meaningful single-line text.',
+        );
+      }
+    }
+
+    void validateInline(DocumentationInline inline) {
+      switch (inline) {
+        case TextDocumentationInline text:
+          requireInlineText(text.text, 'text');
+        case EmphasisDocumentationInline emphasis:
+          requireInlineText(emphasis.text, 'emphasis');
+        case StrongDocumentationInline strong:
+          requireInlineText(strong.text, 'strong');
+        case LiteralDocumentationInline literal:
+          requireInlineText(literal.text, 'literal');
+        case HyperlinkDocumentationInline hyperlink:
+          requireInlineText(hyperlink.label, 'hyperlink label');
+          final uri = hyperlink.uri;
+          if (uri.isEmpty ||
+              RegExp(r'\s').hasMatch(uri) ||
+              Uri.tryParse(uri)?.hasScheme != true) {
+            throw MambaRegistryError(
+              'A hyperlink URI for $owner must be an absolute URI.',
+            );
+          }
+        case ManualPageDocumentationInline manual:
+          if (!_portablePageName.hasMatch(manual.name)) {
+            throw MambaRegistryError(
+              'A manual page inline for $owner must use a portable page name.',
+            );
+          }
+        case CommandDocumentationInline command:
+          requireInlineText(command.name, 'command');
+        case FlagDocumentationInline flag:
+          requireInlineText(flag.spelling, 'flag');
+        case ArgumentDocumentationInline argument:
+          requireInlineText(argument.placeholder, 'argument');
+        case PathDocumentationInline path:
+          requireInlineText(path.path, 'path');
+        case EnvironmentVariableDocumentationInline variable:
+          if (!portableEnvironmentName.hasMatch(variable.name)) {
+            throw MambaRegistryError(
+              'An environment variable inline for $owner must use a portable shell variable name.',
+            );
+          }
+      }
+    }
+
+    void validateBlock(DocumentationBlock block) {
+      switch (block) {
+        case ParagraphDocumentationBlock paragraph:
+          if (paragraph.inlines.isEmpty) {
+            throw MambaRegistryError(
+              'A documentation paragraph for $owner must contain inline content.',
+            );
+          }
+          for (final inline in paragraph.inlines) {
+            validateInline(inline);
+          }
+        case LiteralDocumentationBlock literal:
+          if (literal.literal.trim().isEmpty) {
+            throw MambaRegistryError(
+              'A documentation literal block for $owner must be meaningful.',
+            );
+          }
+      }
+    }
+
     final sectionTitles = <String>{};
     for (final section
         in additionalSections ?? const <DocumentationSection>[]) {
@@ -1866,10 +1937,22 @@ final class CommandRegistry {
           'Additional section "${section.title}" for $owner duplicates a generated manual section.',
         );
       }
-      if (section.body.trim().isEmpty) {
-        throw MambaRegistryError(
-          'Additional section "${section.title}" for $owner must have a meaningful body.',
-        );
+      switch (section) {
+        case LightweightDocumentationSection lightweight:
+          if (lightweight.body.trim().isEmpty) {
+            throw MambaRegistryError(
+              'Additional section "${section.title}" for $owner must have a meaningful body.',
+            );
+          }
+        case BlockDocumentationSection typed:
+          if (typed.blocks.isEmpty) {
+            throw MambaRegistryError(
+              'Additional section "${section.title}" for $owner must contain at least one documentation block.',
+            );
+          }
+          for (final block in typed.blocks) {
+            validateBlock(block);
+          }
       }
       if (!sectionTitles.add(section.title)) {
         throw MambaRegistryError(

@@ -775,10 +775,48 @@ final class MambaManPageFormatter implements ManPageFormatter {
     if (sections == null || sections.isEmpty) return '';
     final rendered = [
       for (final section in sections)
-        '.SH ${_macroText(section.title)}\n${_lightweightMarkup(section.body)}',
+        '.SH ${_macroText(section.title)}\n${switch (section) {
+          LightweightDocumentationSection lightweight => _lightweightMarkup(lightweight.body),
+          BlockDocumentationSection typed => _semanticBlocks(typed.blocks),
+        }}',
     ];
     return '${rendered.join('\n')}\n';
   }
+
+  String _semanticBlocks(List<DocumentationBlock> blocks) {
+    final rendered = [
+      for (final block in blocks)
+        switch (block) {
+          ParagraphDocumentationBlock paragraph => _protectRoffLineStarts(
+            paragraph.inlines.map(_semanticInline).join(),
+          ),
+          LiteralDocumentationBlock literal => _literalBlock(literal.literal),
+        },
+    ];
+    return rendered.join('\n.PP\n');
+  }
+
+  String _semanticInline(DocumentationInline inline) => switch (inline) {
+    TextDocumentationInline text => _escapeRoff(text.text),
+    EmphasisDocumentationInline emphasis =>
+      '\\fI${_escapeRoff(emphasis.text)}\\fR',
+    StrongDocumentationInline strong => '\\fB${_escapeRoff(strong.text)}\\fR',
+    LiteralDocumentationInline literal =>
+      '\\f(CR${_escapeRoff(literal.text)}\\fR',
+    HyperlinkDocumentationInline hyperlink => _escapeRoff(
+      '${hyperlink.label} <${hyperlink.uri}>',
+    ),
+    ManualPageDocumentationInline manual =>
+      '\\fB${_escapeRoff(manual.name)}\\fR(${manual.section.number})',
+    CommandDocumentationInline command =>
+      '\\fB${_escapeRoff(command.name)}\\fR',
+    FlagDocumentationInline flag => '\\fB${_escapeRoff(flag.spelling)}\\fR',
+    ArgumentDocumentationInline argument =>
+      '\\fI${_escapeRoff(argument.placeholder)}\\fR',
+    PathDocumentationInline path => '\\fI${_escapeRoff(path.path)}\\fR',
+    EnvironmentVariableDocumentationInline variable =>
+      '\\fB${_escapeRoff(variable.name)}\\fR',
+  };
 
   String _lightweightMarkup(String source) {
     final lines = source
