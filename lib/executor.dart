@@ -256,7 +256,11 @@ final class Executor {
   final String shortDescription;
   final String _version;
 
-  /// Detailed application help, or `null` for no extended description.
+  /// Detailed application help and root manual-description prose, or `null`
+  /// for no extended description.
+  ///
+  /// Manual pages interpret lightweight documentation markup in this text;
+  /// see [DocumentationSection] for the markup vocabulary.
   final String? longDescription;
 
   /// Authored exit-status documentation for the application root page.

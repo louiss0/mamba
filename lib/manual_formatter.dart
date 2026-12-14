@@ -205,12 +205,14 @@ final class MambaManPageFormatter implements ManPageFormatter {
   ) {
     final pageName = path.join('-');
     final summary = command.shortDescription.split('\n').first;
-    final description = [
+    final description = _description(
       command.shortDescription,
-      ?_aliasDescription(aliasScopes),
-      ?_defaultPathDescription(command.defaultCommandPath),
-      ?command.longDescription,
-    ].join('\n\n');
+      aliasDescription: _aliasDescription(aliasScopes),
+      defaultPathDescription: _defaultPathDescription(
+        command.defaultCommandPath,
+      ),
+      longDescription: command.longDescription,
+    );
     return GeneratedManualPage(
       'man1/$pageName.1',
       '${_titleLine(pageName, defaultSource)}\n'
@@ -219,7 +221,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '.SH SYNOPSIS\n'
           '${_groupSynopsis(path, command)}\n'
           '.SH DESCRIPTION\n'
-          '${_paragraphs(description)}\n'
+          '$description\n'
           '${_childCommands(command.commands)}'
           '${_options(path, command.inputScopes, groupPage: true, flags: command.flags, options: command.options, accessors: command.accessors, optionGroups: command.optionGroups, conflicts: command.conflicts)}'
           '${_exitStatus(command.exitStatuses)}'
@@ -272,17 +274,17 @@ final class MambaManPageFormatter implements ManPageFormatter {
     String? defaultSource,
   ) {
     final section = page.section.number;
-    final description = [
+    final description = _description(
       page.shortDescription,
-      ?page.longDescription,
-    ].join('\n\n');
+      longDescription: page.longDescription,
+    );
     return GeneratedManualPage(
       'man$section/${page.name}.$section',
       '${_titleLine(page.name, defaultSource, section: section)}\n'
           '.SH NAME\n'
           '${page.name} \\- ${_roffText(page.shortDescription.split('\n').first, lineStart: false)}\n'
           '.SH DESCRIPTION\n'
-          '${_paragraphs(description)}\n'
+          '$description\n'
           '${_environment(page.environmentVariables)}'
           '${_files(page.files)}'
           '${_examples(page.examples)}'
@@ -315,11 +317,11 @@ final class MambaManPageFormatter implements ManPageFormatter {
   }) {
     final pageName = path.join('-');
     final summary = shortDescription.split('\n').first;
-    final description = [
+    final description = _description(
       shortDescription,
-      ?_aliasDescription(aliasScopes),
-      ?longDescription,
-    ].join('\n\n');
+      aliasDescription: _aliasDescription(aliasScopes),
+      longDescription: longDescription,
+    );
     return GeneratedManualPage(
       'man1/$pageName.1',
       '${_titleLine(pageName, defaultSource)}\n'
@@ -328,7 +330,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '.SH SYNOPSIS\n'
           '${_synopsis(path, positionals, variadic, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, inputScopes: inputScopes)}\n'
           '.SH DESCRIPTION\n'
-          '${_paragraphs(description)}\n'
+          '$description\n'
           '${_arguments(positionals, variadic)}'
           '${_options(path, inputScopes, flags: flags, options: options, accessors: accessors, optionGroups: optionGroups, conflicts: conflicts)}'
           '${_exitStatus(exitStatuses, automatic: automaticExitStatuses)}'
@@ -338,6 +340,23 @@ final class MambaManPageFormatter implements ManPageFormatter {
           '${_additionalSections(additionalSections)}'
           '${_seeAlso(seeAlso)}',
     );
+  }
+
+  String _description(
+    String shortDescription, {
+    String? aliasDescription,
+    String? defaultPathDescription,
+    String? longDescription,
+  }) {
+    final plain = [
+      shortDescription,
+      ?aliasDescription,
+      ?defaultPathDescription,
+    ].join('\n\n');
+    return [
+      _paragraphs(plain),
+      if (longDescription != null) _lightweightMarkup(longDescription),
+    ].where((part) => part.isNotEmpty).join('\n.PP\n');
   }
 
   String? _aliasDescription(List<_CommandAliasScope>? scopes) {

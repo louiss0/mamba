@@ -116,7 +116,8 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 
 - Documentation uses a semantic block/inline representation rather than target-specific markup.
 - Authoring is hybrid: ordinary prose is written as lightweight markup strings, while advanced sections may use typed semantic documentation blocks and inlines.
-- Initial lightweight markup supports paragraphs, flat bullet and numbered lists, indented or fenced literal blocks (fence info strings are ignored), `*emphasis*`, `**strong**`, `` `literal` ``, and `[label](uri)` hyperlinks. `DocumentationSection(title, body)` remains the forgiving lightweight-prose constructor. Emphasis, strong text, and inline literals use portable font escapes; hyperlinks degrade to `label <uri>` prose; ambiguous or unsupported inline markup remains plain text. Other generated prose fields remain plain escaped prose until the semantic documentation model is generalized.
+- Initial lightweight markup supports paragraphs, flat bullet and numbered lists, indented or fenced literal blocks (fence info strings are ignored), `*emphasis*`, `**strong**`, `` `literal` ``, and `[label](uri)` hyperlinks. `DocumentationSection(title, body)` remains the forgiving lightweight-prose constructor. Emphasis, strong text, and inline literals use portable font escapes; hyperlinks degrade to `label <uri>` prose; ambiguous or unsupported inline markup remains plain text.
+- Long descriptions are the first existing prose field generalized onto the lightweight-prose path. Manual pages interpret the same lightweight markup in root, command, useful-group, and authored-page long descriptions. Authors need no API migration because the field remains a string and existing plain prose remains valid; because lightweight markup source stays readable as plain text, help and completion output may continue to display that source until those renderers have their own semantic rendering or stripping. Parallel typed long-description fields are deliberately not introduced: advanced typed content belongs in additional sections, and duplicate plain/typed description pairs would expand the authoring interface without adding leverage. Short descriptions remain plain concise text.
 - `DocumentationSection.blocks(title, blocks)` is the precise typed constructor for advanced content. Semantic paragraphs concatenate ordered inline nodes exactly—separating whitespace belongs in neighboring plain-text roles—and literal blocks use the same indented no-fill rendering as example literals. In `man(7)`, typed lists use `.IP` item markers, `.sp` between multiple blocks in one item, and balanced `.RS`/`.RE` indentation for nested lists. The semantic inline model includes CLI-specific roles from the start: command, flag, argument placeholder, path, and environment variable. String markup does not need syntax for every role; generated content and typed blocks can use them.
 - Tables are deferred. The model should not prevent a future table block, but tables are not promised or implemented initially.
 - Unsupported or ambiguous inline markup degrades to plain text rather than failing generation.
@@ -124,6 +125,7 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 ### Generated page structure
 
 - Leaf pages are self-contained: they document all visible inputs accepted at that command scope.
+- `DESCRIPTION` renders the concise short description and generated alias/default-path explanations as plain prose first, then renders the scope's long description as lightweight markup. This applies consistently to root, executable-leaf, useful-group, and authored-topic pages.
 - Inputs are grouped in scoped subsections inside the conventional `OPTIONS` page section rather than flattened without provenance or split into nonstandard top-level sections. Initial groups distinguish command inputs, inputs inherited from specific ancestor scopes, accessor inputs, and global/framework inputs.
 - `RegistryRecord` carries ordered `inputScopes` from the application root toward each command scope. Scope paths are canonical and root-relative; compatible overrides remain in the original propagated scope while exposing their effective metadata, rather than being duplicated as independent local inputs. `RegistryCommand` also carries its group/leaf kind and a `propagatesInputs` fact so integrations do not need to infer propagation by comparing descendant snapshots; manually supplied propagated metadata in the existing `persistentFlags` or `persistentOptions` record fields implies that fact unless explicitly overridden.
 - The initial `man(7)` `OPTIONS` renderer uses `Command options` (`Group options` on group pages), `Inherited from <path>`, provenance-qualified accessor subsections such as `Command accessor options` and `Global accessor options`, and `Global options`. Hidden inputs are omitted, accessor trees are flattened to dotted leaf spellings without discarding scope provenance, hidden accessor containers suppress their subtrees, and automatic `--help`/`--version` controls appear under global options.
@@ -281,9 +283,9 @@ Useful group pages are generated in addition to leaf-command pages; purely organ
 
 ## Open design questions
 
-1. Which existing prose fields should adopt typed blocks or inline roles, and how should authors migrate without losing the forgiving lightweight-prose path?
+1. Which one-line metadata and input descriptions should adopt inline lightweight markup, and when should terminal help and completion descriptions gain their own semantic rendering or stripping rather than displaying readable markup source?
 2. What exact first `mdoc(7)` adapter subset is sufficient for the semantic model?
 
 ## Next design step
 
-Decide which existing prose fields adopt typed blocks or semantic inline roles first.
+Decide whether one-line metadata and input descriptions adopt inline lightweight markup before the first `mdoc(7)` adapter slice.

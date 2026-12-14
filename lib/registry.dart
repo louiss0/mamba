@@ -598,7 +598,10 @@ final class CommandRegistry {
   /// The configured default path relative to this scope, or null when absent.
   final List<String>? defaultCommandPath;
 
-  /// Extended help text, or null when absent.
+  /// Extended help and manual-description prose, or null when absent.
+  ///
+  /// Manual pages interpret lightweight documentation markup in this text;
+  /// see [DocumentationSection] for the markup vocabulary.
   final String? longDescription;
 
   /// Authored exit-status documentation declared at this scope.

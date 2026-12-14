@@ -4663,6 +4663,11 @@ final class NumberedListDocumentationBlock extends DocumentationBlock {
 ///
 /// Use the lightweight-string constructor for ordinary prose markup or
 /// [DocumentationSection.blocks] when content needs typed semantic roles.
+/// Lightweight markup supports blank-line-separated paragraphs, flat `-`
+/// bullet and `1.` numbered lists, indented or triple-backtick literal blocks,
+/// `*emphasis*`, `**strong**`, `` `literal` ``, and `[label](uri)` hyperlinks.
+/// Ambiguous or unsupported markup remains plain text.
+///
 /// Registry creation validates that [title] is meaningful single-line text,
 /// that the body is meaningful, and that titles are unique within one command
 /// scope. Titles duplicating generated sections such as `OPTIONS` or
@@ -4739,6 +4744,9 @@ final class AuthoredManualPage {
   final String shortDescription;
 
   /// Extended descriptive prose, or `null` when absent.
+  ///
+  /// Manual pages interpret lightweight documentation markup in this text;
+  /// see [DocumentationSection] for the markup vocabulary.
   final String? longDescription;
 
   /// Authored invocation or configuration examples for this page.
@@ -4809,7 +4817,11 @@ final class AuthoredManualPage {
 /// application-wide, move its registration to `Executor.options` or
 /// `Executor.flags` and keep reading the same declaration in `run`.
 abstract class Command {
-  /// Detailed help text, or `null` for no extended description.
+  /// Detailed help and manual-description prose, or `null` for no extended
+  /// description.
+  ///
+  /// Manual pages interpret lightweight documentation markup in this text;
+  /// see [DocumentationSection] for the markup vocabulary.
   final String? longDescription;
 
   /// Retained additional command spellings, validated at registration.

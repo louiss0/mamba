@@ -2050,6 +2050,121 @@ Publish the release.
       expect(groupPage.contents, isNot(contains('Successful completion.')));
     });
 
+    test('renders long descriptions as lightweight markup', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a *careful* build.',
+            longDescription:
+                'Use *careful* deployment.\n\n'
+                '- Prepare the target.\n'
+                '- Verify the token.\n\n'
+                '    rig deploy production\n\n'
+                'See the [guide](https://example.com/guide).',
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains(r'''
+.SH DESCRIPTION
+Deploy a *careful* build.
+.PP
+Use \fIcareful\fR deployment.
+.PP
+.IP \[bu] 2
+Prepare the target.
+.IP \[bu] 2
+Verify the token.
+.PP
+.RS 4
+.nf
+rig deploy production
+.fi
+.RE
+.PP
+See the guide <https://example.com/guide>.
+'''),
+      );
+    });
+
+    test('renders root long descriptions as lightweight markup', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        longDescription: 'Use **careful** deployment automation.',
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).first;
+
+      expect(
+        page.contents,
+        contains(
+          'Deployment tools.\n.PP\nUse \\fBcareful\\fR deployment automation.',
+        ),
+      );
+    });
+
+    test('renders useful group long descriptions as lightweight markup', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [TestCommand('add', 'Add a remote.')],
+            'Manage remotes.',
+            longDescription: 'Use *careful* remote management.',
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-remote.1');
+
+      expect(
+        page.contents,
+        contains(
+          'Manage remotes.\n.PP\nUse \\fIcareful\\fR remote management.',
+        ),
+      );
+    });
+
+    test('renders authored page long descriptions as lightweight markup', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        authoredPages: const [
+          AuthoredManualPage(
+            name: 'rig-config',
+            section: ManualSection.fileFormats,
+            shortDescription: 'Rig configuration format.',
+            longDescription: 'Use `token` for the deployment credential.',
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man5/rig-config.5');
+
+      expect(
+        page.contents,
+        contains(
+          'Rig configuration format.\n.PP\nUse \\f(CRtoken\\fR for the deployment credential.',
+        ),
+      );
+    });
+
     test('renders long descriptions as man paragraphs', () {
       final registry = CommandRegistry.create(
         'rig',
