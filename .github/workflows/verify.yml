@@ -88,12 +88,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y zsh fish
-      - name: Install fish on macOS
-        if: runner.os == 'macOS'
-        run: |
-          curl --fail --location --retry 3 --output /tmp/fish.pkg https://github.com/fish-shell/fish-shell/releases/download/4.9.3/fish-4.9.3.pkg
-          echo 'fb489929e25e66b8c026a1da8935f68f828134e115a1706f360ed73149b843a9  /tmp/fish.pkg' | shasum --algorithm 256 --check
-          sudo installer -pkg /tmp/fish.pkg -target /
       # The versions the artifacts are checked against, printed so a support
       # claim in the README is backed by a run rather than by memory.
       - name: Record the shells this run verified
