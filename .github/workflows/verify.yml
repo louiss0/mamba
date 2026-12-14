@@ -38,11 +38,13 @@ jobs:
           missed=$(grep -c '^DA:[0-9]*,0$' .dart_tool/coverage.lcov || true)
           if [ "$missed" != "0" ]; then
             echo "::error::$missed measurable lines are not covered"
-            grep '^DA:[0-9]*,0$' .dart_tool/coverage.lcov | head -20
+            awk '/^SF:/{file=$0} /^DA:[0-9]+,0$/{print file ":" $0}' \
+              .dart_tool/coverage.lcov | head -40
             exit 1
           fi
           echo "every measurable line is covered"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: coverage
           path: .dart_tool/coverage.lcov
