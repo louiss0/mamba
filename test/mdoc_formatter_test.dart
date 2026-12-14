@@ -167,6 +167,9 @@ Deploy production.
           '.Sh SEE ALSO\n.Lk https://example.com/rig "Rig documentation"\n.Pp\n.Lk https://example.com/specification\n',
         ),
       );
+      expect(page.contents, isNot(contains('.Sh SYNOPSIS')));
+      expect(page.contents, isNot(contains('.Sh ARGUMENTS')));
+      expect(page.contents, isNot(contains('.Sh OPTIONS')));
     });
 
     test(
@@ -352,7 +355,7 @@ Deploy production.
             TestCommand(
               'deploy',
               'Deploy a build.',
-              longDescription: '.ded macros must remain text.',
+              longDescription: '.ded \\macros "must" remain text.',
               files: const [
                 DocumentationFile('my config.yaml', 'Configuration file.'),
               ],
@@ -365,7 +368,10 @@ Deploy production.
 
         final page = MambaMdocPageFormatter().format(registry.toRecord()).last;
 
-        expect(page.contents, contains(r'\&.ded macros must remain text.'));
+        expect(
+          page.contents,
+          contains(r'\&.ded \emacros \(dqmust\(dq remain text.'),
+        );
         expect(page.contents, contains('.It Pa "my config.yaml"'));
         expect(page.contents, contains('.Sh "DEEP NOTES"'));
       },
