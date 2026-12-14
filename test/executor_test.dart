@@ -505,6 +505,31 @@ Future<String> _productionHelp(
 }
 
 void main() {
+  test(
+    'production help tolerates filesystem terminal dimension failure',
+    () async {
+      final sink = _HelpStdout();
+      final output = StringBuffer();
+      when(() => sink.hasTerminal).thenReturn(true);
+      when(() => sink.terminalColumns)
+          .thenThrow(FileSystemException('no dimensions'));
+      when(() => sink.write(any()))
+          .thenAnswer((call) => output.write(call.positionalArguments.single));
+
+      await IOOverrides.runZoned(
+        () => Executor(
+          'tool',
+          'A tool.',
+          '1.0.0',
+          [],
+        ).create().execute(['--help']),
+        stdout: () => sink,
+      );
+
+      expect(output.toString(), contains('-h|--help'));
+    },
+  );
+
   group('deprecated alias warnings', () {
     test(
       'reports each explicit nested alias without changing success',

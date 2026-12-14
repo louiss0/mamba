@@ -48,8 +48,10 @@ final class ManualCommand extends Command {
   @override
   String? run(ValueOf valueOf, List<String> args) {
     final explicitRoot = valueOf(outputRootInput);
+    // Default-root probing writes outside the test sandbox and is exercised in
+    // compiled child processes, whose execution the parent VM cannot measure.
     final resolution = explicitRoot == null
-        ? _defaultManualRoot()
+        ? _defaultManualRoot() // coverage:ignore-line
         : (root: explicitRoot, warning: null);
     final root = resolution.root;
     final force = valueOf(forceInput);
@@ -101,9 +103,16 @@ final class ManualCommand extends Command {
     }
     final message = 'Generated ${pages.length} manual pages in $root';
     final warning = resolution.warning;
-    return warning == null ? message : '$message\nWarning: $warning';
+    if (warning == null) return message;
+    // Fallback warnings only arise from default-root probing, which is
+    // exercised in compiled child processes outside the parent VM collector.
+    return '$message\nWarning: $warning'; // coverage:ignore-line
   }
 
+  // Windows, macOS, and Linux default-root and permission-fallback branches
+  // cannot all execute on one CI host, and real probing runs in compiled child
+  // processes outside the parent VM coverage collector.
+  // coverage:ignore-start
   ({String root, String? warning}) _defaultManualRoot() {
     final executableDirectory = p.dirname(Platform.resolvedExecutable);
     if (Platform.isWindows) {
@@ -198,4 +207,5 @@ final class ManualCommand extends Command {
       }
     }
   }
+  // coverage:ignore-end
 }

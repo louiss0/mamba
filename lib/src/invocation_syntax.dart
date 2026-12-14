@@ -56,32 +56,10 @@ abstract final class InvocationSyntax {
     return current is AccessorPrimitiveOption ? current : null;
   }
 
-  static InputDefinition? optionForLong(
-    CommandRegistry registry,
-    String name,
-  ) => InvocationSupply.at(registry).optionForLong(name);
-
-  static InputDefinition? optionForShort(
-    CommandRegistry registry,
-    String short,
-  ) => InvocationSupply.at(registry).optionForShort(short);
-
-  static Flag<Object?>? flagForLong(CommandRegistry registry, String name) =>
-      InvocationSupply.at(registry).flagForLong(name);
-
   static Iterable<InputDefinition> suppliedInputs(
     CommandRegistry registry,
     String token,
   ) => InvocationSupply.at(registry).suppliedInputs(token);
-
-  static bool acceptsFrom(
-    CommandRegistry target,
-    CommandRegistry source,
-    String token,
-  ) => InvocationSupply.at(source).acceptedBy(target, token);
-
-  static bool ownsSeparateValue(CommandRegistry registry, String next) =>
-      InvocationSupply.at(registry).ownsSeparateValue(next);
 
   static bool recognizes(CommandRegistry registry, String token) =>
       InvocationSupply.at(registry).recognizes(token);

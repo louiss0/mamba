@@ -7,6 +7,19 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
+  test('exposes every palette style', () {
+    for (final style in [
+      MambaColors.yellow,
+      MambaColors.bright,
+      MambaColors.primary,
+      MambaColors.mid,
+      MambaColors.deep,
+      MambaColors.black,
+    ]) {
+      expect(stripAnsi(style('probe')), 'probe');
+    }
+  });
+
   group('ordinary help declaration contract', () {
     test(
       'shows canonical default routes and effective propagated overrides',
