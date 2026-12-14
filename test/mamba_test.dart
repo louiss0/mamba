@@ -178,6 +178,11 @@ void main() {
       expect(paragraph.inlines.last, isA<FlagDocumentationInline>());
       expect(blocks.last, isA<NumberedListDocumentationBlock>());
     });
+
+    test('the public barrel exposes the mdoc manual formatter', () {
+      const formatter = MambaMdocPageFormatter();
+      expect(formatter, isA<ManPageFormatter>());
+    });
   });
 
   group('Alias exports', () {

@@ -179,6 +179,7 @@ export 'completion_command.dart'
 export 'manual_command.dart' show ManualCommand;
 export 'manual_formatter.dart'
     show GeneratedManualPage, MambaManPageFormatter, ManPageFormatter;
+export 'mdoc_formatter.dart' show MambaMdocPageFormatter;
 export 'components.dart'
     show ClixDirectoryPicker, ClixInput, ClixSelector, ClixSpinnerWork;
 export 'context.dart'

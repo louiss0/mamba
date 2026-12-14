@@ -283,11 +283,19 @@ Nonempty `exitStatuses`, `examples`, `environmentVariables`, `files`, `seeAlso`,
 
 Useful group pages are generated in addition to leaf-command pages; purely organizational groups do not receive pages. A group page uses optional `[COMMAND] [ARGS...]` synopsis forms after applicable named inputs, omits leaf-specific `ARGUMENTS` and automatic `EXIT STATUS` sections, labels its own input subsection `Group options`, and contains a `COMMANDS` section listing immediate child commands with their aliases and short descriptions. A default child path is documented as a generated description paragraph such as `Default command path: add.` Child argument contracts remain documented on the self-contained leaf pages.
 
+### Initial `mdoc(7)` adapter subset
+
+- The first public `mdoc` adapter is a deliberately small semantic tracer, not feature-parity with the mature `man(7)` adapter. It exists to establish the adapter seam and validate the core macro mapping before deeper formatter refactoring.
+- The subset emits the required prologue (`Dd`, `Dt`, `Os`), `NAME`, a simple command-path `SYNOPSIS`, `DESCRIPTION`, flat `ARGUMENTS`/`OPTIONS` tagged entries, useful-group `COMMANDS` child summaries, `EXIT STATUS`, `ENVIRONMENT`, `FILES`, `EXAMPLES`, additional authored sections, and `SEE ALSO`. Lightweight additional-section markup remains readable plain prose; typed paragraphs, literal blocks, and flat lists lower to simple display/list macros. The synopsis lists visible flattened named inputs (including accessor leaves), automatic control flags, positional placeholders, and trailing-argument placeholders; required value options are not wrapped as optional. Useful group synopsis forms include optional command and trailing-argument placeholders.
+- The initial semantic macro mapping uses `Nm` for command names, `Cm` for command-path modifiers and child command names, `Fl` for flags, `Ar` for argument placeholders, `Ev` for environment variables, `Pa` for paths, `Lk` for URI references, and `Xr` for manual-page references. Complex Mamba input notation is simplified in the synopsis, while input contract details remain plain text inside entries rather than being dropped.
+- The adapter preserves the registry documentation metadata represented by those sections, but not yet all generated explanations or presentation structure: alias/default-path explanations, scoped input provenance, rich relationship notation, exact lightweight inline typography, and typed nested-list typography are deferred. Lightweight markup source remains readable plain text in this subset.
+- Without a supplied date, the adapter emits the conventional deterministic `$Mdocdate$` placeholder rather than inventing a date. A supplied date is rendered verbatim, consistent with the existing formatter's publication-metadata ownership. Publication metadata must be single-line so it cannot escape the prologue macros.
+- Pandoc is not authoritative for `mdoc`; exact-byte golden tests are the primary validation until a real `mandoc` renderer is available in CI.
+
 ## Open design questions
 
-1. What exact first `mdoc(7)` adapter subset is sufficient for the semantic model?
-2. When should terminal help and completion descriptions gain their own semantic rendering or stripping rather than displaying readable markup source?
+1. When should terminal help and completion descriptions gain their own semantic rendering or stripping rather than displaying readable markup source?
 
 ## Next design step
 
-Design the first `mdoc(7)` adapter subset behind the semantic manual-page representation.
+Implement richer `mdoc` input provenance and inline typography behind the shared semantic manual-page representation.
