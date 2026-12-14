@@ -1139,6 +1139,58 @@ Command-line parsing or validation failed.
       expect(page.contents, isNot(contains('Successful completion.')));
     });
 
+    test(
+      'renders manual metadata descriptions as inline lightweight markup',
+      () {
+        final registry = CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          commands: [
+            TestCommand(
+              'deploy',
+              'Deploy a build.',
+              exitStatuses: const [
+                DocumentationExitStatus(2, 'The deployment backend *failed*.'),
+              ],
+              environmentVariables: const [
+                DocumentationEnvironmentVariable(
+                  'RIG_TOKEN',
+                  'Token used when `--token` is absent.',
+                ),
+              ],
+              files: const [
+                DocumentationFile(
+                  'rig.yaml',
+                  '.critical **before** startup; see [layout](https://example.com/layout).',
+                ),
+              ],
+            ),
+          ],
+        );
+
+        final page = MambaManPageFormatter()
+            .format(registry.toRecord())
+            .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+        expect(
+          page.contents,
+          contains('.B 2\nThe deployment backend \\fIfailed\\fR.'),
+        );
+        expect(
+          page.contents,
+          contains(
+            '.B RIG_TOKEN\nToken used when \\f(CR--token\\fR is absent.',
+          ),
+        );
+        expect(
+          page.contents,
+          contains(
+            '.B rig.yaml\n\\&.critical \\fBbefore\\fR startup; see layout <https://example.com/layout>.',
+          ),
+        );
+      },
+    );
+
     test('renders inherited environment variables in root-to-leaf order', () {
       final registry = CommandRegistry.create(
         'rig',
@@ -1958,6 +2010,46 @@ Publish the release.
       expect(
         page.contents.indexOf('.SH EXIT STATUS'),
         lessThan(page.contents.indexOf('.SH EXAMPLES')),
+      );
+    });
+
+    test('renders example descriptions as lightweight markup', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            examples: const [
+              DocumentationExample(
+                literal: 'rig deploy production',
+                description:
+                    'Run *carefully*.\n\n'
+                    '- Prepare the target.\n'
+                    '- Verify the token.',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains(r'''
+.RE
+.PP
+Run \fIcarefully\fR.
+.PP
+.IP \[bu] 2
+Prepare the target.
+.IP \[bu] 2
+Verify the token.
+'''),
       );
     });
 
@@ -2897,9 +2989,14 @@ Command-line parsing or validation failed.
         'rig',
         'Deployment tools.',
         environmentVariables: const [
-          DocumentationEnvironmentVariable('RIG_CONFIG', 'Configuration file.'),
+          DocumentationEnvironmentVariable(
+            'RIG_CONFIG',
+            'Configuration *file*.',
+          ),
         ],
-        files: const [DocumentationFile('rig.yaml', 'Rig configuration file.')],
+        files: const [
+          DocumentationFile('rig.yaml', 'Rig `configuration` file.'),
+        ],
         seeAlso: [
           DocumentationReference.manualPage(
             'rig-config',
@@ -2936,7 +3033,7 @@ Command-line parsing or validation failed.
             examples: const [
               DocumentationExample(
                 literal: 'rig exampled --fast',
-                description: 'Run the example quickly.',
+                description: 'Run the example **quickly**.',
               ),
             ],
             seeAlso: [
@@ -3011,6 +3108,8 @@ Command-line parsing or validation failed.
           expect(plain, contains('rig exampled --fast'));
           expect(plain, contains('ENVIRONMENT'));
           expect(plain, contains('RIG_CONFIG'));
+          expect(plain, contains('Configuration file.'));
+          expect(plain, contains('quickly'));
           expect(plain, contains('FILES'));
           expect(plain, contains('rig.yaml'));
           expect(plain, contains('SEE ALSO'));

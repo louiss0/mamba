@@ -4330,6 +4330,9 @@ final class DocumentationExitStatus {
   final int status;
 
   /// The meaning of that status for this command.
+  ///
+  /// Manual pages interpret lightweight inline markup in this text; see
+  /// [DocumentationSection] for the markup vocabulary.
   final String description;
 }
 
@@ -4400,6 +4403,9 @@ final class DocumentationFile {
   final String path;
 
   /// Explains how the command uses the file.
+  ///
+  /// Manual pages interpret lightweight inline markup in this text; see
+  /// [DocumentationSection] for the markup vocabulary.
   final String description;
 }
 
@@ -4417,6 +4423,9 @@ final class DocumentationEnvironmentVariable {
   final String name;
 
   /// Explains how the command uses the variable.
+  ///
+  /// Manual pages interpret lightweight inline markup in this text; see
+  /// [DocumentationSection] for the markup vocabulary.
   final String description;
 }
 
@@ -4434,6 +4443,9 @@ final class DocumentationExample {
   final String literal;
 
   /// Explains what the example demonstrates, or `null` when self-explanatory.
+  ///
+  /// Manual pages interpret lightweight documentation markup in this text;
+  /// see [DocumentationSection] for the markup vocabulary.
   final String? description;
 }
 

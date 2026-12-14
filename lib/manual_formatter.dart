@@ -774,7 +774,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final statuses = entries.keys.toList()..sort();
     final rendered = [
       for (final status in statuses)
-        '.TP\n.B $status\n${_roffText(entries[status]!, lineStart: true)}',
+        '.TP\n.B $status\n${_lightweightInline(entries[status]!)}',
     ];
     return '.SH EXIT STATUS\n${rendered.join('\n')}\n';
   }
@@ -785,7 +785,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
       for (final variable in variables)
         '.TP\n'
             '.B ${variable.name}\n'
-            '${_roffText(variable.description, lineStart: true)}',
+            '${_lightweightInline(variable.description)}',
     ];
     return '.SH ENVIRONMENT\n${rendered.join('\n')}\n';
   }
@@ -960,7 +960,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
               ? r'\[bu] 2'
               : '${item.namedGroup('number')}. 4';
           items.add(
-            '.IP $marker\n${_protectRoffLineStarts(_lightweightInline(item.namedGroup('text')!))}',
+            '.IP $marker\n${_lightweightInline(item.namedGroup('text')!)}',
           );
           index++;
         }
@@ -975,9 +975,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         index++;
       }
       if (paragraph.isNotEmpty) {
-        blocks.add(
-          _protectRoffLineStarts(_lightweightInline(paragraph.join('\n'))),
-        );
+        blocks.add(_lightweightInline(paragraph.join('\n')));
       }
     }
     return blocks.join('\n.PP\n');
@@ -1093,7 +1091,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
       plain(text[index]);
       index++;
     }
-    return rendered.toString();
+    return _protectRoffLineStarts(rendered.toString());
   }
 
   bool _requiresRoffLineStartGuard(String line) =>
@@ -1129,7 +1127,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
       for (final file in files)
         '.TP\n'
             '.B ${_macroText(file.path)}\n'
-            '${_roffText(file.description, lineStart: true)}',
+            '${_lightweightInline(file.description)}',
     ];
     return '.SH FILES\n${rendered.join('\n')}\n';
   }
@@ -1140,7 +1138,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
       for (final example in examples)
         '.PP\n'
             '${_literalBlock(example.literal)}'
-            '${example.description == null ? '' : '\n.PP\n${_paragraphs(example.description!)}'}',
+            '${example.description == null ? '' : '\n.PP\n${_lightweightMarkup(example.description!)}'}',
     ];
     return '.SH EXAMPLES\n${rendered.join('\n')}\n';
   }
