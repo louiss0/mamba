@@ -82,6 +82,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
           files: registry.files ?? const [],
         ),
       ),
+      for (final page in registry.authoredPages ?? const <AuthoredManualPage>[])
+        _authoredPage(page, defaultSource),
     ];
     final paths = <String>{};
     for (final page in pages) {
@@ -263,6 +265,30 @@ final class MambaManPageFormatter implements ManPageFormatter {
     return '.TP\n'
         '.B ${_macroText(label)}\n'
         '${_roffText(command.shortDescription.split('\n').first, lineStart: true)}';
+  }
+
+  GeneratedManualPage _authoredPage(
+    AuthoredManualPage page,
+    String? defaultSource,
+  ) {
+    final section = page.section.number;
+    final description = [
+      page.shortDescription,
+      ?page.longDescription,
+    ].join('\n\n');
+    return GeneratedManualPage(
+      'man$section/${page.name}.$section',
+      '${_titleLine(page.name, defaultSource, section: section)}\n'
+          '.SH NAME\n'
+          '${page.name} \\- ${_roffText(page.shortDescription.split('\n').first, lineStart: false)}\n'
+          '.SH DESCRIPTION\n'
+          '${_paragraphs(description)}\n'
+          '${_environment(page.environmentVariables)}'
+          '${_files(page.files)}'
+          '${_examples(page.examples)}'
+          '${_additionalSections(page.additionalSections)}'
+          '${_seeAlso(page.seeAlso)}',
+    );
   }
 
   GeneratedManualPage _page(
@@ -1275,17 +1301,19 @@ final class MambaManPageFormatter implements ManPageFormatter {
   String _escapeRoff(String text) =>
       text.replaceAll('\\', '\\e').replaceAll('"', '\\(dq');
 
-  String _titleLine(String pageName, String? defaultSource) {
+  String _titleLine(String pageName, String? defaultSource, {int section = 1}) {
     final optional = [date, source ?? defaultSource, manualTitle];
     var lastSupplied = -1;
     for (final (index, value) in optional.indexed) {
       if (value != null) lastSupplied = index;
     }
-    if (lastSupplied < 0) return '.TH ${pageName.toUpperCase()} 1';
+    if (lastSupplied < 0) {
+      return '.TH ${pageName.toUpperCase()} $section';
+    }
     final arguments = [
       for (final value in optional.take(lastSupplied + 1)) _quoted(value ?? ''),
     ];
-    return '.TH ${pageName.toUpperCase()} 1 ${arguments.join(' ')}';
+    return '.TH ${pageName.toUpperCase()} $section ${arguments.join(' ')}';
   }
 
   String _quoted(String value) {

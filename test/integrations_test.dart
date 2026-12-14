@@ -289,6 +289,7 @@ RegistryRecord _complexRecord() {
     files: null,
     seeAlso: null,
     additionalSections: null,
+    authoredPages: null,
     commands: [child],
     variadic: (
       description: 'Root files.',
@@ -410,6 +411,7 @@ RegistryRecord _emptyRecord() => (
   files: null,
   seeAlso: null,
   additionalSections: null,
+  authoredPages: null,
   commands: null,
   variadic: null,
   positionals: null,
@@ -827,6 +829,7 @@ Assert-Names 'alias-probe old obsolete --format ' 'ParameterValue' @('json', 'te
         files: null,
         seeAlso: null,
         additionalSections: null,
+        authoredPages: null,
         conflicts: const {},
         defaultCommandPath: null,
         commands: null,
@@ -1209,6 +1212,7 @@ foreach (\$match in \$results) {
         files: base.files,
         seeAlso: base.seeAlso,
         additionalSections: base.additionalSections,
+        authoredPages: base.authoredPages,
         commands: base.commands,
         conflicts: base.conflicts,
         defaultCommandPath: base.defaultCommandPath,
@@ -1513,6 +1517,7 @@ foreach (\$match in \$results) {
         files: base.files,
         seeAlso: base.seeAlso,
         additionalSections: base.additionalSections,
+        authoredPages: base.authoredPages,
         commands: <RegistryCommand>[
           RegistryCommand(
             name: 'read',
@@ -1627,6 +1632,7 @@ foreach (\$match in \$results) {
               files: base.files,
               seeAlso: base.seeAlso,
               additionalSections: base.additionalSections,
+              authoredPages: base.authoredPages,
               commands: base.commands,
               conflicts: base.conflicts,
               defaultCommandPath: base.defaultCommandPath,

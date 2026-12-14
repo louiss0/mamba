@@ -1022,6 +1022,13 @@ void main() {
       final additionalSections = <DocumentationSection>[
         const DocumentationSection('NOTES', 'Additional note.'),
       ];
+      final authoredPages = <AuthoredManualPage>[
+        const AuthoredManualPage(
+          name: 'tool-config',
+          section: ManualSection.fileFormats,
+          shortDescription: 'Configuration format.',
+        ),
+      ];
       final executor = Executor(
         'tool',
         'Tool.',
@@ -1033,6 +1040,7 @@ void main() {
         files: files,
         seeAlso: references,
         additionalSections: additionalSections,
+        authoredPages: authoredPages,
         flags: flags,
         options: options,
         accessors: accessors,
@@ -1054,6 +1062,7 @@ void main() {
         identical(executor.additionalSections, additionalSections),
         isTrue,
       );
+      expect(identical(executor.authoredPages, authoredPages), isTrue);
       expect(identical(executor.defaultCommandPath, defaultPath), isTrue);
     },
   );

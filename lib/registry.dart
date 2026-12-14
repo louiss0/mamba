@@ -44,6 +44,7 @@ typedef RegistryRecord = ({
   List<DocumentationFile>? files,
   List<DocumentationReference>? seeAlso,
   List<DocumentationSection>? additionalSections,
+  List<AuthoredManualPage>? authoredPages,
   List<RegistryCommand>? commands,
   RegistryVariadic? variadic,
   List<RegistryPositional>? positionals,
@@ -544,6 +545,7 @@ final class CommandRegistry {
     List<DocumentationFile>? files,
     List<DocumentationReference>? seeAlso,
     List<DocumentationSection>? additionalSections,
+    List<AuthoredManualPage>? authoredPages,
     this.commandAliases,
     this.parent,
     this.isGroup = false,
@@ -566,6 +568,7 @@ final class CommandRegistry {
        files = files ?? const [],
        seeAlso = seeAlso ?? const [],
        additionalSections = additionalSections ?? const [],
+       authoredPages = authoredPages ?? const [],
        flags = flags ?? const [],
        options = options ?? const [],
        pairedOptionGroups = pairedOptions ?? const [],
@@ -615,6 +618,9 @@ final class CommandRegistry {
 
   /// Authored additional page sections declared at this scope.
   final List<DocumentationSection> additionalSections;
+
+  /// Non-command manual pages supplied at the application root.
+  final List<AuthoredManualPage> authoredPages;
 
   /// This command's aliases; null for the application root.
   final List<Alias>? commandAliases;
@@ -886,6 +892,7 @@ final class CommandRegistry {
     List<DocumentationFile>? files,
     List<DocumentationReference>? seeAlso,
     List<DocumentationSection>? additionalSections,
+    List<AuthoredManualPage>? authoredPages,
     List<MandatoryPositional<Object?>>? mandatoryPositionals,
     List<DiscretionaryPositional<Object?>>? discretionaryPositionals,
     Variadic? variadic,
@@ -899,6 +906,7 @@ final class CommandRegistry {
     List<String>? defaultCommandPath,
   }) {
     if (version != null) requireSemanticVersion(version);
+    _validateAuthoredPages(authoredPages);
     _validate(
       name,
       shortDescription,
@@ -931,6 +939,7 @@ final class CommandRegistry {
       files: files,
       seeAlso: seeAlso,
       additionalSections: additionalSections,
+      authoredPages: authoredPages,
       flags: flags,
       options: options,
       pairedOptions: pairedOptions,
@@ -1360,6 +1369,9 @@ final class CommandRegistry {
       additionalSections: registry.additionalSections.isEmpty
           ? null
           : List.unmodifiable(registry.additionalSections),
+      authoredPages: registry.authoredPages.isEmpty
+          ? null
+          : List.unmodifiable(registry.authoredPages),
       examples: registry.examples.isEmpty
           ? null
           : List.unmodifiable(registry.examples),
@@ -1690,6 +1702,7 @@ final class CommandRegistry {
   static final _name = RegExp(
     r'^[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z][A-Za-z0-9]*)*$',
   );
+  static final _portablePageName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
 
   /// The name shape every command, alias, and input shares.
   ///
@@ -1699,6 +1712,207 @@ final class CommandRegistry {
   static String _invalidName(String name, String kind) =>
       '$kind "$name" must be letter-led words of letters and digits '
       'separated by a single hyphen or underscore.';
+
+  static void _validateDocumentation({
+    required String owner,
+    List<DocumentationExitStatus>? exitStatuses,
+    List<DocumentationExample>? examples,
+    List<DocumentationEnvironmentVariable>? environmentVariables,
+    List<DocumentationFile>? files,
+    List<DocumentationReference>? seeAlso,
+    List<DocumentationSection>? additionalSections,
+  }) {
+    final statuses = <int>{};
+    for (final entry in exitStatuses ?? const <DocumentationExitStatus>[]) {
+      if (entry.status < 0 || entry.status > 255) {
+        throw MambaRegistryError(
+          'Exit status ${entry.status} for $owner must be between 0 and 255.',
+        );
+      }
+      if (entry.description.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Exit status ${entry.status} for $owner must have a description.',
+        );
+      }
+      if (!statuses.add(entry.status)) {
+        throw MambaRegistryError(
+          'Exit status ${entry.status} for $owner is documented twice.',
+        );
+      }
+    }
+    final exampleLiterals = <String>{};
+    for (final example in examples ?? const <DocumentationExample>[]) {
+      if (example.literal.trim().isEmpty) {
+        throw MambaRegistryError('An example for $owner must have a literal.');
+      }
+      if (example.description != null && example.description!.trim().isEmpty) {
+        throw MambaRegistryError(
+          'An example for $owner must have a meaningful description when supplied.',
+        );
+      }
+      if (!exampleLiterals.add(example.literal)) {
+        throw MambaRegistryError(
+          'Example literal "${example.literal}" for $owner is documented twice.',
+        );
+      }
+    }
+    final environmentVariableNames = <String>{};
+    final portableEnvironmentName = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+    for (final variable
+        in environmentVariables ?? const <DocumentationEnvironmentVariable>[]) {
+      if (!portableEnvironmentName.hasMatch(variable.name)) {
+        throw MambaRegistryError(
+          'Environment variable name "${variable.name}" for $owner is not a portable shell variable name.',
+        );
+      }
+      if (variable.description.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Environment variable "${variable.name}" for $owner must have a description.',
+        );
+      }
+      if (!environmentVariableNames.add(variable.name)) {
+        throw MambaRegistryError(
+          'Environment variable "${variable.name}" for $owner is documented twice.',
+        );
+      }
+    }
+    final filePaths = <String>{};
+    for (final file in files ?? const <DocumentationFile>[]) {
+      if (file.path.trim().isEmpty ||
+          file.path.contains('\n') ||
+          file.path.contains('\r')) {
+        throw MambaRegistryError(
+          'A documented file for $owner must have a single-line path.',
+        );
+      }
+      if (file.description.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Documented file "${file.path}" for $owner must have a description.',
+        );
+      }
+      if (!filePaths.add(file.path)) {
+        throw MambaRegistryError(
+          'File "${file.path}" for $owner is documented twice.',
+        );
+      }
+    }
+    String referenceKey(DocumentationReference reference) {
+      switch (reference) {
+        case ManualPageDocumentationReference manual:
+          if (!_portablePageName.hasMatch(manual.name)) {
+            throw MambaRegistryError(
+              'Manual page reference "${manual.name}" for $owner is not a portable page name.',
+            );
+          }
+          return 'manual:${manual.name}:${manual.section.number}';
+        case UriDocumentationReference uriReference:
+          final uri = uriReference.uri;
+          if (uri.trim().isEmpty ||
+              RegExp(r'\s').hasMatch(uri) ||
+              Uri.tryParse(uri)?.hasScheme != true) {
+            throw MambaRegistryError(
+              'URI reference "$uri" for $owner must be an absolute URI.',
+            );
+          }
+          final label = uriReference.label;
+          if (label != null &&
+              (label.trim().isEmpty ||
+                  label.contains('\n') ||
+                  label.contains('\r'))) {
+            throw MambaRegistryError(
+              'A URI reference label for $owner must be meaningful single-line text.',
+            );
+          }
+          return 'uri:$uri';
+      }
+    }
+
+    final referenceKeys = <String>{};
+    for (final reference in seeAlso ?? const <DocumentationReference>[]) {
+      if (!referenceKeys.add(referenceKey(reference))) {
+        throw MambaRegistryError('A reference for $owner is documented twice.');
+      }
+    }
+    const reservedAdditionalSectionTitles = {
+      'NAME',
+      'SYNOPSIS',
+      'DESCRIPTION',
+      'COMMANDS',
+      'ARGUMENTS',
+      'OPTIONS',
+      'EXIT STATUS',
+      'ENVIRONMENT',
+      'FILES',
+      'EXAMPLES',
+      'SEE ALSO',
+    };
+    bool hasControlLineWhitespace(String value) => value.runes.any(
+      (rune) =>
+          const {0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029}.contains(rune),
+    );
+    final sectionTitles = <String>{};
+    for (final section
+        in additionalSections ?? const <DocumentationSection>[]) {
+      if (section.title.trim().isEmpty ||
+          hasControlLineWhitespace(section.title)) {
+        throw MambaRegistryError(
+          'An additional section for $owner must have a meaningful single-line title.',
+        );
+      }
+      if (reservedAdditionalSectionTitles.contains(
+        section.title.trim().toUpperCase(),
+      )) {
+        throw MambaRegistryError(
+          'Additional section "${section.title}" for $owner duplicates a generated manual section.',
+        );
+      }
+      if (section.body.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Additional section "${section.title}" for $owner must have a meaningful body.',
+        );
+      }
+      if (!sectionTitles.add(section.title)) {
+        throw MambaRegistryError(
+          'Additional section "${section.title}" for $owner is documented twice.',
+        );
+      }
+    }
+  }
+
+  static void _validateAuthoredPages(List<AuthoredManualPage>? pages) {
+    final identities = <String>{};
+    for (final page in pages ?? const <AuthoredManualPage>[]) {
+      if (!_portablePageName.hasMatch(page.name)) {
+        throw MambaRegistryError(
+          'Authored manual page name "${page.name}" is not a portable page name.',
+        );
+      }
+      if (page.shortDescription.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Authored manual page "${page.name}" must have a description.',
+        );
+      }
+      if (page.longDescription != null &&
+          page.longDescription!.trim().isEmpty) {
+        throw MambaRegistryError(
+          'Authored manual page "${page.name}" must have a meaningful long description when supplied.',
+        );
+      }
+      _validateDocumentation(
+        owner: 'authored manual page "${page.name}"',
+        examples: page.examples,
+        environmentVariables: page.environmentVariables,
+        files: page.files,
+        seeAlso: page.seeAlso,
+        additionalSections: page.additionalSections,
+      );
+      if (!identities.add('${page.name}:${page.section.number}')) {
+        throw MambaRegistryError(
+          'Authored manual page "${page.name}" in section ${page.section.number} is documented twice.',
+        );
+      }
+    }
+  }
 
   static void _validate(
     String name,
@@ -1728,166 +1942,15 @@ final class CommandRegistry {
     if (description.isEmpty) {
       throw MambaRegistryError('Command "$name" must have a description.');
     }
-    final statuses = <int>{};
-    for (final entry in exitStatuses ?? const <DocumentationExitStatus>[]) {
-      if (entry.status < 0 || entry.status > 255) {
-        throw MambaRegistryError(
-          'Exit status ${entry.status} for command "$name" must be between 0 and 255.',
-        );
-      }
-      if (entry.description.trim().isEmpty) {
-        throw MambaRegistryError(
-          'Exit status ${entry.status} for command "$name" must have a description.',
-        );
-      }
-      if (!statuses.add(entry.status)) {
-        throw MambaRegistryError(
-          'Exit status ${entry.status} for command "$name" is documented twice.',
-        );
-      }
-    }
-    final exampleLiterals = <String>{};
-    for (final example in examples ?? const <DocumentationExample>[]) {
-      if (example.literal.trim().isEmpty) {
-        throw MambaRegistryError(
-          'An example for command "$name" must have a literal.',
-        );
-      }
-      if (example.description != null && example.description!.trim().isEmpty) {
-        throw MambaRegistryError(
-          'An example for command "$name" must have a meaningful description when supplied.',
-        );
-      }
-      if (!exampleLiterals.add(example.literal)) {
-        throw MambaRegistryError(
-          'Example literal "${example.literal}" for command "$name" is documented twice.',
-        );
-      }
-    }
-    final environmentVariableNames = <String>{};
-    final portableEnvironmentName = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
-    for (final variable
-        in environmentVariables ?? const <DocumentationEnvironmentVariable>[]) {
-      if (!portableEnvironmentName.hasMatch(variable.name)) {
-        throw MambaRegistryError(
-          'Environment variable name "${variable.name}" for command "$name" is not a portable shell variable name.',
-        );
-      }
-      if (variable.description.trim().isEmpty) {
-        throw MambaRegistryError(
-          'Environment variable "${variable.name}" for command "$name" must have a description.',
-        );
-      }
-      if (!environmentVariableNames.add(variable.name)) {
-        throw MambaRegistryError(
-          'Environment variable "${variable.name}" for command "$name" is documented twice.',
-        );
-      }
-    }
-    final filePaths = <String>{};
-    for (final file in files ?? const <DocumentationFile>[]) {
-      if (file.path.trim().isEmpty ||
-          file.path.contains('\n') ||
-          file.path.contains('\r')) {
-        throw MambaRegistryError(
-          'A documented file for command "$name" must have a single-line path.',
-        );
-      }
-      if (file.description.trim().isEmpty) {
-        throw MambaRegistryError(
-          'Documented file "${file.path}" for command "$name" must have a description.',
-        );
-      }
-      if (!filePaths.add(file.path)) {
-        throw MambaRegistryError(
-          'File "${file.path}" for command "$name" is documented twice.',
-        );
-      }
-    }
-    final portablePageName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
-    String referenceKey(DocumentationReference reference) {
-      switch (reference) {
-        case ManualPageDocumentationReference manual:
-          if (!portablePageName.hasMatch(manual.name)) {
-            throw MambaRegistryError(
-              'Manual page reference "${manual.name}" for command "$name" is not a portable page name.',
-            );
-          }
-          return 'manual:${manual.name}:${manual.section.number}';
-        case UriDocumentationReference uriReference:
-          final uri = uriReference.uri;
-          if (uri.trim().isEmpty ||
-              RegExp(r'\s').hasMatch(uri) ||
-              Uri.tryParse(uri)?.hasScheme != true) {
-            throw MambaRegistryError(
-              'URI reference "$uri" for command "$name" must be an absolute URI.',
-            );
-          }
-          final label = uriReference.label;
-          if (label != null &&
-              (label.trim().isEmpty ||
-                  label.contains('\n') ||
-                  label.contains('\r'))) {
-            throw MambaRegistryError(
-              'A URI reference label for command "$name" must be meaningful single-line text.',
-            );
-          }
-          return 'uri:$uri';
-      }
-    }
-
-    final referenceKeys = <String>{};
-    for (final reference in seeAlso ?? const <DocumentationReference>[]) {
-      if (!referenceKeys.add(referenceKey(reference))) {
-        throw MambaRegistryError(
-          'A reference for command "$name" is documented twice.',
-        );
-      }
-    }
-    const reservedAdditionalSectionTitles = {
-      'NAME',
-      'SYNOPSIS',
-      'DESCRIPTION',
-      'COMMANDS',
-      'ARGUMENTS',
-      'OPTIONS',
-      'EXIT STATUS',
-      'ENVIRONMENT',
-      'FILES',
-      'EXAMPLES',
-      'SEE ALSO',
-    };
-    bool hasControlLineWhitespace(String value) => value.runes.any(
-      (rune) =>
-          const {0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029}.contains(rune),
+    _validateDocumentation(
+      owner: 'command "$name"',
+      exitStatuses: exitStatuses,
+      examples: examples,
+      environmentVariables: environmentVariables,
+      files: files,
+      seeAlso: seeAlso,
+      additionalSections: additionalSections,
     );
-    final sectionTitles = <String>{};
-    for (final section
-        in additionalSections ?? const <DocumentationSection>[]) {
-      if (section.title.trim().isEmpty ||
-          hasControlLineWhitespace(section.title)) {
-        throw MambaRegistryError(
-          'An additional section for command "$name" must have a meaningful single-line title.',
-        );
-      }
-      if (reservedAdditionalSectionTitles.contains(
-        section.title.trim().toUpperCase(),
-      )) {
-        throw MambaRegistryError(
-          'Additional section "${section.title}" for command "$name" duplicates a generated manual section.',
-        );
-      }
-      if (section.body.trim().isEmpty) {
-        throw MambaRegistryError(
-          'Additional section "${section.title}" for command "$name" must have a meaningful body.',
-        );
-      }
-      if (!sectionTitles.add(section.title)) {
-        throw MambaRegistryError(
-          'Additional section "${section.title}" for command "$name" is documented twice.',
-        );
-      }
-    }
     if ((paired ?? const <PairedOptionsDefinition>[]).any(
           (group) => group.options.isEmpty,
         ) ||

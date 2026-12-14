@@ -4459,6 +4459,55 @@ final class DocumentationSection {
   final String body;
 }
 
+/// A manual page supplied directly by an application.
+///
+/// Authored pages describe non-command topics such as configuration file
+/// formats or overview documentation. Registry creation validates the page
+/// name, descriptions, and documentation metadata. Page identity is the
+/// `(name, section)` pair; colliding generated or authored identities are
+/// registry errors.
+final class AuthoredManualPage {
+  /// Records one authored manual page.
+  const new({
+    required this.name,
+    required this.section,
+    required this.shortDescription,
+    this.longDescription,
+    this.examples,
+    this.environmentVariables,
+    this.files,
+    this.seeAlso,
+    this.additionalSections,
+  });
+
+  /// The portable manual page name without a section suffix.
+  final String name;
+
+  /// The numbered manual section containing the page.
+  final ManualSection section;
+
+  /// The page's brief description.
+  final String shortDescription;
+
+  /// Extended descriptive prose, or `null` when absent.
+  final String? longDescription;
+
+  /// Authored invocation or configuration examples for this page.
+  final List<DocumentationExample>? examples;
+
+  /// Environment-variable documentation for this page.
+  final List<DocumentationEnvironmentVariable>? environmentVariables;
+
+  /// File documentation for this page.
+  final List<DocumentationFile>? files;
+
+  /// Authored cross-references for this page.
+  final List<DocumentationReference>? seeAlso;
+
+  /// Additional page sections in authored order.
+  final List<DocumentationSection>? additionalSections;
+}
+
 /// A command's local syntax, help metadata, and application-owned behavior.
 ///
 /// Subclass this type and implement [name], [shortDescription], and [run]. Retain

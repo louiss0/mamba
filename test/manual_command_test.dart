@@ -249,6 +249,38 @@ void main() {
       },
     );
 
+    test('writes authored non-command manual pages', () async {
+      final directory = tempDirectory('mamba_manual_authored_');
+      final result = await Executor(
+        'probe',
+        'Probe tool.',
+        '1.0.0',
+        [ManualCommand.preset()],
+        authoredPages: const [
+          AuthoredManualPage(
+            name: 'probe-config',
+            section: ManualSection.fileFormats,
+            shortDescription: 'Probe configuration format.',
+            additionalSections: [
+              DocumentationSection('SCHEMA', 'Use **strict** YAML.'),
+            ],
+          ),
+        ],
+      ).fake().execute(['manual', '--output-root', directory.path]);
+
+      expect(result, isA<MambaSuccessResult>());
+      final page = File('${directory.path}/man5/probe-config.5');
+      expect(page.existsSync(), isTrue);
+      final contents = page.readAsStringSync();
+      expect(contents, contains('.TH PROBE-CONFIG 5'));
+      expect(
+        contents,
+        contains('probe-config \\- Probe configuration format.'),
+      );
+      expect(contents, contains('.SH SCHEMA'));
+      expect(contents, isNot(contains('.SH SYNOPSIS')));
+    });
+
     test(
       'uses the OS-aware default manual root for an installed executable',
       () async {

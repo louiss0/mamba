@@ -226,6 +226,7 @@ final class Executor {
     this.environmentVariables,
     this.seeAlso,
     this.additionalSections,
+    this.authoredPages,
     List<DocumentationFile>? files,
     List<AccessorListOption>? accessors,
     List<Flag<Object?>>? flags,
@@ -275,6 +276,9 @@ final class Executor {
 
   /// Authored additional sections for the application root page.
   final List<DocumentationSection>? additionalSections;
+
+  /// Non-command manual pages supplied by the application.
+  final List<AuthoredManualPage>? authoredPages;
 
   /// Retained root accessor declarations available at every command scope.
   final List<AccessorListOption> accessors;
@@ -471,6 +475,7 @@ final class _Execution {
         files: executor.documentedFiles,
         seeAlso: executor.seeAlso,
         additionalSections: executor.additionalSections,
+        authoredPages: executor.authoredPages,
         flags: executor.flags,
         options: executor.options,
         accessors: executor.accessors,

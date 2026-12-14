@@ -138,6 +138,16 @@ void main() {
       expect((uri as UriDocumentationReference).label, 'Documentation');
     });
 
+    test('the public barrel exposes authored manual page metadata', () {
+      const page = AuthoredManualPage(
+        name: 'rig-config',
+        section: ManualSection.fileFormats,
+        shortDescription: 'Configuration format.',
+      );
+      expect(page.name, 'rig-config');
+      expect(page.section.number, 5);
+    });
+
     test(
       'the public barrel exposes additional section documentation metadata',
       () {

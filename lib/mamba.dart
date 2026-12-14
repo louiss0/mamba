@@ -70,6 +70,7 @@ export 'command.dart'
         AccessorPrimitiveOption,
         AccessorStringOption,
         Alias,
+        AuthoredManualPage,
         ManualPageDocumentationReference,
         ManualSection,
         BooleanFlag,

@@ -498,6 +498,7 @@ RegistryRecord _copyRegistryRecord(
     files: record.files,
     seeAlso: record.seeAlso,
     additionalSections: record.additionalSections,
+    authoredPages: record.authoredPages,
     commands: record.commands,
     variadic: record.variadic,
     positionals: record.positionals,
@@ -514,6 +515,154 @@ RegistryRecord _copyRegistryRecord(
 }
 
 void main() {
+  test('generates an authored topic page in its manual section', () {
+    final registry = CommandRegistry.create(
+      'rig',
+      'Deployment tools.',
+      authoredPages: const [
+        AuthoredManualPage(
+          name: 'rig-config',
+          section: ManualSection.fileFormats,
+          shortDescription: 'Rig configuration format.',
+        ),
+      ],
+    );
+
+    final pages = MambaManPageFormatter().format(registry.toRecord());
+
+    final page = pages.singleWhere((page) => page.path == 'man5/rig-config.5');
+    expect(page.contents, r'''
+.TH RIG-CONFIG 5
+.SH NAME
+rig-config \- Rig configuration format.
+.SH DESCRIPTION
+Rig configuration format.
+''');
+  });
+
+  test('renders authored page metadata without command sections', () {
+    final registry = CommandRegistry.create(
+      'rig',
+      'Deployment tools.',
+      authoredPages: [
+        AuthoredManualPage(
+          name: 'rig-config',
+          section: ManualSection.fileFormats,
+          shortDescription: 'Rig configuration format.',
+          longDescription: 'Detailed configuration rules.',
+          environmentVariables: const [
+            DocumentationEnvironmentVariable('RIG_CONFIG', 'Config override.'),
+          ],
+          files: const [
+            DocumentationFile('rig.yaml', 'Main configuration file.'),
+          ],
+          examples: const [
+            DocumentationExample(
+              literal: 'deploy:\n  target: production',
+              description: 'A production deployment entry.',
+            ),
+          ],
+          additionalSections: const [
+            DocumentationSection('SCHEMA', 'Use **strict** YAML.'),
+          ],
+          seeAlso: [
+            DocumentationReference.manualPage(
+              'rig',
+              ManualSection.userCommands,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final page = MambaManPageFormatter()
+        .format(registry.toRecord())
+        .singleWhere((page) => page.path == 'man5/rig-config.5');
+
+    for (final expected in [
+      '.SH DESCRIPTION',
+      'Detailed configuration rules.',
+      '.SH ENVIRONMENT',
+      'RIG_CONFIG',
+      '.SH FILES',
+      'rig.yaml',
+      '.SH EXAMPLES',
+      'deploy:',
+      '.SH SCHEMA',
+      '.SH SEE ALSO',
+      '.BR rig (1)',
+    ]) {
+      expect(page.contents, contains(expected));
+    }
+    expect(page.contents, isNot(contains('.SH SYNOPSIS')));
+    expect(page.contents, isNot(contains('.SH OPTIONS')));
+    expect(page.contents, isNot(contains('.SH EXIT STATUS')));
+    expect(
+      page.contents.indexOf('.SH ENVIRONMENT'),
+      lessThan(page.contents.indexOf('.SH FILES')),
+    );
+    expect(
+      page.contents.indexOf('.SH EXAMPLES'),
+      lessThan(page.contents.indexOf('.SH SCHEMA')),
+    );
+    expect(
+      page.contents.indexOf('.SH SCHEMA'),
+      lessThan(page.contents.indexOf('.SH SEE ALSO')),
+    );
+  });
+
+  test('rejects authored page identity collisions with generated pages', () {
+    final registry = CommandRegistry.create(
+      'rig',
+      'Deployment tools.',
+      commands: [TestCommand('config', 'Configure rig.')],
+      authoredPages: const [
+        AuthoredManualPage(
+          name: 'rig-config',
+          section: ManualSection.userCommands,
+          shortDescription: 'Configuration topic.',
+        ),
+      ],
+    );
+
+    expect(
+      () => MambaManPageFormatter().format(registry.toRecord()),
+      throwsA(
+        isA<MambaRegistryError>().having(
+          (error) => error.message,
+          'message',
+          contains('man1/rig-config.1'),
+        ),
+      ),
+    );
+  });
+
+  test(
+    'allows a generated command name and authored topic in different sections',
+    () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [TestCommand('config', 'Configure rig.')],
+        authoredPages: const [
+          AuthoredManualPage(
+            name: 'rig-config',
+            section: ManualSection.fileFormats,
+            shortDescription: 'Configuration format.',
+          ),
+        ],
+      );
+
+      final paths = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .map((page) => page.path)
+          .toSet();
+
+      expect(paths, contains('man1/rig-config.1'));
+      expect(paths, contains('man5/rig-config.5'));
+    },
+  );
+
   test('continues an indented literal block across a blank line', () {
     final registry = CommandRegistry.create(
       'rig',
@@ -2480,6 +2629,16 @@ Command-line parsing or validation failed.
             ManualSection.fileFormats,
           ),
         ],
+        authoredPages: const [
+          AuthoredManualPage(
+            name: 'rig-config',
+            section: ManualSection.fileFormats,
+            shortDescription: 'Rig configuration format.',
+            additionalSections: [
+              DocumentationSection('SCHEMA', 'Use **strict** YAML.'),
+            ],
+          ),
+        ],
         flags: [BooleanFlag('verbose')],
         options: [StringOption('config')],
         commands: [
@@ -2538,6 +2697,10 @@ Command-line parsing or validation failed.
         expect(result.exitCode, 0);
         final plain = '${result.stdout}';
         expect(plain, contains('NAME'));
+        if (page.path == 'man5/rig-config.5') {
+          expect(plain, contains('SCHEMA'));
+          expect(plain, contains('strict'));
+        }
         if (page.path == 'man1/rig-synopsis.1') {
           expect(plain, contains('--output OUTPUT'));
           expect(plain, contains('[--count COUNT]'));

@@ -242,6 +242,113 @@ Matcher matchRegistry(
 }
 
 void main() {
+  group('authored manual page declaration validity', () {
+    test('rejects invalid names and empty descriptions', () {
+      for (final page in [
+        const AuthoredManualPage(
+          name: 'bad/name',
+          section: ManualSection.fileFormats,
+          shortDescription: 'Configuration.',
+        ),
+        const AuthoredManualPage(
+          name: 'rig-config',
+          section: ManualSection.fileFormats,
+          shortDescription: ' ',
+        ),
+        const AuthoredManualPage(
+          name: 'rig-config',
+          section: ManualSection.fileFormats,
+          shortDescription: 'Configuration.',
+          longDescription: ' ',
+        ),
+      ]) {
+        expect(
+          () => CommandRegistry.create(
+            'rig',
+            'Deployment tools.',
+            authoredPages: [page],
+          ),
+          throwsA(isA<MambaRegistryError>()),
+        );
+      }
+    });
+
+    test('allows one page name in different manual sections only', () {
+      AuthoredManualPage page(ManualSection section) => AuthoredManualPage(
+        name: 'rig-config',
+        section: section,
+        shortDescription: 'Configuration.',
+      );
+
+      expect(
+        () => CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          authoredPages: [
+            page(ManualSection.fileFormats),
+            page(ManualSection.miscellaneous),
+          ],
+        ),
+        returnsNormally,
+      );
+      expect(
+        () => CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          authoredPages: [
+            page(ManualSection.fileFormats),
+            page(ManualSection.fileFormats),
+          ],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+
+    test('validates nested documentation metadata as page metadata', () {
+      expect(
+        () => CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          authoredPages: const [
+            AuthoredManualPage(
+              name: 'rig-config',
+              section: ManualSection.fileFormats,
+              shortDescription: 'Configuration.',
+              additionalSections: [
+                DocumentationSection('OPTIONS', 'Reserved generated heading.'),
+              ],
+            ),
+          ],
+        ),
+        throwsA(
+          isA<MambaRegistryError>().having(
+            (error) => error.message,
+            'message',
+            contains('duplicates a generated manual section'),
+          ),
+        ),
+      );
+    });
+
+    test('snapshots authored manual pages at the application root', () {
+      const page = AuthoredManualPage(
+        name: 'rig-config',
+        section: ManualSection.fileFormats,
+        shortDescription: 'Configuration.',
+      );
+
+      final record = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        authoredPages: const [page],
+      ).toRecord();
+
+      expect(record.authoredPages, hasLength(1));
+      expect(identical(record.authoredPages!.single, page), isTrue);
+      expect(() => record.authoredPages!.add(page), throwsUnsupportedError);
+    });
+  });
+
   test('accessor groups expose no numeric bounds or step', () {
     final record = CommandRegistry.create(
       'probe',

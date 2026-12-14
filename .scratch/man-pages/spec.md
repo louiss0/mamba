@@ -40,11 +40,20 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 - Leaf-command pages document aliases for every segment in their command path, including inherited group-scope aliases, without expanding every accepted full command spelling. For example, a page may state that `remote` may be spelled `r` and that `add` may be spelled `a`; it does not need to enumerate `rig r a` and every other combination.
 - Alias documentation is rendered as a description paragraph after the short description and before the long description, using segment-qualified wording such as `Aliases: remote may be spelled r; add may be spelled a.`.
 
+### Authored manual pages
+
+- `authoredPages` is root-level metadata supplied through the executor or root registry rather than through individual commands.
+- `AuthoredManualPage` requires a portable filename-safe page name, a `ManualSection`, and a meaningful short description. It may carry a long description, examples, environment variables, files, references, and additional sections. Exit statuses are command behavior and are not part of authored topic pages.
+- Authored pages are independent topics: their metadata is scope-local to that page and does not inherit or propagate command-scope environment-variable or file documentation.
+- Duplicate authored `(page name, manual section)` identities are invalid; the same page name may appear in different manual sections. Authored identities also collide with generated command-page identities, whether detected during registry validation or manual generation, and collisions are registry errors.
+- Authored pages use `NAME` and `DESCRIPTION` followed by applicable `ENVIRONMENT`, `FILES`, `EXAMPLES`, additional sections, and `SEE ALSO` in the fixed page-section order. They do not receive command-specific `SYNOPSIS`, `ARGUMENTS`, `OPTIONS`, or automatic `EXIT STATUS` sections.
+- The `man(7)` adapter writes authored pages to their declared manual-section folder and suffix, such as `man5/rig-config.5`, and uses that section in the `.TH` header.
+
 ### Metadata API direction
 
 - Manual support should be an extension of Mamba's existing declarative command model.
 - Applications supply documentation through unprefixed direct fields such as `examples`, `exitStatuses`, `environmentVariables`, `files`, `seeAlso`, and related fields rather than a nested manual-configuration object.
-- `exitStatuses`, `examples`, `environmentVariables`, `files`, and `seeAlso` are concrete direct fields; the exact field list and validation rules for the remaining documentation metadata are still open.
+- `exitStatuses`, `examples`, `environmentVariables`, `files`, `seeAlso`, `additionalSections`, and root-level `authoredPages` are concrete direct fields; the exact representation of typed semantic documentation blocks and inlines remains open.
 - Documentation metadata is validated and retained by `CommandRegistry`, then copied into the immutable `RegistryRecord` integration snapshot so custom formatters can consume it without inspecting concrete command classes.
 - `files` remains the author-facing constructor label, but commands retain it as `documentedFiles` because `files` is a common input-handle name in command subclasses. Registry snapshots may use the shorter `files` field because records are not extended by application command classes.
 - The formatter seam follows the completion-integration model: a manual formatter receives the immutable `RegistryRecord` snapshot rather than mutable command instances or the full `CommandRegistry` structure.
@@ -52,7 +61,7 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 ### Metadata types and validation
 
 - Documentation metadata uses typed direct fields, not plain string lists and not a nested manual-configuration object.
-- Expected public entry types include `DocumentationExample`, `DocumentationExitStatus`, `DocumentationEnvironmentVariable`, `DocumentationFile`, `DocumentationReference`, `DocumentationSection`, and root-level `AuthoredManualPage`.
+- Public entry types include `DocumentationExample`, `DocumentationExitStatus`, `DocumentationEnvironmentVariable`, `DocumentationFile`, `DocumentationReference`, `DocumentationSection`, and root-level `AuthoredManualPage`.
 - The `Documentation...` naming reflects that the metadata is semantic documentation rather than `man(7)`-specific output configuration.
 - Structural metadata is strict: invalid names, empty required text, duplicates, malformed references, and colliding page identities are registry errors.
 - Lightweight prose markup remains forgiving: ambiguous or unclosed inline markup degrades to plain text rather than failing registry creation or generation.
@@ -237,9 +246,9 @@ DocumentationSection.blocks(
 
 `AuthoredManualPage` requires at least a portable page name, manual section, and short description. It may also carry long description, examples, environment variables, files, references, and additional sections. Exit statuses are command behavior and are not part of authored topic pages.
 
-Candidate strict validation rules:
+Implemented strict validation rules:
 
-- required strings must be nonempty after trimming surrounding whitespace; original meaningful content is otherwise retained
+- required strings must be nonempty after trimming surrounding whitespace; original meaningful content is otherwise retained. Optional prose such as an authored page long description must also be meaningful when supplied
 - exit statuses are integers from 0 through 255 and unique within one page
 - example literals are meaningful required strings and exact literal spellings are unique within one command scope; optional example descriptions must be meaningful when supplied
 - environment-variable names use portable shell syntax (`[A-Za-z_][A-Za-z0-9_]*`) and are unique within the inherited effective set; descriptions must be meaningful
@@ -266,10 +275,9 @@ Useful group pages are generated in addition to leaf-command pages; purely organ
 
 ## Open design questions
 
-1. What exact public types and validation rules apply to authored manual pages?
-2. How exactly should the semantic block/inline model be represented in the public API, and which existing prose fields should adopt it?
-3. What exact first `man(7)` macro subset is sufficient for the semantic model and reliably parsed by Pandoc?
+1. How exactly should the semantic block/inline model be represented in the public API, and which existing prose fields should adopt it?
+2. What exact first `man(7)` macro subset is sufficient for the semantic model and reliably parsed by Pandoc?
 
 ## Next design step
 
-Draft the concrete public metadata API and validation rules for the remaining documentation fields.
+Design the typed semantic documentation block/inline API and decide which existing prose fields adopt it first.

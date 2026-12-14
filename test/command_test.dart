@@ -328,6 +328,31 @@ Parser _typedPositionalParser({
 );
 
 void main() {
+  test('retains authored manual page metadata', () {
+    const page = AuthoredManualPage(
+      name: 'rig-config',
+      section: ManualSection.fileFormats,
+      shortDescription: 'Configuration format.',
+      longDescription: 'Detailed format rules.',
+      examples: [DocumentationExample(literal: 'deploy: production')],
+      environmentVariables: [
+        DocumentationEnvironmentVariable('RIG_CONFIG', 'Config override.'),
+      ],
+      files: [DocumentationFile('rig.yaml', 'Configuration file.')],
+      additionalSections: [DocumentationSection('SCHEMA', 'Schema rules.')],
+    );
+
+    expect(page.name, 'rig-config');
+    expect(page.section, ManualSection.fileFormats);
+    expect(page.shortDescription, 'Configuration format.');
+    expect(page.longDescription, 'Detailed format rules.');
+    expect(page.examples, hasLength(1));
+    expect(page.environmentVariables, hasLength(1));
+    expect(page.files, hasLength(1));
+    expect(page.additionalSections, hasLength(1));
+    expect(page.seeAlso, isNull);
+  });
+
   group('Numeric positionals', () {
     test('all scalar presence forms share conversion and omission rules', () {
       final requiredInt = IntPositional.required(
