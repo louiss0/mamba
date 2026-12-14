@@ -4587,6 +4587,18 @@ final class EnvironmentVariableDocumentationInline extends DocumentationInline {
   final String name;
 }
 
+/// An item in a typed documentation list.
+///
+/// Registry creation requires at least one block. Items may contain multiple
+/// blocks and nested lists, but the block graph must not form a cycle.
+final class DocumentationListItem {
+  /// Records one list item.
+  const new(this.blocks);
+
+  /// The item's semantic blocks in authored order.
+  final List<DocumentationBlock> blocks;
+}
+
 /// A vertical unit of semantic documentation content.
 sealed class DocumentationBlock {
   const new();
@@ -4600,6 +4612,15 @@ sealed class DocumentationBlock {
 
   /// A preformatted literal block.
   const factory literal(String literal) = LiteralDocumentationBlock;
+
+  /// An unordered list with at least one item.
+  const factory bulletList(List<DocumentationListItem> items) =
+      BulletListDocumentationBlock;
+
+  /// An ordered list with at least one item, numbered from one in authored
+  /// order.
+  const factory numberedList(List<DocumentationListItem> items) =
+      NumberedListDocumentationBlock;
 }
 
 /// A paragraph composed of inline content.
@@ -4618,6 +4639,24 @@ final class LiteralDocumentationBlock extends DocumentationBlock {
 
   /// The literal content, including meaningful line breaks.
   final String literal;
+}
+
+/// An unordered documentation list.
+final class BulletListDocumentationBlock extends DocumentationBlock {
+  /// Records an unordered list.
+  const new(this.items);
+
+  /// The list items in authored order.
+  final List<DocumentationListItem> items;
+}
+
+/// An ordered documentation list.
+final class NumberedListDocumentationBlock extends DocumentationBlock {
+  /// Records an ordered list.
+  const new(this.items);
+
+  /// The list items in authored order, numbered from one when rendered.
+  final List<DocumentationListItem> items;
 }
 
 /// An authored additional page section.

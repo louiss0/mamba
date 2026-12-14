@@ -70,7 +70,7 @@ The canonical domain vocabulary is recorded in `CONTEXT.md`. Important distincti
 - Executable command pages automatically document exit status `0` for successful completion and `1` for command-line parse/validation failure. Authors may replace either automatic entry by documenting the same status, or augment them with application-specific statuses. `EXIT STATUS` entries render in ascending numeric status order. Authored entries apply only to the scope where they are declared, so root, useful group, and leaf pages can each carry their own entries; only executable leaf pages receive the automatic entries.
 - Typed semantic inline nodes are leaf-only initially; semantic roles do not nest inside one another.
 - Semantic inline roles use a sealed class hierarchy with one precise type per role, so values carry only the data meaningful for that role and custom formatters can exhaustively pattern-match the closed vocabulary. The initial roles are plain text, emphasis, strong text, inline literal, hyperlink, manual-page reference, command invocation, flag, argument placeholder, path, and environment variable.
-- Typed documentation blocks also use a sealed hierarchy. The first implemented blocks are paragraphs containing ordered inlines and literal blocks preserving multiline text. Typed list blocks remain a later slice; their items should be able to contain multiple documentation blocks and nested lists, even though lightweight string markup supports only flat lists.
+- Typed documentation blocks also use a sealed hierarchy. Implemented blocks are paragraphs containing ordered inlines, literal blocks preserving multiline text, and bullet or numbered lists. Typed list items contain one or more documentation blocks and may contain nested lists, even though lightweight string markup supports only flat lists. Numbered lists are semantic ordered lists: numbers are generated from one in authored order rather than authored as text. Cycles in mutable documentation lists are registry errors rather than recursive validation failures.
 - Documented files need not exist, environment variables need not be set, hyperlinks need not be reachable, and manual references may point outside the application.
 
 ### Optional command factory
@@ -117,7 +117,7 @@ Research details and citations are in `.scratch/man-pages/os-install-locations.m
 - Documentation uses a semantic block/inline representation rather than target-specific markup.
 - Authoring is hybrid: ordinary prose is written as lightweight markup strings, while advanced sections may use typed semantic documentation blocks and inlines.
 - Initial lightweight markup supports paragraphs, flat bullet and numbered lists, indented or fenced literal blocks (fence info strings are ignored), `*emphasis*`, `**strong**`, `` `literal` ``, and `[label](uri)` hyperlinks. `DocumentationSection(title, body)` remains the forgiving lightweight-prose constructor. Emphasis, strong text, and inline literals use portable font escapes; hyperlinks degrade to `label <uri>` prose; ambiguous or unsupported inline markup remains plain text. Other generated prose fields remain plain escaped prose until the semantic documentation model is generalized.
-- `DocumentationSection.blocks(title, blocks)` is the precise typed constructor for advanced content. Semantic paragraphs concatenate ordered inline nodes exactly—separating whitespace belongs in neighboring plain-text roles—and literal blocks use the same indented no-fill rendering as example literals. The semantic inline model includes CLI-specific roles from the start: command, flag, argument placeholder, path, and environment variable. String markup does not need syntax for every role; generated content and typed blocks can use them.
+- `DocumentationSection.blocks(title, blocks)` is the precise typed constructor for advanced content. Semantic paragraphs concatenate ordered inline nodes exactly—separating whitespace belongs in neighboring plain-text roles—and literal blocks use the same indented no-fill rendering as example literals. In `man(7)`, typed lists use `.IP` item markers, `.sp` between multiple blocks in one item, and balanced `.RS`/`.RE` indentation for nested lists. The semantic inline model includes CLI-specific roles from the start: command, flag, argument placeholder, path, and environment variable. String markup does not need syntax for every role; generated content and typed blocks can use them.
 - Tables are deferred. The model should not prevent a future table block, but tables are not promised or implemented initially.
 - Unsupported or ambiguous inline markup degrades to plain text rather than failing generation.
 
@@ -261,7 +261,7 @@ Implemented strict validation rules:
 - manual-page references have portable page names and valid manual sections
 - URI references are absolute URIs with a scheme and optional meaningful single-line labels; no network reachability check occurs. Exact manual-page `(name, section)` pairs or URI spellings are unique within one command scope
 - additional section titles are meaningful single-line strings and exact title spellings are unique within one page; titles duplicating generated top-level page headings are reserved regardless of letter case or surrounding whitespace, line-breaking control whitespace is rejected, lightweight section bodies must be meaningful lightweight markup, and typed sections must contain at least one block
-- typed paragraphs must contain inline content; inline text roles must be meaningful single-line strings; hyperlink URIs must be absolute and whitespace-free; manual-page inline names must be portable page names; environment-variable inline names must use portable shell syntax; and typed literal blocks must be meaningful
+- typed paragraphs must contain inline content; inline text roles must be meaningful single-line strings; hyperlink URIs must be absolute and whitespace-free; manual-page inline names must be portable page names; environment-variable inline names must use portable shell syntax; typed literal blocks must be meaningful; typed lists and list items must be nonempty; and typed documentation blocks must not form cycles
 - authored page names are portable filename-safe manual page names without path separators
 - page identity collisions, including command-path hyphenation collisions, are registry errors
 - redeclaring inherited environment-variable names or exact documented file path spellings in a descendant is a registry error
@@ -282,9 +282,8 @@ Useful group pages are generated in addition to leaf-command pages; purely organ
 ## Open design questions
 
 1. Which existing prose fields should adopt typed blocks or inline roles, and how should authors migrate without losing the forgiving lightweight-prose path?
-2. What exact typed list block representation best supports multiple blocks per item and nested lists while remaining portable across `man(7)` and `mdoc(7)`?
-3. What exact first `mdoc(7)` adapter subset is sufficient for the semantic model?
+2. What exact first `mdoc(7)` adapter subset is sufficient for the semantic model?
 
 ## Next design step
 
-Design typed list blocks and decide which existing prose fields adopt semantic inline roles first.
+Decide which existing prose fields adopt typed blocks or semantic inline roles first.

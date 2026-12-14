@@ -1211,6 +1211,24 @@ void main() {
         const DocumentationSection.blocks('NOTES', [
           DocumentationBlock.literal(' '),
         ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.bulletList([]),
+        ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.numberedList([]),
+        ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.bulletList([DocumentationListItem([])]),
+        ]),
+        const DocumentationSection.blocks('NOTES', [
+          DocumentationBlock.numberedList([
+            DocumentationListItem([
+              DocumentationBlock.bulletList([
+                DocumentationListItem([DocumentationBlock.literal(' ')]),
+              ]),
+            ]),
+          ]),
+        ]),
       ];
 
       for (final section in invalidSections) {
@@ -1224,6 +1242,25 @@ void main() {
           reason: section.title,
         );
       }
+    });
+
+    test('rejects cyclic typed documentation blocks', () {
+      final itemBlocks = <DocumentationBlock>[];
+      final cyclic = DocumentationBlock.bulletList([
+        DocumentationListItem(itemBlocks),
+      ]);
+      itemBlocks.add(cyclic);
+
+      expect(
+        () => CommandRegistry.create(
+          'tool',
+          'Tool command.',
+          additionalSections: [
+            DocumentationSection.blocks('NOTES', [cyclic]),
+          ],
+        ),
+        throwsA(isA<MambaRegistryError>()),
+      );
     });
 
     test('snapshots typed documentation blocks and inline roles', () {
@@ -1245,6 +1282,18 @@ void main() {
           DocumentationInline.environmentVariable('RIG_TOKEN'),
         ]),
         DocumentationBlock.literal('rig deploy --token secret'),
+        DocumentationBlock.bulletList([
+          DocumentationListItem([
+            DocumentationBlock.paragraph([DocumentationInline.text('Prepare')]),
+            DocumentationBlock.numberedList([
+              DocumentationListItem([
+                DocumentationBlock.paragraph([
+                  DocumentationInline.text('Nested step'),
+                ]),
+              ]),
+            ]),
+          ]),
+        ]),
       ]);
 
       final record = CommandRegistry.create(

@@ -143,6 +143,9 @@ _Avoid_: Markdown documentation
 **Documentation block**:
 A vertical unit of semantic documentation content, such as a paragraph, list, literal block, or tagged list.
 
+**Documentation list item**:
+One item in a typed bullet or numbered documentation list. Its content is one or more documentation blocks, so an item may contain nested lists as well as prose and literal blocks.
+
 **Documentation inline**:
 A meaning-bearing region within a documentation block, such as emphasis, strong text, an inline literal, a hyperlink, a manual-page reference, or a CLI-specific role such as a command, flag, argument placeholder, path, or environment variable.
 _Avoid_: span when documentation structure is meant

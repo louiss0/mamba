@@ -784,16 +784,60 @@ final class MambaManPageFormatter implements ManPageFormatter {
   }
 
   String _semanticBlocks(List<DocumentationBlock> blocks) {
-    final rendered = [
-      for (final block in blocks)
-        switch (block) {
-          ParagraphDocumentationBlock paragraph => _protectRoffLineStarts(
-            paragraph.inlines.map(_semanticInline).join(),
-          ),
-          LiteralDocumentationBlock literal => _literalBlock(literal.literal),
-        },
-    ];
+    final rendered = [for (final block in blocks) _semanticBlock(block)];
     return rendered.join('\n.PP\n');
+  }
+
+  String _semanticBlock(DocumentationBlock block) => switch (block) {
+    ParagraphDocumentationBlock paragraph => _protectRoffLineStarts(
+      paragraph.inlines.map(_semanticInline).join(),
+    ),
+    LiteralDocumentationBlock literal => _literalBlock(literal.literal),
+    BulletListDocumentationBlock list => _semanticList(
+      list.items,
+      numbered: false,
+    ),
+    NumberedListDocumentationBlock list => _semanticList(
+      list.items,
+      numbered: true,
+    ),
+  };
+
+  String _semanticList(
+    List<DocumentationListItem> items, {
+    required bool numbered,
+  }) {
+    final indent = numbered ? 4 : 2;
+    final rendered = [
+      for (final (index, item) in items.indexed)
+        _semanticListItem(
+          item,
+          numbered ? '${index + 1}. 4' : r'\[bu] 2',
+          indent,
+        ),
+    ];
+    return rendered.join('\n');
+  }
+
+  String _semanticListItem(
+    DocumentationListItem item,
+    String marker,
+    int indent,
+  ) {
+    final rendered = [
+      for (final block in item.blocks) _semanticListItemBlock(block, indent),
+    ];
+    return '.IP $marker\n${rendered.join('\n.sp\n')}';
+  }
+
+  String _semanticListItemBlock(DocumentationBlock block, int indent) {
+    return switch (block) {
+      BulletListDocumentationBlock list =>
+        '.RS $indent\n${_semanticList(list.items, numbered: false)}\n.RE',
+      NumberedListDocumentationBlock list =>
+        '.RS $indent\n${_semanticList(list.items, numbered: true)}\n.RE',
+      _ => _semanticBlock(block),
+    };
   }
 
   String _semanticInline(DocumentationInline inline) => switch (inline) {

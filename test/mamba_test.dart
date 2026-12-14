@@ -166,11 +166,17 @@ void main() {
           DocumentationInline.text('Use '),
           DocumentationInline.flag('--token'),
         ]),
+        DocumentationBlock.numberedList([
+          DocumentationListItem([
+            DocumentationBlock.paragraph([DocumentationInline.text('Prepare')]),
+          ]),
+        ]),
       ]);
 
-      final block = (section as BlockDocumentationSection).blocks.single;
-      final paragraph = block as ParagraphDocumentationBlock;
+      final blocks = (section as BlockDocumentationSection).blocks;
+      final paragraph = blocks.first as ParagraphDocumentationBlock;
       expect(paragraph.inlines.last, isA<FlagDocumentationInline>());
+      expect(blocks.last, isA<NumberedListDocumentationBlock>());
     });
   });
 

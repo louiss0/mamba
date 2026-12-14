@@ -1901,23 +1901,58 @@ final class CommandRegistry {
       }
     }
 
-    void validateBlock(DocumentationBlock block) {
-      switch (block) {
-        case ParagraphDocumentationBlock paragraph:
-          if (paragraph.inlines.isEmpty) {
+    void validateBlock(
+      DocumentationBlock block, [
+      Set<DocumentationBlock>? activeBlocks,
+    ]) {
+      final active = activeBlocks ?? <DocumentationBlock>{};
+      if (!active.add(block)) {
+        throw MambaRegistryError(
+          'Documentation blocks for $owner must not form a cycle.',
+        );
+      }
+      try {
+        void validateList(List<DocumentationListItem> items, String kind) {
+          if (items.isEmpty) {
             throw MambaRegistryError(
-              'A documentation paragraph for $owner must contain inline content.',
+              'A $kind documentation list for $owner must contain an item.',
             );
           }
-          for (final inline in paragraph.inlines) {
-            validateInline(inline);
+          for (final item in items) {
+            if (item.blocks.isEmpty) {
+              throw MambaRegistryError(
+                'A $kind documentation list item for $owner must contain a block.',
+              );
+            }
+            for (final itemBlock in item.blocks) {
+              validateBlock(itemBlock, active);
+            }
           }
-        case LiteralDocumentationBlock literal:
-          if (literal.literal.trim().isEmpty) {
-            throw MambaRegistryError(
-              'A documentation literal block for $owner must be meaningful.',
-            );
-          }
+        }
+
+        switch (block) {
+          case ParagraphDocumentationBlock paragraph:
+            if (paragraph.inlines.isEmpty) {
+              throw MambaRegistryError(
+                'A documentation paragraph for $owner must contain inline content.',
+              );
+            }
+            for (final inline in paragraph.inlines) {
+              validateInline(inline);
+            }
+          case LiteralDocumentationBlock literal:
+            if (literal.literal.trim().isEmpty) {
+              throw MambaRegistryError(
+                'A documentation literal block for $owner must be meaningful.',
+              );
+            }
+          case BulletListDocumentationBlock list:
+            validateList(list.items, 'bullet');
+          case NumberedListDocumentationBlock list:
+            validateList(list.items, 'numbered');
+        }
+      } finally {
+        active.remove(block);
       }
     }
 

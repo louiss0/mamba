@@ -361,16 +361,22 @@ void main() {
         DocumentationInline.hyperlink('Guide', 'https://example.com/guide'),
       ]),
       DocumentationBlock.literal('rig deploy --token secret'),
+      DocumentationBlock.bulletList([
+        DocumentationListItem([
+          DocumentationBlock.paragraph([DocumentationInline.text('Prepare')]),
+        ]),
+      ]),
     ]);
 
     final typed = section as BlockDocumentationSection;
     expect(typed.title, 'AUTHENTICATION');
-    expect(typed.blocks, hasLength(2));
+    expect(typed.blocks, hasLength(3));
     final paragraph = typed.blocks.first as ParagraphDocumentationBlock;
     expect(paragraph.inlines.first, isA<TextDocumentationInline>());
     expect(paragraph.inlines[1], isA<StrongDocumentationInline>());
     expect(paragraph.inlines.last, isA<HyperlinkDocumentationInline>());
-    expect(typed.blocks.last, isA<LiteralDocumentationBlock>());
+    expect(typed.blocks[1], isA<LiteralDocumentationBlock>());
+    expect(typed.blocks.last, isA<BulletListDocumentationBlock>());
   });
 
   group('Numeric positionals', () {

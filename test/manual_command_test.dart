@@ -265,6 +265,13 @@ void main() {
                 DocumentationInline.environmentVariable('PROBE_TOKEN'),
                 DocumentationInline.text('.'),
               ]),
+              DocumentationBlock.bulletList([
+                DocumentationListItem([
+                  DocumentationBlock.paragraph([
+                    DocumentationInline.text('Keep the token secret.'),
+                  ]),
+                ]),
+              ]),
             ]),
           ],
         ),
@@ -275,6 +282,8 @@ void main() {
           .readAsStringSync();
       expect(page, contains('.SH AUTHENTICATION'));
       expect(page, contains(r'Use \fB--token\fR or \fBPROBE_TOKEN\fR.'));
+      expect(page, contains(r'.IP \[bu] 2'));
+      expect(page, contains('Keep the token secret.'));
     });
 
     test('writes authored non-command manual pages', () async {

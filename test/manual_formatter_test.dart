@@ -1635,6 +1635,103 @@ rig deploy --token secret
       );
     });
 
+    test('renders typed lists with item blocks and nested lists', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection.blocks('OPERATIONS', [
+                DocumentationBlock.bulletList([
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Prepare the deployment.'),
+                    ]),
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Confirm the target.'),
+                    ]),
+                    DocumentationBlock.literal('rig deploy production'),
+                    DocumentationBlock.bulletList([
+                      DocumentationListItem([
+                        DocumentationBlock.paragraph([
+                          DocumentationInline.text('Check the token scope.'),
+                        ]),
+                      ]),
+                    ]),
+                    DocumentationBlock.numberedList([
+                      DocumentationListItem([
+                        DocumentationBlock.paragraph([
+                          DocumentationInline.text('Record the release.'),
+                        ]),
+                      ]),
+                    ]),
+                  ]),
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Run the deployment.'),
+                    ]),
+                  ]),
+                ]),
+                DocumentationBlock.numberedList([
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Create the release.'),
+                    ]),
+                  ]),
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Publish the release.'),
+                    ]),
+                  ]),
+                ]),
+              ]),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains(r'''
+.SH OPERATIONS
+.IP \[bu] 2
+Prepare the deployment.
+.sp
+Confirm the target.
+.sp
+.RS 4
+.nf
+rig deploy production
+.fi
+.RE
+.sp
+.RS 2
+.IP \[bu] 2
+Check the token scope.
+.RE
+.sp
+.RS 2
+.IP 1. 4
+Record the release.
+.RE
+.IP \[bu] 2
+Run the deployment.
+.PP
+.IP 1. 4
+Create the release.
+.IP 2. 4
+Publish the release.
+'''),
+      );
+    });
+
     test('separates adjacent bullet and numbered lists', () {
       final registry = CommandRegistry.create(
         'rig',
@@ -2750,6 +2847,20 @@ Command-line parsing or validation failed.
                   DocumentationInline.environmentVariable('RIG_TOKEN'),
                   DocumentationInline.text('.'),
                 ]),
+                DocumentationBlock.bulletList([
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Prepare the deployment.'),
+                    ]),
+                    DocumentationBlock.bulletList([
+                      DocumentationListItem([
+                        DocumentationBlock.paragraph([
+                          DocumentationInline.text('Check the token scope.'),
+                        ]),
+                      ]),
+                    ]),
+                  ]),
+                ]),
               ]),
             ],
           ),
@@ -2793,6 +2904,8 @@ Command-line parsing or validation failed.
           expect(plain, contains('carefully'));
           expect(plain, contains('TYPED SEMANTICS'));
           expect(plain, contains('RIG_TOKEN'));
+          expect(plain, contains('Prepare the deployment.'));
+          expect(plain, contains('Check the token scope.'));
           final environmentIndex = plain.indexOf('ENVIRONMENT');
           final filesIndex = plain.indexOf('FILES');
           final examplesIndex = plain.indexOf('EXAMPLES');
