@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mamba/errors.dart';
 import 'package:mamba/executor.dart';
 import 'package:mamba/mamba_cli.dart';
 import 'package:path/path.dart' as p;
@@ -8,6 +9,44 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 
 void main() {
+  test('project scaffolding rejects an invalid runtime package name', () {
+    final directory = tempDirectory();
+
+    expect(
+      () => DirectoryProjectScaffolder(directory).scaffold(
+        'bad-name',
+        'Bad project.',
+        installDependencies: false,
+        initializeGitRepository: false,
+      ),
+      throwsA(
+        isA<MambaException>().having(
+          (error) => error.message,
+          'message',
+          contains('Invalid runtime package name "bad-name"'),
+        ),
+      ),
+    );
+  });
+
+  test('test command rejects malformed pubspec yaml', () async {
+    final directory = tempDirectory();
+    File('${directory.path}/pubspec.yaml').writeAsStringSync('name: [broken\n');
+    final sourceFile = File('${directory.path}/lib/admin.dart')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('final class AdminCommand {}\n');
+
+    final result = await Executor('tool', 'Tool.', '1.0.0', [
+      ScaffoldTestCommand(directory),
+    ]).fake().execute(['test', 'admin', sourceFile.path, '--append']);
+
+    expect(result, isA<MambaFailureResult>());
+    expect(
+      (result as MambaFailureResult).message,
+      'Cannot create a test for admin: pubspec.yaml has no valid package name.',
+    );
+  });
+
   group('help presentation forwarding', () {
     test(
       'the executable produces plain help when stdout is redirected',

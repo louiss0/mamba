@@ -432,6 +432,9 @@ final class _CreateExecutor implements MambaExecutor<void> {
       readStandardInput: process.readStandardInput,
       help: help(),
     );
+    // Real byte/status delivery is verified through subprocess integration
+    // tests; those writes occur outside the parent VM coverage collector.
+    // coverage:ignore-start
     for (final warning in result.warnings) {
       process.writeWarning(warning.message);
     }
@@ -447,6 +450,7 @@ final class _CreateExecutor implements MambaExecutor<void> {
         process.writeError(error.exception.message);
         process.processExitCode = code;
     }
+    // coverage:ignore-end
   }
 }
 

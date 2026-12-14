@@ -242,6 +242,21 @@ Matcher matchRegistry(
 }
 
 void main() {
+  test('accessor groups expose no numeric bounds or step', () {
+    final record = CommandRegistry.create(
+      'probe',
+      'Probe.',
+      accessors: [
+        AccessorListOption('settings', [AccessorIntOption('port')]),
+      ],
+    ).toRecord();
+
+    final group = record.accessors!.single;
+    expect(group.min, isNull);
+    expect(group.max, isNull);
+    expect(group.step, isNull);
+  });
+
   group('description metadata', () {
     test('snapshots short and long descriptions separately', () {
       final record = CommandRegistry.create(

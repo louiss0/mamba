@@ -423,6 +423,45 @@ RegistryRecord _emptyRecord() => (
 );
 
 void main() {
+  test('completes bounded integer and stepped double positionals', () {
+    final registry = CommandRegistry.create(
+      'probe',
+      'Numeric positionals.',
+      commands: [
+        TestCommand(
+          'run',
+          'Run.',
+          mandatoryPositionals: [
+            IntPositional('count', range: (min: 1, max: 2)),
+            DoublePositional('ratio', range: (min: 0.1, max: 0.3), step: 0.1),
+          ],
+        ),
+      ],
+    );
+
+    final script = ToFishCompletionConverter(registry.toRecord()).convert();
+
+    expect(script, contains('1'));
+    expect(script, contains('0.1'));
+    expect(script, contains('0.3'));
+  });
+
+  test('writes a Carapace numeric range for an integer accessor leaf', () {
+    final registry = CommandRegistry.create(
+      'probe',
+      'Accessors.',
+      accessors: [
+        AccessorListOption('network', [
+          AccessorIntOption('port', range: (min: 1, max: 3)),
+        ]),
+      ],
+    );
+
+    final completion = CarapaceSpecConverter(registry.toRecord()).convert();
+
+    expect(completion, contains(r'$carapace.number.Range({start: 1, end: 3})'));
+  });
+
   group('deprecated command alias candidates', () {
     final registry = CommandRegistry.create(
       'alias-probe',

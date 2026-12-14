@@ -429,6 +429,19 @@ enum _EscapedChoice implements MambaEnumValue {
   final String value;
 }
 
+enum _ControlEscapedChoice implements MambaEnumValue {
+  carriage('a\rb'),
+  tab('a\tb'),
+  bell('a\x07b'),
+  del('a\x7fb'),
+  backslash(r'a\b');
+
+  const new(this.value);
+
+  @override
+  final String value;
+}
+
 final class _EscapedChoiceCommand extends Command {
   new()
     : super(
@@ -501,6 +514,83 @@ RegistryRecord _copyRegistryRecord(
 }
 
 void main() {
+  test('continues an indented literal block across a blank line', () {
+    final registry = CommandRegistry.create(
+      'rig',
+      'Deployment tools.',
+      commands: [
+        TestCommand(
+          'run',
+          'Run.',
+          additionalSections: const [
+            DocumentationSection('DETAILS', '    first\n\n    second'),
+          ],
+        ),
+      ],
+    );
+
+    final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+    expect(page.contents, contains('.nf\nfirst\n\nsecond\n.fi'));
+  });
+
+  test('degrades an unclosed trailing emphasis delimiter to text', () {
+    final registry = CommandRegistry.create(
+      'rig',
+      'Deployment tools.',
+      commands: [
+        TestCommand(
+          'run',
+          'Run.',
+          additionalSections: const [
+            DocumentationSection('DETAILS', 'Before **bold*'),
+          ],
+        ),
+      ],
+    );
+
+    final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+    expect(page.contents, contains('Before **bold*'));
+  });
+
+  test('renders a short option label in an option entry', () {
+    final registry = CommandRegistry.create(
+      'rig',
+      'Deployment tools.',
+      commands: [
+        TestCommand(
+          'run',
+          'Run.',
+          options: [
+            StringOption('output', short: 'o', description: 'Output file.'),
+          ],
+        ),
+      ],
+    );
+
+    final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+    expect(page.contents, contains('.BI "-o, --output" " OUTPUT"'));
+  });
+
+  test('rejects line breaks in publication metadata', () {
+    final registry = CommandRegistry.create('rig', 'Deployment tools.');
+
+    expect(
+      () =>
+          MambaManPageFormatter(date: '2025-01-02\n')
+              .format(registry.toRecord()),
+      throwsA(
+        isA<ArgumentError>().having(
+          (error) => error.message,
+          'message',
+          contains('must be single-line'),
+        ),
+      ),
+    );
+  });
+
   group('MambaManPageFormatter', () {
     test('generates root and leaf manual pages', () {
       final registry = CommandRegistry.create(
@@ -1907,6 +1997,32 @@ Command-line parsing or validation failed.
         contains(
           r'.I "(a\e|b|two words|one\entwo|a\e{1\e,2\e}|\e[x\e]|a\e+b|a\e,b)"',
         ),
+      );
+    });
+
+    test('escapes control characters and backslashes in choice spellings', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'run',
+            'Run.',
+            mandatoryPositionals: const [
+              ChoicePositional<_ControlEscapedChoice>(
+                'choice',
+                choices: _ControlEscapedChoice.values,
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(r'.I (a\erb|a\etb|a\eu0007b|a\eu007fb|a\e\eb)'),
       );
     });
 
