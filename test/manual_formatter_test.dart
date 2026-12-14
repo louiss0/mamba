@@ -1191,6 +1191,81 @@ Command-line parsing or validation failed.
       },
     );
 
+    test('renders input descriptions as inline lightweight markup', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            mandatoryPositionals: const [
+              NormalPositional(
+                'target',
+                description: 'Deploy the *target* environment.',
+              ),
+            ],
+            variadic: NormalVariadic(description: 'Forward `extra` arguments.'),
+            flags: const [
+              BooleanFlag('color', description: 'Use `--color` output.'),
+            ],
+            options: [
+              StringOption.withDefault(
+                'mode',
+                defaultValue: '*plain*',
+                description: '.critical **mode** selection.',
+              ),
+            ],
+            pairedOptions: [
+              PairedOptions<String>([
+                PairStringOption('user'),
+                PairStringOption('password'),
+              ], description: 'Credentials for *remote* access.'),
+            ],
+            accessors: [
+              AccessorListOption('endpoint', [
+                AccessorStringOption('url', description: 'Endpoint *URL*.'),
+              ]),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaManPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains(
+          'Deploy the \\fItarget\\fR environment. (string; required; scalar)',
+        ),
+      );
+      expect(page.contents, contains('Forward \\f(CRextra\\fR arguments.'));
+      expect(
+        page.contents,
+        contains(
+          'Use \\f(CR--color\\fR output. (boolean; optional; scalar; default: false)',
+        ),
+      );
+      expect(
+        page.contents,
+        contains(
+          '\\&.critical \\fBmode\\fR selection. (string; optional; scalar; default: *plain*)',
+        ),
+      );
+      expect(
+        page.contents,
+        contains('Endpoint \\fIURL\\fR. (string; optional; scalar)'),
+      );
+      expect(
+        page.contents,
+        contains(
+          'Credentials for \\fIremote\\fR access. (optional; all members must be supplied together)',
+        ),
+      );
+    });
+
     test('renders inherited environment variables in root-to-leaf order', () {
       final registry = CommandRegistry.create(
         'rig',

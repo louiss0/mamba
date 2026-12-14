@@ -20,6 +20,10 @@ abstract interface class InputDefinition {
   String get name;
 
   /// The optional description displayed in help and completion metadata.
+  ///
+  /// Manual pages interpret this text as the inline lightweight markup
+  /// vocabulary documented by [DocumentationSection]. Help and completion
+  /// integrations currently display the readable markup source.
   String? get description;
 }
 

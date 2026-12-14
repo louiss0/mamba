@@ -606,7 +606,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final description =
         variadic?.description ?? 'Trailing arguments passed after --.';
     return '.TP\n.BR -- ${_spacedMacroText(_variadicExpression(variadic))}'
-        '\n${_roffText(description, lineStart: true)}';
+        '\n${_lightweightInline(description)}';
   }
 
   bool _samePath(List<String> left, List<String> right) =>
@@ -1164,8 +1164,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
 
     String label(Iterable<String> names) =>
         names.map((name) => '--$name').join(', ');
-    String entry(String names, String description) =>
-        '.TP\n.B ${_macroText(names)}\n${_roffText(description, lineStart: true)}';
+    String entry(String names, String renderedDescription) =>
+        '.TP\n.B ${_macroText(names)}\n$renderedDescription';
 
     final optionByName = {
       for (final option in options ?? const <RegistryOption>[])
@@ -1191,7 +1191,10 @@ final class MambaManPageFormatter implements ManPageFormatter {
         entries.add(
           entry(
             label(endpoints),
-            'Explicit occurrences cannot be supplied together.',
+            _roffText(
+              'Explicit occurrences cannot be supplied together.',
+              lineStart: true,
+            ),
           ),
         );
       }
@@ -1211,11 +1214,10 @@ final class MambaManPageFormatter implements ManPageFormatter {
         : group.single
         ? 'select at most one member'
         : 'select one or more members';
-    return [
-      if (group.description != null && group.description!.isNotEmpty)
-        group.description!,
+    return _inlineDescriptionWithSuffix(
+      group.description,
       '(${group.required ? 'required' : 'optional'}; $relationship)',
-    ].join(' ');
+    );
   }
 
   String _flagEntry(RegistryFlag flag, {bool contract = true}) {
@@ -1339,13 +1341,14 @@ final class MambaManPageFormatter implements ManPageFormatter {
     _ => 'string',
   };
 
-  String _contractDescription(String? description, List<String> details) {
-    final text = [
-      if (description != null && description.isNotEmpty) description,
-      '(${details.join('; ')})',
-    ].join(' ');
-    return '\n${_roffText(text, lineStart: true)}';
-  }
+  String _contractDescription(String? description, List<String> details) =>
+      '\n${_inlineDescriptionWithSuffix(description, '(${details.join('; ')})')}';
+
+  String _inlineDescriptionWithSuffix(String? description, String suffix) => [
+    if (description != null && description.isNotEmpty)
+      _lightweightInline(description),
+    _roffText(suffix, lineStart: false),
+  ].join(' ');
 
   String _optionValueExpression(String name, List<String>? choices) {
     return choices == null || choices.isEmpty
@@ -1354,7 +1357,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
   }
 
   String _entryDescription(String? description) =>
-      description == null ? '' : '\n${_roffText(description, lineStart: true)}';
+      description == null ? '' : '\n${_lightweightInline(description)}';
 
   String _choiceToken(String value) {
     final escaped = StringBuffer();
