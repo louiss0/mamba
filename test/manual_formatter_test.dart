@@ -274,6 +274,26 @@ final class _GroupSynopsisCommand extends Command {
   String? run(valueOf, args) => null;
 }
 
+final class _RepeatableGroupSynopsisCommand extends Command {
+  static final protocol = SelectedOptions<Object>.required([
+    RepeatablePairIntOption('tcp', range: (min: 1, max: 65535)),
+    const PairIntOption('udp', range: (min: 1, max: 65535)),
+  ], single: true);
+  static final paths = SelectedOptions<List<String>>([
+    RepeatablePairStringOption('include'),
+    RepeatablePairStringOption('exclude'),
+  ]);
+
+  new() : super(selectedOptions: [protocol, paths]);
+
+  @override
+  String get name => 'repeatable-group-synopsis';
+  @override
+  String get shortDescription => 'Exercise repeatable grouped synopsis.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
 final class _AccessorSynopsisCommand extends Command {
   new()
     : super(
@@ -954,6 +974,28 @@ Command-line parsing or validation failed.
       );
 
       expect(groupPage.contents, contains('Default command path: add.\n'));
+    });
+
+    test('documents the root default command path on the root page', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        defaultCommandPath: const ['remote'],
+        commands: [
+          TestGroupCommand('remote', [
+            TestCommand('add', 'Add a remote.'),
+          ], 'Manage remotes.'),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final rootPage = pages.firstWhere((page) => page.path == 'man1/rig.1');
+      final leafPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote-add.1',
+      );
+
+      expect(rootPage.contents, contains('Default command path: remote.\n'));
+      expect(leafPage.contents, isNot(contains('Default command path')));
     });
 
     test('omits pages for purely organizational groups', () {
@@ -2901,6 +2943,24 @@ Command-line parsing or validation failed.
           '.B "(--exact-a EXACT-A|--exact-b EXACT-B)"\n'
           '.RB [ -- ]\n'
           '.RI [ ... ]\n',
+        ),
+      );
+    });
+
+    test('marks repeatable group members with a one-or-more quantifier', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_RepeatableGroupSynopsisCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.B "((--tcp TCP)+|--udp UDP)"\n'
+          '.RI [ "((--include INCLUDE)+|(--exclude EXCLUDE)+){1,2}" ]\n',
         ),
       );
     });

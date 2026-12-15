@@ -5,6 +5,7 @@ import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/alias_labels.dart';
 import 'package:mamba/src/lightweight_documentation_markup.dart';
+import 'package:mamba/src/manual_relationships.dart';
 import 'package:mamba/src/registry_inputs.dart';
 
 /// Macro names that `mdoc` invokes when they appear as macro arguments.
@@ -91,11 +92,11 @@ const _trailingPunctuationCharacters = '.,;:!?)]}';
 /// The semantic `mdoc(7)` manual-page formatter.
 ///
 /// The adapter preserves registry input-scope provenance in `OPTIONS`
-/// subsections and lowers lightweight or typed inline documentation to
-/// semantic macros for emphasis, literals, commands, flags, arguments,
-/// environment variables, paths, links, and manual references. Relationship
-/// notation, generated alias and default-path explanations, and richer typed
-/// block typography remain deferred.
+/// subsections, lowers lightweight or typed inline documentation to semantic
+/// macros, explains command-path aliases and default command paths as
+/// generated prose, and renders paired, selected, and conflicting input
+/// relationships in `SYNOPSIS` notation and an `Option relationships`
+/// subsection. Richer typed block typography remains deferred.
 final class MambaMdocPageFormatter implements ManPageFormatter {
   /// Creates a formatter with optional publication metadata.
   const new({this.date, this.source});
@@ -125,6 +126,9 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
         flags: registry.flags,
         options: registry.options,
         accessors: registry.accessors,
+        optionGroups: registry.optionGroups,
+        conflicts: registry.conflicts,
+        defaultCommandPath: registry.defaultCommandPath,
         exitStatuses: registry.exitStatuses,
         examples: registry.examples,
         environmentVariables: registry.environmentVariables,
@@ -161,6 +165,7 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     String? source, {
     required List<DocumentationEnvironmentVariable> environmentVariables,
     required List<DocumentationFile> files,
+    List<ManualAliasScope> aliasScopes = const <ManualAliasScope>[],
   }) {
     return [
       for (final command in commands ?? const <RegistryCommand>[])
@@ -175,6 +180,10 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
             ...files,
             ...command.files ?? const <DocumentationFile>[],
           ];
+          final currentScopes = [
+            ...aliasScopes,
+            (name: command.name, aliases: command.aliases),
+          ];
           return [
             if (!command.isGroup || _usefulGroup(command))
               _commandPage(
@@ -188,6 +197,12 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
                 flags: command.flags,
                 options: command.options,
                 accessors: command.accessors,
+                optionGroups: command.optionGroups,
+                conflicts: command.conflicts,
+                aliasScopes: currentScopes,
+                defaultCommandPath: command.isGroup
+                    ? command.defaultCommandPath
+                    : null,
                 automaticExitStatuses: !command.isGroup,
                 exitStatuses: command.exitStatuses,
                 examples: command.examples,
@@ -205,6 +220,7 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
                 source,
                 environmentVariables: effectiveVariables,
                 files: effectiveFiles,
+                aliasScopes: currentScopes,
               ),
           ];
         }(),
@@ -233,6 +249,10 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
+    List<RegistryOptionGroup>? optionGroups,
+    Map<String, List<String>> conflicts = const {},
+    List<ManualAliasScope>? aliasScopes,
+    List<String>? defaultCommandPath,
     bool automaticExitStatuses = false,
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
@@ -276,8 +296,8 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     final contents = [
       _prologue(pageName, 1, source),
       '.Sh NAME\n.Nm $pageName\n.Nd ${_escape(summary)}',
-      '.Sh SYNOPSIS\n${_invocation(path, visibleFlags, visibleOptions, accessorOptions, positionals, groupPage)}',
-      '.Sh DESCRIPTION\n${_prose(shortDescription, longDescription)}',
+      '.Sh SYNOPSIS\n${_invocation(path, visibleFlags, visibleOptions, accessorOptions, positionals, groupPage, optionGroups: optionGroups)}',
+      '.Sh DESCRIPTION\n${_prose(shortDescription, longDescription, aliasExplanation: manualAliasSentence(aliasScopes), defaultPathExplanation: manualDefaultPathSentence(defaultCommandPath))}',
       if (!groupPage) _taggedSection('ARGUMENTS', positionalEntries),
       if (groupPage) _taggedSection('COMMANDS', commandEntries),
       _options(
@@ -287,6 +307,8 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
         flags: flags,
         options: options,
         accessors: accessors,
+        optionGroups: optionGroups,
+        conflicts: conflicts,
       ),
       _exitStatus(exitStatuses, automatic: automaticExitStatuses),
       _environment(environmentVariables),
@@ -333,10 +355,7 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
       '${_descriptionWithContract(leaf.accessor.description, _accessorContract(leaf.accessor))}';
 
   String _descriptionWithContract(String? description, String contract) =>
-      _renderInlineMdoc([
-        ...parseLightweightDocumentationInline(description ?? ''),
-        TextDocumentationInline(' ($contract)'),
-      ]);
+      _inlineWithPlainSuffix(description, '($contract)');
 
   String _longFlag(String name) => '\\-$name';
 
@@ -356,15 +375,16 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     List<RegistryOption> options,
     List<RegistryAccessorLeaf> accessors,
     List<RegistryPositional>? positionals,
-    bool groupPage,
-  ) {
+    bool groupPage, {
+    List<RegistryOptionGroup>? optionGroups,
+  }) {
     return [
       [
         '.Nm ${path.first}',
         for (final part in path.skip(1)) 'Cm $part',
       ].join(' '),
       for (final flag in flags) '.Op Fl ${_longFlag(flag.name)}',
-      for (final option in options) _synopsisOption(option),
+      ..._synopsisOptions(options, optionGroups),
       for (final leaf in accessors) _synopsisAccessor(leaf),
       for (final control in Parser.controlFlags)
         '.Op Fl ${_longFlag(control.name)}',
@@ -375,6 +395,53 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
       if (groupPage) ...['.Op Ar command', '.Op Ar args ...'],
       if (!groupPage) ...['.Op Cm --', '.Op Ar args ...'],
     ].join('\n');
+  }
+
+  List<String> _synopsisOptions(
+    List<RegistryOption> options,
+    List<RegistryOptionGroup>? optionGroups,
+  ) {
+    final visibleOptionsByName = {
+      for (final option in options)
+        if (!option.hidden) option.name: option,
+    };
+    final completeGroups = {
+      for (final group in manualVisibleGroups(
+        optionGroups,
+        visibleOptionsByName,
+      ))
+        group.group: group.members,
+    };
+    final groupByMember = <String, RegistryOptionGroup>{
+      for (final group in optionGroups ?? const <RegistryOptionGroup>[])
+        for (final member in group.members) member: group,
+    };
+    final emittedGroups = <RegistryOptionGroup>{};
+    final lines = <String>[];
+    for (final option in options) {
+      if (option.hidden) continue;
+      if (option.pairedOptions == null) {
+        lines.add(_synopsisOption(option));
+        continue;
+      }
+      final group = groupByMember[option.name];
+      if (group == null || !emittedGroups.add(group)) continue;
+      final members = completeGroups[group];
+      if (members == null) continue;
+      lines.add(_synopsisGroupComposite(group, members));
+    }
+    return lines;
+  }
+
+  // Composite relationship expressions are grammar notation, not semantic
+  // input references, so each is lowered as one protected literal macro
+  // argument until exact no-space inline concatenation exists.
+  String _synopsisGroupComposite(
+    RegistryOptionGroup group,
+    List<RegistryOption> members,
+  ) {
+    final literal = 'Li ${_arg(manualGroupExpression(group, members))}';
+    return group.required ? '.$literal' : '.Op $literal';
   }
 
   String _synopsisOption(RegistryOption option) {
@@ -395,6 +462,8 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
+    List<RegistryOptionGroup>? optionGroups,
+    Map<String, List<String>> conflicts = const {},
   }) {
     final currentPath = commandPath.skip(1).toList();
     final effectiveScopes = registryInputScopesWithFallback(
@@ -456,6 +525,21 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     }
     addAccessorSection('Global accessor options', partitioned.global);
 
+    final relationshipEntries = _relationshipEntries(
+      orderedRegistryInputsByScope(
+        currentPath,
+        inputScopes,
+        fallbackFlags: flags,
+        fallbackOptions: options,
+        fallbackAccessors: accessors,
+      ),
+      optionGroups,
+      conflicts,
+    );
+    if (relationshipEntries.isNotEmpty) {
+      sections.add(subsection('Option relationships', relationshipEntries));
+    }
+
     final globalEntries = [
       if (partitioned.global != null) ...ordinaryEntries(partitioned.global!),
       for (final control in Parser.controlFlags)
@@ -464,6 +548,49 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     sections.add(subsection('Global options', globalEntries));
     return '.Sh OPTIONS\n${sections.join('\n')}';
   }
+
+  List<String> _relationshipEntries(
+    OrderedRegistryInputs inputs,
+    List<RegistryOptionGroup>? optionGroups,
+    Map<String, List<String>> conflicts,
+  ) {
+    final visibleNames = <String>{
+      for (final flag in inputs.flags)
+        if (!flag.hidden) flag.name,
+      for (final option in inputs.options)
+        if (!option.hidden) option.name,
+    };
+    for (final accessor in inputs.accessors) {
+      for (final leaf in registryAccessorLeaves(accessor, accessor.name)) {
+        visibleNames.add(leaf.path);
+      }
+    }
+    final visibleOptionsByName = {
+      for (final option in inputs.options)
+        if (!option.hidden) option.name: option,
+    };
+
+    String label(Iterable<String> names) =>
+        names.map((name) => 'Fl ${_longFlag(name)}').join(' , ');
+
+    return [
+      for (final group in manualVisibleGroups(
+        optionGroups,
+        visibleOptionsByName,
+      ))
+        '.It ${label(group.group.members)}\n'
+            '${_inlineWithPlainSuffix(group.group.description, manualGroupRelationshipSuffix(group.group, group.members))}',
+      for (final pair in manualVisibleConflictPairs(conflicts, visibleNames))
+        '.It ${label([pair.$1, pair.$2])}\n'
+            '${_text(manualConflictDescription)}',
+    ];
+  }
+
+  String _inlineWithPlainSuffix(String? description, String suffix) =>
+      _renderInlineMdoc([
+        ...parseLightweightDocumentationInline(description ?? ''),
+        TextDocumentationInline(' $suffix'),
+      ]);
 
   GeneratedManualPage _authoredPage(AuthoredManualPage page, String? source) {
     final contents = [
@@ -499,8 +626,15 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     return _escape(value);
   }
 
-  String _prose(String short, String? long) => [
+  String _prose(
+    String short,
+    String? long, {
+    String? aliasExplanation,
+    String? defaultPathExplanation,
+  }) => [
     _text(short),
+    if (aliasExplanation != null) _text(aliasExplanation),
+    if (defaultPathExplanation != null) _text(defaultPathExplanation),
     if (long != null && long.isNotEmpty) ..._paragraphs(long),
   ].join('\n.Pp\n');
 

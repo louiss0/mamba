@@ -4,6 +4,7 @@ import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/alias_labels.dart';
 import 'package:mamba/src/lightweight_documentation_markup.dart';
+import 'package:mamba/src/manual_relationships.dart';
 import 'package:mamba/src/registry_inputs.dart';
 
 /// One generated manual page and its manual-tree-relative path.
@@ -68,6 +69,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         positionals: registry.positionals,
         variadic: registry.variadic,
         inputScopes: registry.inputScopes,
+        defaultCommandPath: registry.defaultCommandPath,
         flags: registry.flags,
         options: registry.options,
         accessors: registry.accessors,
@@ -235,7 +237,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
   }
 
   String? _defaultPathDescription(List<String>? path) =>
-      path == null ? null : 'Default command path: ${path.join(' ')}.';
+      manualDefaultPathSentence(path);
 
   String _groupSynopsis(List<String> path, RegistryCommand command) => [
     '.B ${path.join(' ')}',
@@ -303,6 +305,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     RegistryVariadic? variadic,
     List<RegistryInputScope>? inputScopes,
     List<_CommandAliasScope>? aliasScopes,
+    List<String>? defaultCommandPath,
     bool automaticExitStatuses = false,
     List<DocumentationExitStatus>? exitStatuses,
     List<DocumentationExample>? examples,
@@ -321,6 +324,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final description = _description(
       shortDescription,
       aliasDescription: _aliasDescription(aliasScopes),
+      defaultPathDescription: _defaultPathDescription(defaultCommandPath),
       longDescription: longDescription,
     );
     return GeneratedManualPage(
@@ -360,15 +364,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
     ].where((part) => part.isNotEmpty).join('\n.PP\n');
   }
 
-  String? _aliasDescription(List<_CommandAliasScope>? scopes) {
-    final segments = [
-      for (final scope in scopes ?? const <_CommandAliasScope>[])
-        if (scope.aliases case final aliases? when aliases.isNotEmpty)
-          '${scope.name} may be spelled ${formatAliases(aliases)}',
-    ];
-    if (segments.isEmpty) return null;
-    return 'Aliases: ${segments.join('; ')}.';
-  }
+  String? _aliasDescription(List<_CommandAliasScope>? scopes) =>
+      manualAliasSentence(scopes);
 
   String _synopsis(
     List<String> path,
@@ -432,7 +429,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
   String _synopsisOption(RegistryOption option) {
     return _synopsisValueOption(
       '--${option.name}',
-      _optionValueExpression(option.name, option.choices),
+      manualOptionValueExpression(option.name, option.choices),
       required: option.required,
       repeatable: option.repeatable == true,
     );
@@ -442,7 +439,17 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<RegistryOption> options,
     List<RegistryOptionGroup>? optionGroups,
   ) {
-    final optionByName = {for (final option in options) option.name: option};
+    final visibleOptionsByName = {
+      for (final option in options)
+        if (!option.hidden) option.name: option,
+    };
+    final completeGroups = {
+      for (final group in manualVisibleGroups(
+        optionGroups,
+        visibleOptionsByName,
+      ))
+        group.group: group.members,
+    };
     final groupByMember = <String, RegistryOptionGroup>{
       for (final group in optionGroups ?? const <RegistryOptionGroup>[])
         for (final member in group.members) member: group,
@@ -451,51 +458,24 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final lines = <String>[];
     for (final option in options) {
       if (option.hidden) continue;
-      final line = _synopsisNamedOption(
-        option,
-        optionByName,
-        groupByMember,
-        emittedGroups,
-      );
-      if (line != null) lines.add(line);
+      if (option.pairedOptions == null) {
+        lines.add(_synopsisOption(option));
+        continue;
+      }
+      final group = groupByMember[option.name];
+      if (group == null || !emittedGroups.add(group)) continue;
+      final members = completeGroups[group];
+      if (members == null) continue;
+      lines.add(_synopsisOptionGroup(group, members));
     }
     return lines;
-  }
-
-  String? _synopsisNamedOption(
-    RegistryOption option,
-    Map<String, RegistryOption> optionByName,
-    Map<String, RegistryOptionGroup> groupByMember,
-    Set<RegistryOptionGroup> emittedGroups,
-  ) {
-    if (option.pairedOptions == null) return _synopsisOption(option);
-    final group = groupByMember[option.name];
-    if (group == null || !emittedGroups.add(group)) return null;
-    final members = [
-      for (final member in group.members)
-        if (optionByName[member] case final memberOption?)
-          if (!memberOption.hidden) memberOption,
-    ];
-    if (members.length != group.members.length) return null;
-    return _synopsisOptionGroup(group, members);
   }
 
   String _synopsisOptionGroup(
     RegistryOptionGroup group,
     List<RegistryOption> members,
   ) {
-    String memberExpression(RegistryOption option) {
-      final name = '--${option.name}';
-      final value = _optionValueExpression(option.name, option.choices);
-      return '$name $value';
-    }
-
-    final paired = members.any(
-      (option) => option.pairedOptions?.isNotEmpty == true,
-    );
-    final expression = paired
-        ? members.map(memberExpression).join(' ')
-        : '(${members.map(memberExpression).join('|')})${group.single ? '' : '{1,${members.length}}'}';
+    final expression = manualGroupExpression(group, members);
     if (group.required) return '.B ${_macroText(expression)}';
     return '.RI [ ${_macroText(expression)} ]';
   }
@@ -508,7 +488,10 @@ final class MambaManPageFormatter implements ManPageFormatter {
       for (final leaf in registryAccessorLeaves(accessor, accessorPath))
         _synopsisValueOption(
           '--${leaf.path}',
-          _optionValueExpression(leaf.accessor.name, leaf.accessor.choices),
+          manualOptionValueExpression(
+            leaf.accessor.name,
+            leaf.accessor.choices,
+          ),
           required: leaf.accessor.required,
           repeatable: false,
         ),
@@ -551,14 +534,14 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final choices = variadic?.choices;
     return choices == null || choices.isEmpty
         ? '...'
-        : '(${choices.map(_choiceToken).join('|')})';
+        : '(${choices.map(escapeManualChoiceToken).join('|')})';
   }
 
   String _positionalExpression(RegistryPositional positional) {
     final choices = positional.choices;
     final base = choices == null || choices.isEmpty
         ? positional.name.toUpperCase()
-        : '(${choices.map(_choiceToken).join('|')})';
+        : '(${choices.map(escapeManualChoiceToken).join('|')})';
     if (positional.repeatable != true) return base;
     final minimum = positional.required ? 1 : 0;
     return '$base{$minimum,${positional.max}}';
@@ -977,57 +960,29 @@ final class MambaManPageFormatter implements ManPageFormatter {
     String entry(String names, String renderedDescription) =>
         '.TP\n.B ${_macroText(names)}\n$renderedDescription';
 
-    final optionByName = {
+    final visibleOptionsByName = {
       for (final option in options ?? const <RegistryOption>[])
-        option.name: option,
+        if (!option.hidden) option.name: option,
     };
     final entries = <String>[
-      for (final group in optionGroups ?? const <RegistryOptionGroup>[])
-        if (group.members.every(visible.contains))
-          entry(
-            label(group.members),
-            _groupRelationshipDescription(group, optionByName),
+      for (final group in manualVisibleGroups(
+        optionGroups,
+        visibleOptionsByName,
+      ))
+        entry(
+          label(group.group.members),
+          _inlineDescriptionWithSuffix(
+            group.group.description,
+            manualGroupRelationshipSuffix(group.group, group.members),
           ),
+        ),
+      for (final pair in manualVisibleConflictPairs(conflicts, visible))
+        entry(
+          label([pair.$1, pair.$2]),
+          _roffText(manualConflictDescription, lineStart: true),
+        ),
     ];
-
-    final seenConflicts = <String>{};
-    for (final conflict in conflicts.entries) {
-      for (final target in conflict.value) {
-        if (!visible.contains(conflict.key) || !visible.contains(target)) {
-          continue;
-        }
-        final endpoints = [conflict.key, target]..sort();
-        if (!seenConflicts.add(endpoints.join('|'))) continue;
-        entries.add(
-          entry(
-            label(endpoints),
-            _roffText(
-              'Explicit occurrences cannot be supplied together.',
-              lineStart: true,
-            ),
-          ),
-        );
-      }
-    }
     return entries;
-  }
-
-  String _groupRelationshipDescription(
-    RegistryOptionGroup group,
-    Map<String, RegistryOption> optionByName,
-  ) {
-    final paired = group.members.any(
-      (member) => optionByName[member]?.pairedOptions?.isNotEmpty == true,
-    );
-    final relationship = paired
-        ? 'all members must be supplied together'
-        : group.single
-        ? 'select at most one member'
-        : 'select one or more members';
-    return _inlineDescriptionWithSuffix(
-      group.description,
-      '(${group.required ? 'required' : 'optional'}; $relationship)',
-    );
   }
 
   String _flagEntry(RegistryFlag flag, {bool contract = true}) {
@@ -1044,7 +999,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
   String _optionEntry(RegistryOption option) {
     final long = '--${option.name}';
     final label = option.short == null ? long : '-${option.short}, $long';
-    final value = _optionValueExpression(option.name, option.choices);
+    final value = manualOptionValueExpression(option.name, option.choices);
     return '.TP\n.BI ${_macroText(label)} ${_spacedMacroText(value)}'
         '${_contractDescription(option.description, _optionContract(option))}';
   }
@@ -1055,7 +1010,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
   ) {
     return [
       for (final leaf in registryAccessorLeaves(accessor, accessorPath))
-        '.TP\n.BI ${_macroText('--${leaf.path}')} ${_spacedMacroText(_optionValueExpression(leaf.accessor.name, leaf.accessor.choices))}'
+        '.TP\n.BI ${_macroText('--${leaf.path}')} ${_spacedMacroText(manualOptionValueExpression(leaf.accessor.name, leaf.accessor.choices))}'
             '${_contractDescription(leaf.accessor.description, _accessorContract(leaf.accessor))}',
     ];
   }
@@ -1160,48 +1115,8 @@ final class MambaManPageFormatter implements ManPageFormatter {
     _roffText(suffix, lineStart: false),
   ].join(' ');
 
-  String _optionValueExpression(String name, List<String>? choices) {
-    return choices == null || choices.isEmpty
-        ? name.toUpperCase()
-        : '(${choices.map(_choiceToken).join('|')})';
-  }
-
   String _entryDescription(String? description) =>
       description == null ? '' : '\n${_lightweightInline(description)}';
-
-  String _choiceToken(String value) {
-    final escaped = StringBuffer();
-    for (final codeUnit in value.runes) {
-      if (codeUnit == 0x0a) {
-        escaped.write(r'\n');
-      } else if (codeUnit == 0x0d) {
-        escaped.write(r'\r');
-      } else if (codeUnit == 0x09) {
-        escaped.write(r'\t');
-      } else if (codeUnit < 0x20 || codeUnit == 0x7f) {
-        escaped.write(r'\u');
-        escaped.write(codeUnit.toRadixString(16).padLeft(4, '0'));
-      } else if (codeUnit == 0x5c) {
-        escaped.write(r'\\');
-      } else if (const [
-        0x7c,
-        0x28,
-        0x29,
-        0x7b,
-        0x7d,
-        0x5b,
-        0x5d,
-        0x2c,
-        0x2b,
-      ].contains(codeUnit)) {
-        escaped.write(r'\');
-        escaped.writeCharCode(codeUnit);
-      } else {
-        escaped.writeCharCode(codeUnit);
-      }
-    }
-    return escaped.toString();
-  }
 
   String _spacedMacroText(String text) => _macroText(' $text');
 
