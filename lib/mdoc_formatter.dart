@@ -3,14 +3,99 @@ import 'package:mamba/errors.dart';
 import 'package:mamba/manual_formatter.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
+import 'package:mamba/src/alias_labels.dart';
+import 'package:mamba/src/lightweight_documentation_markup.dart';
+import 'package:mamba/src/registry_inputs.dart';
 
-/// The initial semantic `mdoc(7)` manual-page formatter.
+/// Macro names that `mdoc` invokes when they appear as macro arguments.
+const _callableMdocMacros = {
+  'Ac',
+  'Ad',
+  'An',
+  'Ao',
+  'Ap',
+  'Aq',
+  'Ar',
+  'At',
+  'Bc',
+  'Bo',
+  'Bq',
+  'Brc',
+  'Bro',
+  'Brq',
+  'Bsx',
+  'Bx',
+  'Cd',
+  'Cm',
+  'Dc',
+  'Do',
+  'Dq',
+  'Dv',
+  'Dx',
+  'Ec',
+  'Em',
+  'En',
+  'Eo',
+  'Er',
+  'Es',
+  'Ev',
+  'Fa',
+  'Fc',
+  'Fl',
+  'Fn',
+  'Fr',
+  'Ft',
+  'Fx',
+  'Ic',
+  'In',
+  'Li',
+  'Lk',
+  'Ms',
+  'Mt',
+  'Nm',
+  'No',
+  'Ns',
+  'Nx',
+  'Oc',
+  'Oo',
+  'Op',
+  'Ot',
+  'Ox',
+  'Pa',
+  'Pc',
+  'Pf',
+  'Po',
+  'Pq',
+  'Qc',
+  'Ql',
+  'Qo',
+  'Qq',
+  'Sc',
+  'So',
+  'Sq',
+  'Sx',
+  'Sy',
+  'Ta',
+  'Tn',
+  'Ux',
+  'Va',
+  'Vt',
+  'Xc',
+  'Xo',
+  'Xr',
+};
+
+const _mdocDelimiterCharacters = '([.,;:)]?!|';
+const _trailingPunctuationCharacters = '.,;:!?)]}';
+
+/// The semantic `mdoc(7)` manual-page formatter.
 ///
-/// This is a deliberately small first adapter. It preserves core registry
-/// documentation while using semantic macros for commands, flags,
-/// arguments, environment variables, paths, links, and manual references.
-/// Rich scoped input provenance, relationship notation, generated alias and
-/// default-path explanations, and lightweight inline typography are deferred.
+/// The adapter preserves registry input-scope provenance in `OPTIONS`
+/// subsections and lowers lightweight or typed inline documentation to
+/// semantic macros for emphasis, literals, commands, flags, arguments,
+/// environment variables, paths, links, and manual references. Relationship
+/// notation, generated alias and default-path explanations, and richer typed
+/// block typography remain deferred.
 final class MambaMdocPageFormatter implements ManPageFormatter {
   /// Creates a formatter with optional publication metadata.
   const new({this.date, this.source});
@@ -160,11 +245,12 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
   }) {
     final pageName = path.join('-');
     final summary = shortDescription.split('\n').first;
-    final visibleInputs = _inputs(
+    final visibleInputs = orderedRegistryInputsByScope(
+      path.skip(1).toList(),
       inputScopes,
-      flags: flags,
-      options: options,
-      accessors: accessors,
+      fallbackFlags: flags,
+      fallbackOptions: options,
+      fallbackAccessors: accessors,
     );
     final visibleFlags = [
       for (final flag in visibleInputs.flags)
@@ -176,23 +262,16 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     ];
     final accessorOptions = [
       for (final accessor in visibleInputs.accessors)
-        ..._accessorLeaves(accessor, accessor.name),
+        ...registryAccessorLeaves(accessor, accessor.name),
     ];
     final positionalEntries = [
       for (final positional in positionals ?? const <RegistryPositional>[])
         _positionalEntry(positional),
       if (!groupPage) _variadicEntry(variadic),
     ];
-    final optionEntries = [
-      for (final flag in visibleFlags) _flagEntry(flag),
-      for (final option in visibleOptions) _optionEntry(option),
-      for (final leaf in accessorOptions) _accessorEntry(leaf),
-      for (final control in Parser.controlFlags)
-        '.It Fl ${_longFlag(control.name)}\n${control.description}',
-    ];
     final commandEntries = [
       for (final command in childCommands ?? const <RegistryCommand>[])
-        '.It Cm ${_arg(command.name)}\n${_text(command.shortDescription.split('\n').first)}',
+        _childCommandEntry(command),
     ];
     final contents = [
       _prologue(pageName, 1, source),
@@ -201,7 +280,14 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
       '.Sh DESCRIPTION\n${_prose(shortDescription, longDescription)}',
       if (!groupPage) _taggedSection('ARGUMENTS', positionalEntries),
       if (groupPage) _taggedSection('COMMANDS', commandEntries),
-      _taggedSection('OPTIONS', optionEntries),
+      _options(
+        path,
+        inputScopes,
+        groupPage: groupPage,
+        flags: flags,
+        options: options,
+        accessors: accessors,
+      ),
       _exitStatus(exitStatuses, automatic: automaticExitStatuses),
       _environment(environmentVariables),
       _files(files),
@@ -216,28 +302,41 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
       ? null
       : '.Sh $title\n.Bl -tag -width Ds\n${entries.join('\n')}\n.El';
 
+  String _childCommandEntry(RegistryCommand command) {
+    final summary = command.shortDescription.split('\n').first;
+    final sentence = summary.endsWith('.') ? summary : '$summary.';
+    final aliases = formatAliases(command.aliases);
+    final description = aliases.isEmpty
+        ? sentence
+        : '$sentence Aliases: $aliases.';
+    return '.It Cm ${_arg(command.name)}\n${_text(description)}';
+  }
+
   String _positionalEntry(RegistryPositional positional) =>
       '.It Ar ${_arg(positional.name)}\n'
-      '${_text(_descriptionWithContract(positional.description, _positionalContract(positional)))}';
+      '${_descriptionWithContract(positional.description, _positionalContract(positional))}';
 
   String _variadicEntry(RegistryVariadic? variadic) =>
       '.It Cm -- Ar args ...\n'
-      '${_text(variadic?.description ?? 'Trailing arguments passed after --.')}';
+      '${_lightweightInline(variadic?.description ?? 'Trailing arguments passed after --.')}';
 
-  String _flagEntry(RegistryFlag flag) =>
+  String _flagEntry(RegistryFlag flag, {bool contract = true}) =>
       '.It ${_flagLabel(flag)}\n'
-      '${_text(_descriptionWithContract(flag.description, _flagContract(flag)))}';
+      '${contract ? _descriptionWithContract(flag.description, _flagContract(flag)) : _lightweightInline(flag.description ?? '')}';
 
   String _optionEntry(RegistryOption option) =>
       '.It ${_optionLabel(option)} Ar ${_arg(option.name)}\n'
-      '${_text(_descriptionWithContract(option.description, _optionContract(option)))}';
+      '${_descriptionWithContract(option.description, _optionContract(option))}';
 
-  String _accessorEntry((RegistryAccessor, String) leaf) =>
-      '.It Fl ${_longFlag(leaf.$2)} Ar ${_arg(leaf.$1.name)}\n'
-      '${_text(_descriptionWithContract(leaf.$1.description, _accessorContract(leaf.$1)))}';
+  String _accessorEntry(RegistryAccessorLeaf leaf) =>
+      '.It Fl ${_longFlag(leaf.path)} Ar ${_arg(leaf.accessor.name)}\n'
+      '${_descriptionWithContract(leaf.accessor.description, _accessorContract(leaf.accessor))}';
 
   String _descriptionWithContract(String? description, String contract) =>
-      '${description ?? ''} ($contract)'.trim();
+      _renderInlineMdoc([
+        ...parseLightweightDocumentationInline(description ?? ''),
+        TextDocumentationInline(' ($contract)'),
+      ]);
 
   String _longFlag(String name) => '\\-$name';
 
@@ -255,7 +354,7 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     List<String> path,
     List<RegistryFlag> flags,
     List<RegistryOption> options,
-    List<(RegistryAccessor, String)> accessors,
+    List<RegistryAccessorLeaf> accessors,
     List<RegistryPositional>? positionals,
     bool groupPage,
   ) {
@@ -283,46 +382,87 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     return option.required ? '.$invocation' : '.Op $invocation';
   }
 
-  String _synopsisAccessor((RegistryAccessor, String) leaf) {
-    final invocation = 'Fl ${_longFlag(leaf.$2)} Ar ${_arg(leaf.$1.name)}';
-    return leaf.$1.required ? '.$invocation' : '.Op $invocation';
+  String _synopsisAccessor(RegistryAccessorLeaf leaf) {
+    final invocation =
+        'Fl ${_longFlag(leaf.path)} Ar ${_arg(leaf.accessor.name)}';
+    return leaf.accessor.required ? '.$invocation' : '.Op $invocation';
   }
 
-  ({
-    List<RegistryFlag> flags,
-    List<RegistryOption> options,
-    List<RegistryAccessor> accessors,
-  })
-  _inputs(
-    List<RegistryInputScope>? scopes, {
+  String _options(
+    List<String> commandPath,
+    List<RegistryInputScope>? inputScopes, {
+    required bool groupPage,
     List<RegistryFlag>? flags,
     List<RegistryOption>? options,
     List<RegistryAccessor>? accessors,
   }) {
-    if (scopes == null || scopes.isEmpty) {
-      return (
-        flags: flags ?? const [],
-        options: options ?? const [],
-        accessors: accessors ?? const [],
-      );
-    }
-    return (
-      flags: [for (final scope in scopes) ...scope.flags ?? const []],
-      options: [for (final scope in scopes) ...scope.options ?? const []],
-      accessors: [for (final scope in scopes) ...scope.accessors ?? const []],
+    final currentPath = commandPath.skip(1).toList();
+    final effectiveScopes = registryInputScopesWithFallback(
+      commandPath,
+      inputScopes,
+      fallbackFlags: flags,
+      fallbackOptions: options,
+      fallbackAccessors: accessors,
     );
-  }
 
-  List<(RegistryAccessor, String)> _accessorLeaves(
-    RegistryAccessor accessor,
-    String path,
-  ) {
-    if (accessor.hidden == true) return const [];
-    if (accessor.kind == 'value') return [(accessor, path)];
-    return [
-      for (final child in accessor.options ?? const <RegistryAccessor>[])
-        ..._accessorLeaves(child, '$path.${child.name}'),
+    String subsection(String title, List<String> entries) =>
+        '.Ss $title\n.Bl -tag -width Ds\n${entries.join('\n')}\n.El';
+
+    List<String> ordinaryEntries(RegistryInputScope scope) => [
+      for (final flag in scope.flags ?? const <RegistryFlag>[])
+        if (!flag.hidden) _flagEntry(flag),
+      for (final option in scope.options ?? const <RegistryOption>[])
+        if (!option.hidden) _optionEntry(option),
     ];
+
+    final sections = <String>[];
+    final partitioned = partitionRegistryInputScopes(
+      currentPath,
+      effectiveScopes,
+    );
+    final current = partitioned.current;
+    if (current != null && currentPath.isNotEmpty) {
+      final entries = ordinaryEntries(current);
+      if (entries.isNotEmpty) {
+        sections.add(
+          subsection(groupPage ? 'Group options' : 'Command options', entries),
+        );
+      }
+    }
+
+    for (final scope in partitioned.inheritedNearestFirst) {
+      final entries = ordinaryEntries(scope);
+      if (entries.isEmpty) continue;
+      final displayPath = [commandPath.first, ...scope.path].join(' ');
+      sections.add(subsection('Inherited from $displayPath', entries));
+    }
+
+    List<String> scopedAccessorEntries(RegistryInputScope scope) => [
+      for (final accessor in scope.accessors ?? const <RegistryAccessor>[])
+        for (final leaf in registryAccessorLeaves(accessor, accessor.name))
+          _accessorEntry(leaf),
+    ];
+
+    void addAccessorSection(String title, RegistryInputScope? scope) {
+      if (scope == null) return;
+      final entries = scopedAccessorEntries(scope);
+      if (entries.isNotEmpty) sections.add(subsection(title, entries));
+    }
+
+    addAccessorSection('Command accessor options', current);
+    for (final scope in partitioned.inheritedNearestFirst) {
+      final displayPath = [commandPath.first, ...scope.path].join(' ');
+      addAccessorSection('Inherited accessor options from $displayPath', scope);
+    }
+    addAccessorSection('Global accessor options', partitioned.global);
+
+    final globalEntries = [
+      if (partitioned.global != null) ...ordinaryEntries(partitioned.global!),
+      for (final control in Parser.controlFlags)
+        _flagEntry(control, contract: false),
+    ];
+    sections.add(subsection('Global options', globalEntries));
+    return '.Sh OPTIONS\n${sections.join('\n')}';
   }
 
   GeneratedManualPage _authoredPage(AuthoredManualPage page, String? source) {
@@ -366,7 +506,7 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
 
   List<String> _paragraphs(String source) => [
     for (final paragraph in source.split(RegExp(r'\n\s*\n')))
-      if (paragraph.trim().isNotEmpty) _text(paragraph.trim()),
+      if (paragraph.trim().isNotEmpty) _lightweightInline(paragraph.trim()),
   ];
 
   String? _exitStatus(
@@ -384,26 +524,28 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     if (entries.isEmpty) return null;
     final keys = entries.keys.toList()..sort();
     return _taggedSection('EXIT STATUS', [
-      for (final key in keys) '.It Li $key\n${_text(entries[key]!)}',
+      for (final key in keys)
+        '.It Li $key\n${_lightweightInline(entries[key]!)}',
     ]);
   }
 
-  String? _environment(List<DocumentationEnvironmentVariable>? variables) =>
-      _taggedSection('ENVIRONMENT', [
-        for (final variable
-            in variables ?? const <DocumentationEnvironmentVariable>[])
-          '.It Ev ${_arg(variable.name)}\n${_text(variable.description)}',
-      ]);
+  String? _environment(
+    List<DocumentationEnvironmentVariable>? variables,
+  ) => _taggedSection('ENVIRONMENT', [
+    for (final variable
+        in variables ?? const <DocumentationEnvironmentVariable>[])
+      '.It Ev ${_arg(variable.name)}\n${_lightweightInline(variable.description)}',
+  ]);
 
   String? _files(List<DocumentationFile>? files) => _taggedSection('FILES', [
     for (final file in files ?? const <DocumentationFile>[])
-      '.It Pa ${_arg(file.path)}\n${_text(file.description)}',
+      '.It Pa ${_arg(file.path)}\n${_lightweightInline(file.description)}',
   ]);
 
   String? _examples(List<DocumentationExample>? examples) =>
       examples == null || examples.isEmpty
       ? null
-      : '.Sh EXAMPLES\n${[for (final example in examples) '.Bd -literal -offset indent\n${_text(example.literal)}\n.Ed${example.description == null ? '' : '\n.Pp\n${_text(example.description!)}'}'].join('\n.Pp\n')}';
+      : '.Sh EXAMPLES\n${[for (final example in examples) '.Bd -literal -offset indent\n${_text(example.literal)}\n.Ed${example.description == null ? '' : '\n.Pp\n${_lightweightInline(example.description!)}'}'].join('\n.Pp\n')}';
 
   String? _additionalSections(List<DocumentationSection>? sections) =>
       sections == null || sections.isEmpty
@@ -423,8 +565,8 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
   };
 
   String _blockText(DocumentationBlock block) => switch (block) {
-    ParagraphDocumentationBlock paragraph => _text(
-      paragraph.inlines.map(_inlineText).join(),
+    ParagraphDocumentationBlock paragraph => _renderInlineMdoc(
+      paragraph.inlines,
     ),
     LiteralDocumentationBlock literal =>
       '.Bd -literal -offset indent\n${_text(literal.literal)}\n.Ed',
@@ -437,21 +579,110 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
   String _itemText(DocumentationListItem item) =>
       [for (final block in item.blocks) _blockText(block)].join('\n.Pp\n');
 
-  String _inlineText(DocumentationInline inline) => switch (inline) {
-    TextDocumentationInline text => text.text,
-    EmphasisDocumentationInline emphasis => emphasis.text,
-    StrongDocumentationInline strong => strong.text,
-    LiteralDocumentationInline literal => literal.text,
-    HyperlinkDocumentationInline hyperlink =>
-      '${hyperlink.label} <${hyperlink.uri}>',
-    ManualPageDocumentationInline manual =>
-      '${manual.name}(${manual.section.number})',
-    CommandDocumentationInline command => command.name,
-    FlagDocumentationInline flag => flag.spelling,
-    ArgumentDocumentationInline argument => argument.placeholder,
-    PathDocumentationInline path => path.path,
-    EnvironmentVariableDocumentationInline variable => variable.name,
+  String _lightweightInline(String text) =>
+      _renderInlineMdoc(parseLightweightDocumentationInline(text));
+
+  String _renderInlineMdoc(List<DocumentationInline> inlines) {
+    final textValues = [
+      for (final inline in inlines)
+        inline is TextDocumentationInline ? inline.text : null,
+    ];
+    final lines = <String>[];
+    final pendingText = StringBuffer();
+
+    void flushText() {
+      final normalized = pendingText
+          .toString()
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      pendingText.clear();
+      if (normalized.isNotEmpty) lines.add(_text(normalized));
+    }
+
+    for (var index = 0; index < inlines.length; index++) {
+      final inline = inlines[index];
+      final macro = _semanticMacro(inline);
+      if (macro == null) {
+        pendingText.write(textValues[index]);
+        continue;
+      }
+
+      flushText();
+      final punctuation = <String>[];
+      if (index + 1 < inlines.length &&
+          inlines[index + 1] is TextDocumentationInline) {
+        final following = textValues[index + 1]!;
+        var end = 0;
+        while (end < following.length &&
+            _trailingPunctuationCharacters.contains(following[end])) {
+          punctuation.add(following[end]);
+          end++;
+        }
+        textValues[index + 1] = following.substring(end);
+      }
+      lines.add(
+        '.${macro.macro} ${[...macro.arguments, ...punctuation].join(' ')}',
+      );
+    }
+
+    flushText();
+    return lines.join('\n');
+  }
+
+  ({String macro, List<String> arguments})? _semanticMacro(
+    DocumentationInline inline,
+  ) => switch (inline) {
+    EmphasisDocumentationInline emphasis => (
+      macro: 'Em',
+      arguments: [_arg(emphasis.text)],
+    ),
+    StrongDocumentationInline strong => (
+      macro: 'Sy',
+      arguments: [_arg(strong.text)],
+    ),
+    LiteralDocumentationInline literal => (
+      macro: 'Li',
+      arguments: [_arg(literal.text)],
+    ),
+    HyperlinkDocumentationInline hyperlink => (
+      macro: 'Lk',
+      arguments: [_arg(hyperlink.uri), _arg(hyperlink.label)],
+    ),
+    ManualPageDocumentationInline manual => (
+      macro: 'Xr',
+      arguments: [_arg(manual.name), '${manual.section.number}'],
+    ),
+    CommandDocumentationInline command => (
+      macro: 'Cm',
+      arguments: [_arg(command.name)],
+    ),
+    FlagDocumentationInline flag => (
+      macro: 'Fl',
+      arguments: [_flagInlineArgument(flag.spelling)],
+    ),
+    ArgumentDocumentationInline argument => (
+      macro: 'Ar',
+      arguments: [_arg(argument.placeholder)],
+    ),
+    PathDocumentationInline path => (macro: 'Pa', arguments: [_arg(path.path)]),
+    EnvironmentVariableDocumentationInline variable => (
+      macro: 'Ev',
+      arguments: [_arg(variable.name)],
+    ),
+    TextDocumentationInline() => null,
   };
+
+  String _flagInlineArgument(String spelling) {
+    if (spelling.startsWith('--')) {
+      return _prefixedMacroArgument(r'\-', spelling.substring(2));
+    }
+    return _arg(spelling.startsWith('-') ? spelling.substring(1) : spelling);
+  }
+
+  String _prefixedMacroArgument(String prefix, String value) {
+    final combined = '$prefix${_escape(value)}';
+    return value.contains(RegExp(r'\s')) ? '"$combined"' : combined;
+  }
 
   String? _seeAlso(List<DocumentationReference>? references) =>
       references == null || references.isEmpty
@@ -551,7 +782,12 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
 
   String _arg(String value) {
     final escaped = _escape(value);
-    return value.contains(RegExp(r'\s')) ? '"$escaped"' : escaped;
+    final delimiter =
+        value.length == 1 && _mdocDelimiterCharacters.contains(value);
+    final guarded = _callableMdocMacros.contains(value) || delimiter
+        ? '\\&$escaped'
+        : escaped;
+    return value.contains(RegExp(r'\s')) ? '"$guarded"' : guarded;
   }
 
   String _text(String value) => [

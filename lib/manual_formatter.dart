@@ -2,6 +2,9 @@ import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
+import 'package:mamba/src/alias_labels.dart';
+import 'package:mamba/src/lightweight_documentation_markup.dart';
+import 'package:mamba/src/registry_inputs.dart';
 
 /// One generated manual page and its manual-tree-relative path.
 final class GeneratedManualPage {
@@ -19,8 +22,6 @@ abstract class ManPageFormatter {
   /// Generates pages without touching the filesystem.
   List<GeneratedManualPage> format(RegistryRecord registry);
 }
-
-typedef _AccessorLeaf = ({RegistryAccessor leaf, String path});
 
 typedef _CommandAliasScope = ({String name, List<Alias>? aliases});
 
@@ -260,7 +261,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
   }
 
   String _childCommandEntry(RegistryCommand command) {
-    final aliases = _aliasNames(command.aliases);
+    final aliases = formatAliases(command.aliases);
     final label = aliases.isEmpty
         ? command.name
         : '${command.name} (aliases: $aliases)';
@@ -363,16 +364,11 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final segments = [
       for (final scope in scopes ?? const <_CommandAliasScope>[])
         if (scope.aliases case final aliases? when aliases.isNotEmpty)
-          '${scope.name} may be spelled ${_aliasNames(aliases)}',
+          '${scope.name} may be spelled ${formatAliases(aliases)}',
     ];
     if (segments.isEmpty) return null;
     return 'Aliases: ${segments.join('; ')}.';
   }
-
-  String _aliasNames(List<Alias>? aliases) => [
-    for (final alias in aliases ?? const <Alias>[])
-      '${alias.name}${alias.deprecated ? ' (deprecated)' : ''}',
-  ].join(', ');
 
   String _synopsis(
     List<String> path,
@@ -408,7 +404,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<RegistryOptionGroup>? optionGroups,
     List<RegistryInputScope>? inputScopes,
   }) {
-    final ordered = _orderedInputsByScope(
+    final ordered = orderedRegistryInputsByScope(
       path.skip(1).toList(),
       inputScopes,
       fallbackFlags: flags,
@@ -504,29 +500,16 @@ final class MambaManPageFormatter implements ManPageFormatter {
     return '.RI [ ${_macroText(expression)} ]';
   }
 
-  List<_AccessorLeaf> _accessorLeaves(
-    RegistryAccessor accessor,
-    String accessorPath,
-  ) {
-    if (accessor.hidden == true) return const [];
-    final children = accessor.options;
-    if (children == null) return [(leaf: accessor, path: accessorPath)];
-    return [
-      for (final child in children)
-        ..._accessorLeaves(child, '$accessorPath.${child.name}'),
-    ];
-  }
-
   List<String> _synopsisAccessor(
     RegistryAccessor accessor,
     String accessorPath,
   ) {
     return [
-      for (final leaf in _accessorLeaves(accessor, accessorPath))
+      for (final leaf in registryAccessorLeaves(accessor, accessorPath))
         _synopsisValueOption(
           '--${leaf.path}',
-          _optionValueExpression(leaf.leaf.name, leaf.leaf.choices),
-          required: leaf.leaf.required,
+          _optionValueExpression(leaf.accessor.name, leaf.accessor.choices),
+          required: leaf.accessor.required,
           repeatable: false,
         ),
     ];
@@ -609,76 +592,6 @@ final class MambaManPageFormatter implements ManPageFormatter {
         '\n${_lightweightInline(description)}';
   }
 
-  bool _samePath(List<String> left, List<String> right) =>
-      left.length == right.length &&
-      left.indexed.every((entry) => entry.$2 == right[entry.$1]);
-
-  ({
-    RegistryInputScope? current,
-    List<RegistryInputScope> inheritedNearestFirst,
-    RegistryInputScope? global,
-  })
-  _partitionInputScopes(
-    List<String> currentPath,
-    List<RegistryInputScope> scopes,
-  ) {
-    final current = scopes
-        .where((scope) => _samePath(scope.path, currentPath))
-        .firstOrNull;
-    final inherited = [
-      for (final scope in scopes)
-        if (scope.path.isNotEmpty && !_samePath(scope.path, currentPath)) scope,
-    ];
-    return (
-      current: current,
-      inheritedNearestFirst: inherited.reversed.toList(),
-      global: scopes.where((scope) => scope.path.isEmpty).firstOrNull,
-    );
-  }
-
-  ({
-    List<RegistryFlag> flags,
-    List<RegistryOption> options,
-    List<RegistryAccessor> accessors,
-  })
-  _orderedInputsByScope(
-    List<String> currentPath,
-    List<RegistryInputScope>? inputScopes, {
-    List<RegistryFlag>? fallbackFlags,
-    List<RegistryOption>? fallbackOptions,
-    List<RegistryAccessor>? fallbackAccessors,
-  }) {
-    final scopes = inputScopes ?? const <RegistryInputScope>[];
-    if (scopes.isEmpty) {
-      return (
-        flags: fallbackFlags ?? const <RegistryFlag>[],
-        options: fallbackOptions ?? const <RegistryOption>[],
-        accessors: fallbackAccessors ?? const <RegistryAccessor>[],
-      );
-    }
-    final partitioned = _partitionInputScopes(currentPath, scopes);
-    final current = partitioned.current;
-    final orderedScopes = [
-      if (current != null && currentPath.isNotEmpty) current,
-      ...partitioned.inheritedNearestFirst,
-      ?partitioned.global,
-    ];
-    return (
-      flags: [
-        for (final scope in orderedScopes)
-          ...scope.flags ?? const <RegistryFlag>[],
-      ],
-      options: [
-        for (final scope in orderedScopes)
-          ...scope.options ?? const <RegistryOption>[],
-      ],
-      accessors: [
-        for (final scope in orderedScopes)
-          ...scope.accessors ?? const <RegistryAccessor>[],
-      ],
-    );
-  }
-
   String _options(
     List<String> commandPath,
     List<RegistryInputScope>? inputScopes, {
@@ -689,7 +602,13 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<RegistryOptionGroup>? optionGroups,
     Map<String, List<String>> conflicts = const {},
   }) {
-    final scopes = inputScopes ?? const <RegistryInputScope>[];
+    final scopes = registryInputScopesWithFallback(
+      commandPath,
+      inputScopes,
+      fallbackFlags: flags,
+      fallbackOptions: options,
+      fallbackAccessors: accessors,
+    );
     final currentPath = commandPath.skip(1).toList();
 
     String subsection(String title, List<String> entries) =>
@@ -702,7 +621,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     ];
 
     final sections = <String>[];
-    final partitioned = _partitionInputScopes(currentPath, scopes);
+    final partitioned = partitionRegistryInputScopes(currentPath, scopes);
     final current = partitioned.current;
     if (current != null && currentPath.isNotEmpty) {
       final entries = ordinaryEntries(current);
@@ -981,118 +900,9 @@ final class MambaManPageFormatter implements ManPageFormatter {
     return blocks.join('\n.PP\n');
   }
 
-  String _lightweightInline(String text) {
-    final rendered = StringBuffer();
-    var index = 0;
-
-    int delimiterRun(int start) {
-      var end = start;
-      while (end < text.length && text[end] == '*') {
-        end++;
-      }
-      return end - start;
-    }
-
-    int closingDelimiterRun(int start, int length) {
-      var position = start;
-      while (position < text.length) {
-        final next = text.indexOf('*', position);
-        if (next < 0) return -1;
-        final run = delimiterRun(next);
-        if (run == length) return next;
-        position = next + run;
-      }
-      return -1;
-    }
-
-    void plain(String value) => rendered.write(_escapeRoff(value));
-
-    int linkTargetEnd(int start) {
-      var nestedParentheses = 0;
-      for (var position = start; position < text.length; position++) {
-        if (text[position] == '(') {
-          nestedParentheses++;
-        } else if (text[position] == ')') {
-          if (nestedParentheses == 0) return position;
-          nestedParentheses--;
-        }
-      }
-      return -1;
-    }
-
-    while (index < text.length) {
-      if (text[index] == '*') {
-        final run = delimiterRun(index);
-        if (run <= 2) {
-          final closing = closingDelimiterRun(index + run, run);
-          if (closing >= 0) {
-            final content = text.substring(index + run, closing);
-            if (content.isNotEmpty &&
-                content.trim() == content &&
-                !content.contains('*') &&
-                !content.contains('\n') &&
-                !content.contains('\r')) {
-              final font = run == 2 ? 'B' : 'I';
-              rendered.write('\\f$font${_escapeRoff(content)}\\fR');
-              index = closing + run;
-              continue;
-            }
-          }
-        }
-        plain(text.substring(index, index + run));
-        index += run;
-        continue;
-      }
-
-      if (text[index] == '`') {
-        var end = index;
-        while (end < text.length && text[end] == '`') {
-          end++;
-        }
-        final run = end - index;
-        final closing = run == 1 ? text.indexOf('`', index + 1) : -1;
-        if (closing > index + 1) {
-          final content = text.substring(index + 1, closing);
-          if (!content.contains('\n') && !content.contains('\r')) {
-            rendered.write('\\f(CR${_escapeRoff(content)}\\fR');
-            index = closing + 1;
-            continue;
-          }
-        }
-        plain(text.substring(index, index + run));
-        index += run;
-        continue;
-      }
-
-      if (text[index] == '[') {
-        final labelEnd = text.indexOf('](', index + 1);
-        if (labelEnd > index + 1) {
-          final end = linkTargetEnd(labelEnd + 2);
-          if (end > labelEnd + 2) {
-            final label = text.substring(index + 1, labelEnd);
-            final uri = text.substring(labelEnd + 2, end);
-            final construct = text.substring(index, end + 1);
-            final valid =
-                !label.contains('\n') &&
-                !label.contains('\r') &&
-                uri.isNotEmpty &&
-                !RegExp(r'\s').hasMatch(uri);
-            if (valid) {
-              rendered.write('${_escapeRoff(label)} <${_escapeRoff(uri)}>');
-            } else {
-              plain(construct);
-            }
-            index = end + 1;
-            continue;
-          }
-        }
-      }
-
-      plain(text[index]);
-      index++;
-    }
-    return _protectRoffLineStarts(rendered.toString());
-  }
+  String _lightweightInline(String text) => _protectRoffLineStarts(
+    parseLightweightDocumentationInline(text).map(_semanticInline).join(),
+  );
 
   bool _requiresRoffLineStartGuard(String line) =>
       line.startsWith('.') || line.startsWith("'");
@@ -1157,7 +967,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         if (!option.hidden) option.name,
     };
     for (final accessor in accessors ?? const <RegistryAccessor>[]) {
-      for (final leaf in _accessorLeaves(accessor, accessor.name)) {
+      for (final leaf in registryAccessorLeaves(accessor, accessor.name)) {
         visible.add(leaf.path);
       }
     }
@@ -1244,9 +1054,9 @@ final class MambaManPageFormatter implements ManPageFormatter {
     String accessorPath,
   ) {
     return [
-      for (final leaf in _accessorLeaves(accessor, accessorPath))
-        '.TP\n.BI ${_macroText('--${leaf.path}')} ${_spacedMacroText(_optionValueExpression(leaf.leaf.name, leaf.leaf.choices))}'
-            '${_contractDescription(leaf.leaf.description, _accessorContract(leaf.leaf))}',
+      for (final leaf in registryAccessorLeaves(accessor, accessorPath))
+        '.TP\n.BI ${_macroText('--${leaf.path}')} ${_spacedMacroText(_optionValueExpression(leaf.accessor.name, leaf.accessor.choices))}'
+            '${_contractDescription(leaf.accessor.description, _accessorContract(leaf.accessor))}',
     ];
   }
 

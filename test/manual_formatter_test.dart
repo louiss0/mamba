@@ -2841,6 +2841,14 @@ Command-line parsing or validation failed.
           '.RI [ --alpha-option " ALPHA-OPTION" ]\n',
         ),
       );
+      expect(
+        page.contents.indexOf('.B --zulu'),
+        lessThan(page.contents.indexOf('.B --alpha')),
+      );
+      expect(
+        page.contents.indexOf('.BI --zed'),
+        lessThan(page.contents.indexOf('.BI --alpha-option')),
+      );
     });
 
     test('renders ordinary named inputs in the synopsis', () {

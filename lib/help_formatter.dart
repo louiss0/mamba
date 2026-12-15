@@ -3,6 +3,7 @@ import 'package:chalkdart/chalk.dart';
 import 'command.dart';
 import 'registry.dart';
 import 'parser.dart';
+import 'src/alias_labels.dart';
 import 'src/choice_spelling.dart';
 
 /// The default help palette, exposed for custom formatter composition.
@@ -264,7 +265,7 @@ final class MambaHelpFormatter extends HelpFormatter {
       )
       ..writeln();
 
-    final aliases = _aliases(registry.commandAliases);
+    final aliases = formatAliases(registry.commandAliases);
     if (aliases.isNotEmpty) {
       buffer
         ..writeln(_primary('Aliases: $aliases'))
@@ -342,7 +343,7 @@ final class MambaHelpFormatter extends HelpFormatter {
       buffer,
       'Commands',
       registry.commandRegistries.map((command) {
-        final aliases = _aliases(command.commandAliases);
+        final aliases = formatAliases(command.commandAliases);
         final name = aliases.isEmpty
             ? command.name
             : '${command.name} (aliases: $aliases)';
@@ -352,11 +353,6 @@ final class MambaHelpFormatter extends HelpFormatter {
 
     return buffer.toString();
   }
-
-  String _aliases(List<Alias>? aliases) => [
-    for (final alias in aliases ?? const <Alias>[])
-      '${alias.name}${alias.deprecated ? ' (deprecated)' : ''}',
-  ].join(', ');
 
   String _variadicEntry(Variadic variadic, String description) =>
       _describe(_variadic(variadic).string, description);
