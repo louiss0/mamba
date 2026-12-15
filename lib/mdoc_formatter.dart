@@ -631,12 +631,12 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     String? long, {
     String? aliasExplanation,
     String? defaultPathExplanation,
-  }) => [
+  }) => _joinBlockParts([
     _text(short),
     if (aliasExplanation != null) _text(aliasExplanation),
     if (defaultPathExplanation != null) _text(defaultPathExplanation),
     if (long != null && long.isNotEmpty) _lightweightBlocks(long),
-  ].join('\n.Pp\n');
+  ]);
 
   String? _exitStatus(
     List<DocumentationExitStatus>? authored, {
@@ -674,7 +674,9 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
   String? _examples(List<DocumentationExample>? examples) =>
       examples == null || examples.isEmpty
       ? null
-      : '.Sh EXAMPLES\n${[for (final example in examples) '.Bd -literal -offset indent\n${_text(example.literal)}\n.Ed${example.description == null ? '' : '\n.Pp\n${_lightweightBlocks(example.description!)}'}'].join('\n.Pp\n')}';
+      : '.Sh EXAMPLES\n${_joinBlockParts([
+          for (final example in examples) _joinBlockParts(['.Bd -literal -offset indent\n${_text(example.literal)}\n.Ed', if (example.description != null) _lightweightBlocks(example.description!)]),
+        ])}';
 
   String? _additionalSections(List<DocumentationSection>? sections) =>
       sections == null || sections.isEmpty
@@ -688,15 +690,30 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     LightweightDocumentationSection lightweight => _lightweightBlocks(
       lightweight.body,
     ),
-    BlockDocumentationSection typed => [
-      for (final block in typed.blocks) _blockText(block),
-    ].join('\n.Pp\n'),
+    BlockDocumentationSection typed => _blocksText(typed.blocks),
   };
 
-  String _lightweightBlocks(String source) => [
-    for (final block in parseLightweightDocumentationBlocks(source))
-      _blockText(block),
-  ].join('\n.Pp\n');
+  String _lightweightBlocks(String source) =>
+      _blocksText(parseLightweightDocumentationBlocks(source));
+
+  String _blocksText(List<DocumentationBlock> blocks) =>
+      _joinBlockParts([for (final block in blocks) _blockText(block)]);
+
+  // Paragraph breaks are not needed before displays or lists because they
+  // assert vertical space of their own; mandoc skips a `Pp` in that position.
+  // Every other block transition keeps its `Pp` break.
+  String _joinBlockParts(List<String> parts) => [
+    for (var index = 0; index < parts.length; index++)
+      if (index == 0)
+        parts[index]
+      else if (_startsDisplayOrList(parts[index]))
+        '\n${parts[index]}'
+      else
+        '\n.Pp\n${parts[index]}',
+  ].join();
+
+  bool _startsDisplayOrList(String rendered) =>
+      rendered.startsWith('.Bl ') || rendered.startsWith('.Bd ');
 
   String _blockText(DocumentationBlock block) => switch (block) {
     ParagraphDocumentationBlock paragraph => _renderInlineMdoc(
@@ -710,8 +727,7 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
       '.Bl -enum\n${[for (final item in list.items) '.It\n${_itemText(item)}'].join('\n')}\n.El',
   };
 
-  String _itemText(DocumentationListItem item) =>
-      [for (final block in item.blocks) _blockText(block)].join('\n.Pp\n');
+  String _itemText(DocumentationListItem item) => _blocksText(item.blocks);
 
   String _lightweightInline(String text) =>
       _renderInlineMdoc(parseLightweightDocumentationInline(text));

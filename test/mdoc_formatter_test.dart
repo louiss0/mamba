@@ -804,6 +804,152 @@ Deploy production.
       expect(root.contents, contains('.Li mode Ns d'));
     });
 
+    test('renders nested typed lists without redundant paragraph breaks', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection.blocks('OPERATIONS', [
+                DocumentationBlock.bulletList([
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Prepare the deployment.'),
+                    ]),
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Confirm the target.'),
+                    ]),
+                    DocumentationBlock.literal('rig deploy production'),
+                    DocumentationBlock.bulletList([
+                      DocumentationListItem([
+                        DocumentationBlock.paragraph([
+                          DocumentationInline.text('Check the token scope.'),
+                        ]),
+                      ]),
+                    ]),
+                    DocumentationBlock.numberedList([
+                      DocumentationListItem([
+                        DocumentationBlock.paragraph([
+                          DocumentationInline.text('Record the release.'),
+                        ]),
+                      ]),
+                      DocumentationListItem([
+                        DocumentationBlock.paragraph([
+                          DocumentationInline.text('Archive the release.'),
+                        ]),
+                      ]),
+                    ]),
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Review the deployment.'),
+                    ]),
+                  ]),
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Run the deployment.'),
+                    ]),
+                  ]),
+                ]),
+                DocumentationBlock.numberedList([
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Create the release.'),
+                    ]),
+                  ]),
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Publish the release.'),
+                    ]),
+                  ]),
+                ]),
+              ]),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaMdocPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains(
+          '.Sh OPERATIONS\n'
+          '.Bl -bullet\n'
+          '.It\n'
+          'Prepare the deployment.\n'
+          '.Pp\n'
+          'Confirm the target.\n'
+          '.Bd -literal -offset indent\n'
+          'rig deploy production\n'
+          '.Ed\n'
+          '.Bl -bullet\n'
+          '.It\n'
+          'Check the token scope.\n'
+          '.El\n'
+          '.Bl -enum\n'
+          '.It\n'
+          'Record the release.\n'
+          '.It\n'
+          'Archive the release.\n'
+          '.El\n'
+          '.Pp\n'
+          'Review the deployment.\n'
+          '.It\n'
+          'Run the deployment.\n'
+          '.El\n'
+          '.Bl -enum\n'
+          '.It\n'
+          'Create the release.\n'
+          '.It\n'
+          'Publish the release.\n'
+          '.El\n',
+        ),
+      );
+    });
+
+    test('separates consecutive examples without redundant breaks', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            examples: const [
+              DocumentationExample(
+                literal: 'rig deploy production',
+                description: 'Deploy production.',
+              ),
+              DocumentationExample(literal: 'rig deploy staging'),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaMdocPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-deploy.1');
+
+      expect(
+        page.contents,
+        contains(
+          '.Sh EXAMPLES\n'
+          '.Bd -literal -offset indent\n'
+          'rig deploy production\n'
+          '.Ed\n'
+          '.Pp\n'
+          'Deploy production.\n'
+          '.Bd -literal -offset indent\n'
+          'rig deploy staging\n'
+          '.Ed\n',
+        ),
+      );
+    });
+
     test('documents inherited aliases in outer-to-inner segment order', () {
       final registry = CommandRegistry.create(
         'rig',
@@ -1223,14 +1369,12 @@ Deploy production.
         page.contents,
         contains(
           'Intro paragraph.\n'
-          '.Pp\n'
           '.Bl -bullet\n'
           '.It\n'
           'first bullet\n'
           '.It\n'
           'second bullet\n'
           '.El\n'
-          '.Pp\n'
           '.Bl -enum\n'
           '.It\n'
           'first numbered\n'
@@ -1261,11 +1405,9 @@ Deploy production.
         page.contents,
         contains(
           'Before.\n'
-          '.Pp\n'
           '.Bd -literal -offset indent\n'
           'indented literal\n'
           '.Ed\n'
-          '.Pp\n'
           '.Bd -literal -offset indent\n'
           'fenced literal\n'
           '.Ed\n'
@@ -1302,7 +1444,6 @@ Deploy production.
           '.It\n'
           'Read the guide.\n'
           '.El\n'
-          '.Pp\n'
           '.Bl -enum\n'
           '.It\n'
           'Create the token.\n'
@@ -1372,7 +1513,6 @@ Deploy production.
         page.contents,
         contains(
           'Steps:\n'
-          '.Pp\n'
           '.Bl -bullet\n'
           '.It\n'
           'Build first.\n'
