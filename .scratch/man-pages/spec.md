@@ -298,9 +298,11 @@ Useful group pages are generated in addition to leaf-command pages; purely organ
 - A real `mandoc` lint gate now runs in CI and on machines where mandoc is installed: every generated page is written to a temporary file, linted with `mandoc -T lint`, and the test expects no messages. Cross-reference warnings of the form `referenced manual not found` are filtered because they resolve against the system manual database, which cannot know the pages an application ships until it is installed — that is environmental, not a defect in generated output. The gate skips cleanly on machines without mandoc.
 - Lint conformance fixed three output defects the probe surfaced. First, the `Nd` line is a fragment without sentence punctuation: a single trailing full stop is dropped from the one-line description, since mandoc style flags a trailing delimiter there. Second, sections follow the conventional mdoc order, with `EXIT STATUS` after `ENVIRONMENT` and `FILES` rather than before them. Third, paragraph-break placement around lists and displays was already addressed by the shared block-joining rule. After those fixes mandoc reports zero unfiltered findings for the full generated page set, which empirically answers the open typography questions: the current synopsis line structure needs no `Bk -words` keeping, and complex input notation as lowered does not trip lint.
 
+- Generated input-contract annotations are computed once in a shared module rather than per adapter: the value-kind labels, requirement/cardinality/uniqueness clauses, constraint clauses in stable order, default display, and flag contracts are identical content in both targets, differing only in whether the clauses join into one parenthetical. Exit-status entry assembly — automatic success and usage-failure statuses merged under authored entries and sorted numerically — is shared the same way. The OPTIONS subsection skeleton is also shared policy: both adapters iterate one provenance-ordered section plan covering command or group inputs, inherited inputs nearest first, then command, inherited, and global accessor sections, rendering entries in their own macro syntax and skipping sections whose visible entries are empty.
+
 ## Remaining deferred items
 
-- The `man(7)` adapter may share more of the semantic lowering pipeline.
+- None in the manual-page pipeline: the adapters now share the input-contract annotation clauses, exit-status assembly, and the OPTIONS provenance-section plan, so the remaining code in each adapter is target-specific rendering.
 
 ## Open design questions
 

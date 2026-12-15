@@ -4,6 +4,7 @@ import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/alias_labels.dart';
 import 'package:mamba/src/lightweight_documentation_markup.dart';
+import 'package:mamba/src/manual_input_contracts.dart';
 import 'package:mamba/src/manual_relationships.dart';
 import 'package:mamba/src/registry_inputs.dart';
 
@@ -565,7 +566,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         ? '.B ${_macroText(expression)}'
         : '.RB [ ${_macroText(expression)} ]';
     return '.TP\n$label'
-        '${_contractDescription(positional.description, _positionalContract(positional))}';
+        '${_contractDescription(positional.description, manualPositionalContract(positional))}';
   }
 
   String _variadicEntry(RegistryVariadic? variadic) {
@@ -596,50 +597,32 @@ final class MambaManPageFormatter implements ManPageFormatter {
 
     String subsection(String title, List<String> entries) =>
         '.SS $title\n${entries.join('\n')}\n';
-    List<String> ordinaryEntries(RegistryInputScope scope) => [
-      for (final flag in scope.flags ?? const <RegistryFlag>[])
-        if (!flag.hidden) _flagEntry(flag),
-      for (final option in scope.options ?? const <RegistryOption>[])
-        if (!option.hidden) _optionEntry(option),
-    ];
 
     final sections = <String>[];
     final partitioned = partitionRegistryInputScopes(currentPath, scopes);
-    final current = partitioned.current;
-    if (current != null && currentPath.isNotEmpty) {
-      final entries = ordinaryEntries(current);
+    for (final section in manualOptionsSectionPlan(
+      commandPath,
+      partitioned,
+      groupPage: groupPage,
+    )) {
+      final entries = switch (section.kind) {
+        ManualOptionsSectionKind.ordinary => [
+          for (final flag in section.scope.flags ?? const <RegistryFlag>[])
+            if (!flag.hidden) _flagEntry(flag),
+          for (final option
+              in section.scope.options ?? const <RegistryOption>[])
+            if (!option.hidden) _optionEntry(option),
+        ],
+        ManualOptionsSectionKind.accessors => [
+          for (final accessor
+              in section.scope.accessors ?? const <RegistryAccessor>[])
+            ..._accessorEntries(accessor, accessor.name),
+        ],
+      };
       if (entries.isNotEmpty) {
-        sections.add(
-          subsection(groupPage ? 'Group options' : 'Command options', entries),
-        );
+        sections.add(subsection(section.title, entries));
       }
     }
-
-    for (final scope in partitioned.inheritedNearestFirst) {
-      final entries = ordinaryEntries(scope);
-      if (entries.isEmpty) continue;
-      final displayPath = [commandPath.first, ...scope.path].join(' ');
-      sections.add(subsection('Inherited from $displayPath', entries));
-    }
-
-    final global = partitioned.global;
-
-    List<String> scopedAccessorEntries(RegistryInputScope scope) => [
-      for (final accessor in scope.accessors ?? const <RegistryAccessor>[])
-        ..._accessorEntries(accessor, accessor.name),
-    ];
-    void addAccessorSection(String title, RegistryInputScope? scope) {
-      if (scope == null) return;
-      final entries = scopedAccessorEntries(scope);
-      if (entries.isNotEmpty) sections.add(subsection(title, entries));
-    }
-
-    addAccessorSection('Command accessor options', current);
-    for (final scope in partitioned.inheritedNearestFirst) {
-      final displayPath = [commandPath.first, ...scope.path].join(' ');
-      addAccessorSection('Inherited accessor options from $displayPath', scope);
-    }
-    addAccessorSection('Global accessor options', global);
 
     final relationshipEntries = _relationshipEntries(
       flags: flags,
@@ -652,8 +635,14 @@ final class MambaManPageFormatter implements ManPageFormatter {
       sections.add(subsection('Option relationships', relationshipEntries));
     }
 
+    final global = partitioned.global;
     final globalEntries = <String>[
-      if (global != null) ...ordinaryEntries(global),
+      if (global != null) ...[
+        for (final flag in global.flags ?? const <RegistryFlag>[])
+          if (!flag.hidden) _flagEntry(flag),
+        for (final option in global.options ?? const <RegistryOption>[])
+          if (!option.hidden) _optionEntry(option),
+      ],
       for (final flag in Parser.controlFlags) _flagEntry(flag, contract: false),
     ];
     sections.add(subsection('Global options', globalEntries));
@@ -664,19 +653,11 @@ final class MambaManPageFormatter implements ManPageFormatter {
     List<DocumentationExitStatus>? authored, {
     bool automatic = false,
   }) {
-    final entries = <int, String>{
-      if (automatic) ...const {
-        0: 'Successful completion.',
-        1: 'Command-line parsing or validation failed.',
-      },
-      for (final entry in authored ?? const <DocumentationExitStatus>[])
-        entry.status: entry.description,
-    };
+    final entries = manualExitStatusEntries(authored, automatic: automatic);
     if (entries.isEmpty) return '';
-    final statuses = entries.keys.toList()..sort();
     final rendered = [
-      for (final status in statuses)
-        '.TP\n.B $status\n${_lightweightInline(entries[status]!)}',
+      for (final entry in entries)
+        '.TP\n.B ${entry.status}\n${_lightweightInline(entry.description)}',
     ];
     return '.SH EXIT STATUS\n${rendered.join('\n')}\n';
   }
@@ -894,7 +875,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
         : '--${flag.name}';
     final label = flag.short == null ? long : '-${flag.short}, $long';
     final description = contract
-        ? _contractDescription(flag.description, _flagContract(flag))
+        ? _contractDescription(flag.description, manualFlagContract(flag))
         : _entryDescription(flag.description);
     return '.TP\n.B ${_macroText(label)}$description';
   }
@@ -904,7 +885,7 @@ final class MambaManPageFormatter implements ManPageFormatter {
     final label = option.short == null ? long : '-${option.short}, $long';
     final value = manualOptionValueExpression(option.name, option.choices);
     return '.TP\n.BI ${_macroText(label)} ${_spacedMacroText(value)}'
-        '${_contractDescription(option.description, _optionContract(option))}';
+        '${_contractDescription(option.description, manualOptionContract(option))}';
   }
 
   List<String> _accessorEntries(
@@ -914,100 +895,9 @@ final class MambaManPageFormatter implements ManPageFormatter {
     return [
       for (final leaf in registryAccessorLeaves(accessor, accessorPath))
         '.TP\n.BI ${_macroText('--${leaf.path}')} ${_spacedMacroText(manualOptionValueExpression(leaf.accessor.name, leaf.accessor.choices))}'
-            '${_contractDescription(leaf.accessor.description, _accessorContract(leaf.accessor))}',
+            '${_contractDescription(leaf.accessor.description, manualAccessorContract(leaf.accessor))}',
     ];
   }
-
-  List<String> _positionalContract(
-    RegistryPositional positional,
-  ) => _valueContract(
-    valueType: positional.valueType,
-    isRequired: positional.required,
-    cardinality: positional.repeatable == true
-        ? 'repeated; ${positional.required ? 1 : 0}..${positional.max} values'
-        : 'scalar',
-    unique: positional.unique == true,
-    choices: positional.choices,
-    min: positional.range?.min,
-    max: positional.range?.max,
-    step: positional.step,
-    suffixes: positional.suffixes,
-    allowedSchemes: positional.allowedSchemes,
-    defaultValue: positional.defaultValue,
-  );
-
-  List<String> _flagContract(RegistryFlag flag) => [
-    flag.defaultValue == null ? 'count' : 'boolean',
-    'optional',
-    'scalar',
-    'default: ${flag.defaultValue ?? 0}',
-  ];
-
-  List<String> _optionContract(RegistryOption option) => _valueContract(
-    valueType: option.valueType,
-    isRequired: option.required,
-    cardinality: option.repeatable == true ? 'repeated' : 'scalar',
-    unique: option.unique == true,
-    choices: option.choices,
-    min: option.min,
-    max: option.max,
-    step: option.step,
-    suffixes: option.suffixes,
-    allowedSchemes: option.allowedSchemes,
-    defaultValue: option.defaultValue,
-  );
-
-  List<String> _accessorContract(RegistryAccessor accessor) => _valueContract(
-    valueType: accessor.valueType,
-    isRequired: accessor.required,
-    cardinality: 'scalar',
-    choices: accessor.choices,
-    min: accessor.min,
-    max: accessor.max,
-    step: accessor.step,
-    defaultValue: accessor.defaultValue,
-  );
-
-  List<String> _valueContract({
-    required String? valueType,
-    required bool isRequired,
-    required String cardinality,
-    bool unique = false,
-    List<String>? choices,
-    num? min,
-    num? max,
-    num? step,
-    List<String>? suffixes,
-    List<String>? allowedSchemes,
-    String? defaultValue,
-  }) => [
-    _valueKindLabel(valueType),
-    isRequired ? 'required' : 'optional',
-    cardinality,
-    if (unique) 'unique',
-    if (choices != null && choices.isNotEmpty) 'choices: ${choices.join(', ')}',
-    if (min != null || max != null)
-      'range: ${min ?? 'unbounded'}..${max ?? 'unbounded'}',
-    if (step != null) 'step: $step',
-    if (suffixes != null && suffixes.isNotEmpty)
-      'suffixes: ${suffixes.join(', ')}',
-    if (allowedSchemes != null && allowedSchemes.isNotEmpty)
-      'schemes: ${allowedSchemes.join(', ')}',
-    if (defaultValue != null) 'default: ${_displayDefault(defaultValue)}',
-  ];
-
-  String _displayDefault(String value) => value.isEmpty ? '""' : value;
-
-  String _valueKindLabel(String? valueType) => switch (valueType) {
-    'int' => 'integer',
-    'double' => 'decimal',
-    'file' => 'file',
-    'folder' => 'folder (trailing separator)',
-    'path' => 'path',
-    'url' => 'hosted URL',
-    'choice' => 'choice',
-    _ => 'string',
-  };
 
   String _contractDescription(String? description, List<String> details) =>
       '\n${_inlineDescriptionWithSuffix(description, '(${details.join('; ')})')}';

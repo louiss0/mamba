@@ -118,3 +118,63 @@ OrderedRegistryInputs orderedRegistryInputsByScope(
     ],
   );
 }
+
+/// Which input family one OPTIONS subsection renders.
+enum ManualOptionsSectionKind { ordinary, accessors }
+
+/// One ordered OPTIONS subsection in the shared provenance plan: the title
+/// and the scope whose inputs fill it. Adapters render the entries in their
+/// own syntax and skip sections whose visible entries are empty.
+typedef ManualOptionsSection = ({
+  String title,
+  ManualOptionsSectionKind kind,
+  RegistryInputScope scope,
+});
+
+/// The ordered OPTIONS subsection plan shared by both manual adapters:
+/// current ordinary inputs, inherited ordinary inputs nearest first, then
+/// current, inherited, and global accessor sections. Section titles and
+/// ordering are documentation policy, so both adapters must agree on them.
+List<ManualOptionsSection> manualOptionsSectionPlan(
+  List<String> commandPath,
+  RegistryInputScopePartition partitioned, {
+  required bool groupPage,
+}) {
+  final currentPath = commandPath.skip(1).toList();
+  String displayPath(RegistryInputScope scope) =>
+      [commandPath.first, ...scope.path].join(' ');
+  return [
+    if (partitioned.current case final current?
+        when currentPath.isNotEmpty) ...[
+      (
+        title: groupPage ? 'Group options' : 'Command options',
+        kind: ManualOptionsSectionKind.ordinary,
+        scope: current,
+      ),
+    ],
+    for (final scope in partitioned.inheritedNearestFirst)
+      (
+        title: 'Inherited from ${displayPath(scope)}',
+        kind: ManualOptionsSectionKind.ordinary,
+        scope: scope,
+      ),
+    if (partitioned.current case final current?)
+      (
+        title: 'Command accessor options',
+        kind: ManualOptionsSectionKind.accessors,
+        scope: current,
+      ),
+    for (final scope in partitioned.inheritedNearestFirst)
+      (
+        title: 'Inherited accessor options from ${displayPath(scope)}',
+        kind: ManualOptionsSectionKind.accessors,
+        scope: scope,
+      ),
+    if (partitioned.global case final global?)
+      (
+        title: 'Global accessor options',
+        kind: ManualOptionsSectionKind.accessors,
+        scope: global,
+      ),
+  ];
+}
