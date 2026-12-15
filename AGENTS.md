@@ -2,6 +2,12 @@
 
 Before committing, run `dart run tool/verify.dart` — it mirrors the CI gates in `.github/workflows/verify.yml` (format, analyze, tests, coverage, examples, fixtures).
 
+## This machine: write Python helper scripts to files, never heredocs
+
+On this Windows machine, shell heredocs (`python - <<'EOF'`, `python -c` with embedded escape sequences) silently mangle backslash escapes (`\n`, `\x1B`, regex escapes) before Python sees them. The failure is invisible — the script runs but corrupts string content.
+
+Instead: write the script to a file with the write tool (e.g. `.scratch/helper.py`), run it with `python .scratch/helper.py`, and delete it when done. Use `-c` only for scripts with no backslash escapes at all.
+
 ## Agent skills
 
 Public-facing documentation lives in `site/`; internal task and agent documentation lives in `doc/`.
