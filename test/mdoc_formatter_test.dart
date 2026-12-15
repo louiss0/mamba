@@ -724,5 +724,510 @@ Deploy production.
       expect(topic.contents, contains('.Lk https://example.com/guide guide'));
       expect(topic.contents, contains('.Xr rig-config 5'));
     });
+
+    test('documents inherited aliases in outer-to-inner segment order', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestGroupCommand(
+            'remote',
+            [
+              TestCommand(
+                'add',
+                'Add a remote.',
+                aliases: const [Alias('a'), Alias('old-add', deprecated: true)],
+              ),
+            ],
+            'Manage remotes.',
+            longDescription: 'Remote commands.',
+            aliases: const [Alias('r'), Alias('old-remote', deprecated: true)],
+          ),
+        ],
+      );
+
+      final page = MambaMdocPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-remote-add.1');
+
+      expect(
+        page.contents,
+        contains(
+          'Aliases: remote may be spelled r, old-remote (deprecated); '
+          'add may be spelled a, old-add (deprecated).\n',
+        ),
+      );
+    });
+
+    test(
+      'documents alias and default-path explanations before authored prose',
+      () {
+        final registry = CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          longDescription: 'Root *long* description.',
+          defaultCommandPath: const ['remote'],
+          commands: [
+            TestGroupCommand(
+              'remote',
+              [
+                TestCommand(
+                  'add',
+                  'Add a remote.',
+                  longDescription: 'Leaf *long* detail.',
+                  aliases: const [Alias('a')],
+                ),
+              ],
+              'Manage remotes.',
+              longDescription: 'Group *long* detail.',
+              defaultSubCommandPath: const ['add'],
+            ),
+          ],
+        );
+
+        final pages = MambaMdocPageFormatter().format(registry.toRecord());
+        final root = pages.firstWhere((page) => page.path == 'man1/rig.1');
+        final group = pages.firstWhere(
+          (page) => page.path == 'man1/rig-remote.1',
+        );
+        final leaf = pages.firstWhere(
+          (page) => page.path == 'man1/rig-remote-add.1',
+        );
+
+        expect(
+          root.contents,
+          contains(
+            'Deployment tools.\n'
+            '.Pp\n'
+            'Default command path: remote.\n'
+            '.Pp\n'
+            'Root\n'
+            '.Em long\n'
+            'description.',
+          ),
+        );
+        expect(root.contents, isNot(contains('Aliases:')));
+        expect(
+          group.contents,
+          contains(
+            'Manage remotes.\n'
+            '.Pp\n'
+            'Default command path: add.\n'
+            '.Pp\n'
+            'Group\n'
+            '.Em long\n'
+            'detail.',
+          ),
+        );
+        final leafDescription = leaf.contents.indexOf('Aliases:');
+        final leafLong = leaf.contents.indexOf('Leaf\n.Em long');
+        expect(leafDescription, isNonNegative);
+        expect(leafLong, greaterThan(leafDescription));
+      },
+    );
+
+    test('renders paired and selected groups as synopsis composites', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_MdocGroupSynopsisCommand()],
+      );
+
+      final page = MambaMdocPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-group-synopsis.1');
+
+      expect(
+        page.contents,
+        contains(
+          '.Sh SYNOPSIS\n'
+          '.Nm rig Cm group-synopsis\n'
+          '.Op Li "--opleft OPLEFT --opright OPRIGHT"\n'
+          '.Li "--rqleft RQLEFT --rqright RQRIGHT"\n'
+          '.Op Li "(--any-a ANY-A|--any-b ANY-B){1,2}"\n'
+          '.Li "(--req-a REQ-A|--req-b REQ-B){1,2}"\n'
+          '.Op Li "(--one-a ONE-A|--one-b ONE-B)"\n'
+          '.Li "(--exact-a EXACT-A|--exact-b EXACT-B)"\n',
+        ),
+      );
+      final synopsis = page.contents.substring(
+        page.contents.indexOf('.Sh SYNOPSIS'),
+        page.contents.indexOf('.Sh DESCRIPTION'),
+      );
+      expect(synopsis, isNot(contains('Fl \\-opleft')));
+      expect(synopsis, isNot(contains('Fl \\-any-a')));
+      expect(synopsis, isNot(contains('Fl \\-exact-b')));
+    });
+
+    test('renders option relationships in a scoped options subsection', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_MdocRelationshipCommand()],
+      );
+
+      final page = MambaMdocPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-relationships.1');
+
+      expect(
+        page.contents,
+        contains(
+          '.Ss Option relationships\n'
+          '.Bl -tag -width Ds\n'
+          '.It Fl \\-user , Fl \\-password\n'
+          'Login credentials. (required; all members must be supplied together)\n'
+          '.It Fl \\-json , Fl \\-yaml\n'
+          'One output\n'
+          '.Em format .\n'
+          '(optional; select at most one member)\n'
+          '.It Fl \\-host , Fl \\-port\n'
+          'At least one endpoint setting. (required; select one or more members)\n'
+          '.It Fl \\-alpha , Fl \\-beta\n'
+          'Explicit occurrences cannot be supplied together.\n'
+          '.El\n'
+          '.Ss Global options',
+        ),
+      );
+      expect(page.contents, isNot(contains('--alpha, --secret')));
+      expect(page.contents, isNot(contains('\\-secret')));
+    });
+
+    test('omits the relationship subsection without visible relationships', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'plain',
+            'Plain command.',
+            options: [StringOption('output')],
+          ),
+        ],
+        authoredPages: const [
+          AuthoredManualPage(
+            name: 'rig-format',
+            section: ManualSection.miscellaneous,
+            shortDescription: 'Rig format notes.',
+          ),
+        ],
+      );
+
+      final pages = MambaMdocPageFormatter().format(registry.toRecord());
+
+      for (final page in pages) {
+        expect(page.contents, isNot(contains('Option relationships')));
+      }
+    });
+
+    test('suppresses groups and conflicts with hidden members', () {
+      final RegistryRecord record = (
+        name: 'rig',
+        version: null,
+        description: 'Deployment tools.',
+        shortDescription: 'Deployment tools.',
+        longDescription: null,
+        exitStatuses: null,
+        examples: null,
+        environmentVariables: null,
+        files: null,
+        seeAlso: null,
+        additionalSections: null,
+        authoredPages: null,
+        commands: null,
+        variadic: null,
+        positionals: null,
+        flags: null,
+        persistentFlags: null,
+        options: [
+          _manualOption('user', pairedOptions: const ['password']),
+          _manualOption(
+            'password',
+            hidden: true,
+            pairedOptions: const ['user'],
+          ),
+          _manualOption('alpha'),
+          _manualOption('beta'),
+          _manualOption('secret', hidden: true),
+        ],
+        persistentOptions: null,
+        optionGroups: const [
+          (
+            required: false,
+            single: false,
+            description: null,
+            members: ['user', 'password'],
+          ),
+        ],
+        accessors: null,
+        inputScopes: null,
+        conflicts: const {
+          'alpha': ['beta', 'secret'],
+        },
+        defaultCommandPath: null,
+      );
+
+      final page = MambaMdocPageFormatter().format(record).single;
+
+      expect(page.contents, isNot(contains('user USER --password')));
+      expect(page.contents, isNot(contains('Fl \\-password')));
+      expect(page.contents, isNot(contains('Fl \\-user , Fl \\-password')));
+      expect(
+        page.contents,
+        contains(
+          '.It Fl \\-alpha , Fl \\-beta\n'
+          'Explicit occurrences cannot be supplied together.',
+        ),
+      );
+      expect(page.contents, isNot(contains('secret')));
+    });
+
+    test('renders mirrored conflict declarations once', () {
+      final RegistryRecord record = (
+        name: 'rig',
+        version: null,
+        description: 'Deployment tools.',
+        shortDescription: 'Deployment tools.',
+        longDescription: null,
+        exitStatuses: null,
+        examples: null,
+        environmentVariables: null,
+        files: null,
+        seeAlso: null,
+        additionalSections: null,
+        authoredPages: null,
+        commands: null,
+        variadic: null,
+        positionals: null,
+        flags: null,
+        persistentFlags: null,
+        options: [_manualOption('alpha'), _manualOption('beta')],
+        persistentOptions: null,
+        optionGroups: null,
+        accessors: null,
+        inputScopes: null,
+        conflicts: const {
+          'beta': ['alpha'],
+          'alpha': ['beta'],
+        },
+        defaultCommandPath: null,
+      );
+
+      final page = MambaMdocPageFormatter().format(record).single;
+
+      expect(
+        'Explicit occurrences cannot be supplied together.'
+            .allMatches(page.contents)
+            .length,
+        1,
+      );
+    });
+
+    test('renders scopeless records with flat relationship behavior', () {
+      final RegistryRecord record = (
+        name: 'rig',
+        version: null,
+        description: 'Deployment tools.',
+        shortDescription: 'Deployment tools.',
+        longDescription: null,
+        exitStatuses: null,
+        examples: null,
+        environmentVariables: null,
+        files: null,
+        seeAlso: null,
+        additionalSections: null,
+        authoredPages: null,
+        commands: null,
+        variadic: null,
+        positionals: null,
+        flags: null,
+        persistentFlags: null,
+        options: [
+          _manualOption('plain'),
+          _manualOption('user', pairedOptions: const ['password']),
+          _manualOption('password', pairedOptions: const ['user']),
+        ],
+        persistentOptions: null,
+        optionGroups: const [
+          (
+            required: true,
+            single: false,
+            description: null,
+            members: ['user', 'password'],
+          ),
+        ],
+        accessors: null,
+        inputScopes: null,
+        conflicts: const <String, List<String>>{},
+        defaultCommandPath: null,
+      );
+
+      final page = MambaMdocPageFormatter().format(record).single;
+      final synopsis = page.contents.substring(
+        page.contents.indexOf('.Sh SYNOPSIS'),
+        page.contents.indexOf('.Sh DESCRIPTION'),
+      );
+
+      expect(synopsis, contains('.Op Fl \\-plain Ar plain'));
+      expect(synopsis, contains('.Li "--user USER --password PASSWORD"'));
+      expect(synopsis, isNot(contains('Fl \\-user')));
+      expect(
+        page.contents,
+        contains(
+          '.It Fl \\-user , Fl \\-password\n'
+          '(required; all members must be supplied together)',
+        ),
+      );
+    });
+
+    test('escapes composite relationship notation as macro arguments', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_MdocEscapedGroupCommand()],
+      );
+
+      final page = MambaMdocPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-escaped-group.1');
+
+      expect(
+        page.contents,
+        contains(r'.Op Li "(--fmt (a\e|b|x y|c\etd|q\(dqz|p\e\eq)|--alt ALT)"'),
+      );
+    });
   });
 }
+
+final class _MdocGroupSynopsisCommand extends Command {
+  static final optionalPair = PairedOptions<String>([
+    PairStringOption('opleft'),
+    PairStringOption('opright'),
+  ]);
+  static final requiredPair = PairedOptions<String>.required([
+    PairStringOption('rqleft'),
+    PairStringOption('rqright'),
+  ]);
+  static final optionalAny = SelectedOptions<String>([
+    PairStringOption('any-a'),
+    PairStringOption('any-b'),
+  ]);
+  static final requiredAny = SelectedOptions<String>.required([
+    PairStringOption('req-a'),
+    PairStringOption('req-b'),
+  ]);
+  static final optionalOne = SelectedOptions<String>([
+    PairStringOption('one-a'),
+    PairStringOption('one-b'),
+  ], single: true);
+  static final requiredOne = SelectedOptions<String>.required([
+    PairStringOption('exact-a'),
+    PairStringOption('exact-b'),
+  ], single: true);
+
+  new()
+    : super(
+        pairedOptions: [optionalPair, requiredPair],
+        selectedOptions: [optionalAny, requiredAny, optionalOne, requiredOne],
+      );
+
+  @override
+  String get name => 'group-synopsis';
+  @override
+  String get shortDescription => 'Exercise grouped synopsis.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
+final class _MdocRelationshipCommand extends Command {
+  static final credentials = PairedOptions<String>.required([
+    PairStringOption('user'),
+    PairStringOption('password'),
+  ], description: 'Login credentials.');
+  static final format = SelectedOptions<String>(
+    [PairStringOption('json'), PairStringOption('yaml')],
+    description: 'One output *format*.',
+    single: true,
+  );
+  static final endpoint = SelectedOptions<Object>.required([
+    PairStringOption('host'),
+    PairIntOption('port'),
+  ], description: 'At least one endpoint setting.');
+
+  new()
+    : super(
+        options: [
+          StringOption('alpha', description: 'First mode.'),
+          StringOption('beta', description: 'Second mode.'),
+          StringOption('secret', hidden: true),
+        ],
+        conflicts: const {
+          'alpha': ['beta', 'secret'],
+        },
+        pairedOptions: [credentials],
+        selectedOptions: [format, endpoint],
+      );
+
+  @override
+  String get name => 'relationships';
+  @override
+  String get shortDescription => 'Exercise input relationships.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
+enum _MdocEscapedChoice implements MambaEnumValue {
+  pipe('a|b'),
+  spaced('x y'),
+  control('c\td'),
+  quote('q"z'),
+  backslash(r'p\q');
+
+  const new(this.value);
+
+  @override
+  final String value;
+}
+
+final class _MdocEscapedGroupCommand extends Command {
+  static final modes = SelectedOptions<Object>([
+    const PairChoiceOption<_MdocEscapedChoice>(
+      'fmt',
+      choices: _MdocEscapedChoice.values,
+    ),
+    PairStringOption('alt'),
+  ], single: true);
+
+  new() : super(selectedOptions: [modes]);
+
+  @override
+  String get name => 'escaped-group';
+  @override
+  String get shortDescription => 'Exercise escaped group notation.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
+RegistryOption _manualOption(
+  String name, {
+  bool hidden = false,
+  List<String>? pairedOptions,
+}) => (
+  name: name,
+  short: null,
+  required: false,
+  hidden: hidden,
+  description: null,
+  valueType: 'string',
+  repeatable: null,
+  unique: null,
+  choices: null,
+  defaultValue: null,
+  pattern: null,
+  min: null,
+  max: null,
+  step: null,
+  pairedOptions: pairedOptions,
+  allowedSchemes: null,
+  suffixes: null,
+);

@@ -956,6 +956,28 @@ Command-line parsing or validation failed.
       expect(groupPage.contents, contains('Default command path: add.\n'));
     });
 
+    test('documents the root default command path on the root page', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        defaultCommandPath: const ['remote'],
+        commands: [
+          TestGroupCommand('remote', [
+            TestCommand('add', 'Add a remote.'),
+          ], 'Manage remotes.'),
+        ],
+      );
+
+      final pages = MambaManPageFormatter().format(registry.toRecord());
+      final rootPage = pages.firstWhere((page) => page.path == 'man1/rig.1');
+      final leafPage = pages.firstWhere(
+        (page) => page.path == 'man1/rig-remote-add.1',
+      );
+
+      expect(rootPage.contents, contains('Default command path: remote.\n'));
+      expect(leafPage.contents, isNot(contains('Default command path')));
+    });
+
     test('omits pages for purely organizational groups', () {
       final registry = CommandRegistry.create(
         'rig',

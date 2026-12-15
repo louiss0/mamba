@@ -48,6 +48,7 @@ class TestCommand extends Command {
     super.flags,
     super.options,
     super.pairedOptions,
+    super.selectedOptions,
     super.conflicts,
     super.accessors,
     super.exitStatuses,
