@@ -295,7 +295,12 @@ Useful group pages are generated in addition to leaf-command pages; purely organ
 - Adjacent semantic inline roles compose onto single macro lines so exact concatenation survives: inline streams split into lines only at whitespace boundaries, where filling re-inserts exactly one space, while each maximal run of adjacent roles is joined with `Ns` and leading plain text is embedded with `No`, the composition documented in mdoc(7). Consecutive plain-text roles merge exactly before splitting because no line break can fall inside them. Text embedded in macro lines is guarded word by word against callable macro names and single-character delimiters, the same rule macro arguments already follow.
 - Nested typed lists render as nested `Bl` displays, which mdoc documents as supported within list items and displays. Paragraph breaks follow the mandoc lint rule: no `Pp` is emitted immediately before a list or display anywhere block content joins — item blocks, additional-section bodies, long descriptions, examples, and prose parts — because non-compact lists and displays assert vertical space of their own and mandoc skips the redundant macro; transitions onto plain paragraphs keep their `Pp` break.
 - Without a supplied date, the adapter emits the conventional deterministic `$Mdocdate$` placeholder rather than inventing a date. A supplied date is rendered verbatim, consistent with the existing formatter's publication-metadata ownership. Publication metadata must be single-line so it cannot escape the prologue macros.
-- Pandoc is not authoritative for `mdoc`; exact-byte golden tests are the primary validation until a real `mandoc` renderer is available in CI.
+- A real `mandoc` lint gate now runs in CI and on machines where mandoc is installed: every generated page is written to a temporary file, linted with `mandoc -T lint`, and the test expects no messages. Cross-reference warnings of the form `referenced manual not found` are filtered because they resolve against the system manual database, which cannot know the pages an application ships until it is installed — that is environmental, not a defect in generated output. The gate skips cleanly on machines without mandoc.
+- Lint conformance fixed three output defects the probe surfaced. First, the `Nd` line is a fragment without sentence punctuation: a single trailing full stop is dropped from the one-line description, since mandoc style flags a trailing delimiter there. Second, sections follow the conventional mdoc order, with `EXIT STATUS` after `ENVIRONMENT` and `FILES` rather than before them. Third, paragraph-break placement around lists and displays was already addressed by the shared block-joining rule. After those fixes mandoc reports zero unfiltered findings for the full generated page set, which empirically answers the open typography questions: the current synopsis line structure needs no `Bk -words` keeping, and complex input notation as lowered does not trip lint.
+
+## Remaining deferred items
+
+- The `man(7)` adapter may share more of the semantic lowering pipeline.
 
 ## Open design questions
 
@@ -303,4 +308,4 @@ Useful group pages are generated in addition to leaf-command pages; purely organ
 
 ## Next design step
 
-Assess the remaining `mdoc` typography gaps against mandoc lint: synopsis line structure for long input lists, `Bk -words` keeping for complex input notation, and whether the `man(7)` adapter should share more of the semantic lowering pipeline.
+The mandoc-lint assessment is complete: zero unfiltered findings, so no `Bk -words` or synopsis restructuring is needed. The remaining roadmap item is deciding whether the `man(7)` adapter should share more of the semantic lowering pipeline, or whether the mdoc series is done and attention moves to the open terminal-help/completion markup question.

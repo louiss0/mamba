@@ -12,6 +12,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-bash
       - uses: dart-lang/setup-dart@v1
+      # mandoc lints the generated mdoc pages; the lint test skips wherever
+      # the binary is absent, so Linux CI is the validation environment.
+      - run: sudo apt-get update && sudo apt-get install -y mandoc
       - run: dart pub get
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos

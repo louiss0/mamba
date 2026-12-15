@@ -295,7 +295,7 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     ];
     final contents = [
       _prologue(pageName, 1, source),
-      '.Sh NAME\n.Nm $pageName\n.Nd ${_escape(summary)}',
+      '.Sh NAME\n.Nm $pageName\n.Nd ${_nameDescription(summary)}',
       '.Sh SYNOPSIS\n${_invocation(path, visibleFlags, visibleOptions, accessorOptions, positionals, groupPage, optionGroups: optionGroups)}',
       '.Sh DESCRIPTION\n${_prose(shortDescription, longDescription, aliasExplanation: manualAliasSentence(aliasScopes), defaultPathExplanation: manualDefaultPathSentence(defaultCommandPath))}',
       if (!groupPage) _taggedSection('ARGUMENTS', positionalEntries),
@@ -310,9 +310,9 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
         optionGroups: optionGroups,
         conflicts: conflicts,
       ),
-      _exitStatus(exitStatuses, automatic: automaticExitStatuses),
       _environment(environmentVariables),
       _files(files),
+      _exitStatus(exitStatuses, automatic: automaticExitStatuses),
       _examples(examples),
       _additionalSections(additionalSections),
       _seeAlso(seeAlso),
@@ -433,9 +433,9 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     return lines;
   }
 
-  // Composite relationship expressions are grammar notation, not semantic
-  // input references, so each is lowered as one protected literal macro
-  // argument until exact no-space inline concatenation exists.
+  // Composite relationship expressions are grammar notation rather than
+  // semantic input references, so each is lowered as one protected literal
+  // macro argument.
   String _synopsisGroupComposite(
     RegistryOptionGroup group,
     List<RegistryOption> members,
@@ -595,7 +595,7 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
   GeneratedManualPage _authoredPage(AuthoredManualPage page, String? source) {
     final contents = [
       _prologue(page.name, page.section.number, source),
-      '.Sh NAME\n.Nm ${page.name}\n.Nd ${_escape(page.shortDescription.split('\n').first)}',
+      '.Sh NAME\n.Nm ${page.name}\n.Nd ${_nameDescription(page.shortDescription.split('\n').first)}',
       '.Sh DESCRIPTION\n${_prose(page.shortDescription, page.longDescription)}',
       _environment(page.environmentVariables),
       _files(page.files),
@@ -1002,6 +1002,13 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     'url' => 'hosted URL',
     _ => valueType,
   };
+
+  // The conventional `Nd` line is a fragment without sentence punctuation;
+  // mandoc style flags a trailing delimiter, so a single trailing full stop
+  // is dropped from the one-line description.
+  String _nameDescription(String summary) => _escape(
+    summary.endsWith('.') ? summary.substring(0, summary.length - 1) : summary,
+  );
 
   String _escape(String value) =>
       value.replaceAll('\\', '\\e').replaceAll('"', '\\(dq');

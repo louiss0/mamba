@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/mdoc_formatter.dart';
@@ -71,7 +73,7 @@ void main() {
 .Os rig 1.2.0
 .Sh NAME
 .Nm rig-deploy
-.Nd Deploy a build.
+.Nd Deploy a build
 .Sh SYNOPSIS
 .Nm rig Cm deploy
 .Op Fl \-verbose
@@ -109,16 +111,6 @@ Show this help message.
 .It Fl v , Fl \-version
 Show the application version.
 .El
-.Sh EXIT STATUS
-.Bl -tag -width Ds
-.It Li 0
-Successful completion.
-.It Li 1
-Command-line parsing or validation failed.
-.It Li 2
-The deployment backend
-.Em failed .
-.El
 .Sh ENVIRONMENT
 .Bl -tag -width Ds
 .It Ev RIG_TOKEN
@@ -130,6 +122,16 @@ Deployment
 .It Pa rig.yaml
 Rig
 .Li configuration .
+.El
+.Sh EXIT STATUS
+.Bl -tag -width Ds
+.It Li 0
+Successful completion.
+.It Li 1
+Command-line parsing or validation failed.
+.It Li 2
+The deployment backend
+.Em failed .
 .El
 .Sh EXAMPLES
 .Bd -literal -offset indent
@@ -169,7 +171,7 @@ Deploy production.
       expect(
         page.contents,
         contains(
-          '.Dt RIG-CONFIG 5\n.Os\n.Sh NAME\n.Nm rig-config\n.Nd Rig configuration format.',
+          '.Dt RIG-CONFIG 5\n.Os\n.Sh NAME\n.Nm rig-config\n.Nd Rig configuration format',
         ),
       );
       expect(
@@ -313,11 +315,8 @@ Deploy production.
 
       final page = MambaMdocPageFormatter().format(registry.toRecord()).single;
 
-      expect(page.contents, contains('.Nd Deployment tools.\n'));
-      expect(
-        page.contents,
-        isNot(contains('.Nd Deployment tools.\nAdditional root prose.')),
-      );
+      expect(page.contents, contains('.Nd Deployment tools\n.Sh SYNOPSIS'));
+      expect(page.contents, isNot(contains('.Nd Deployment tools.')));
     });
 
     test('renders supplied publication metadata', () {
@@ -1522,8 +1521,132 @@ Deploy production.
         ),
       );
     });
+
+    test('generated pages produce no mandoc lint messages', () async {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        longDescription: 'Validate *careful*ly in `mode`d detail.\n\n- first bullet\n- second bullet\n\n    indented literal\n\nAfter.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            longDescription: 'Deploy using *careful* validation.',
+            mandatoryPositionals: const [
+              NormalPositional('target', description: 'Target environment.'),
+            ],
+            flags: const [
+              BooleanFlag(
+                'verbose',
+                short: 'V',
+                description: 'Verbose output.',
+              ),
+            ],
+            options: [
+              StringOption('output', short: 'o', description: 'Output file.'),
+              StringOption.required('token', description: 'Access token.'),
+            ],
+            exitStatuses: const [
+              DocumentationExitStatus(2, 'The deployment backend *failed*.'),
+            ],
+            environmentVariables: const [
+              DocumentationEnvironmentVariable(
+                'RIG_TOKEN',
+                'Deployment **token**.',
+              ),
+            ],
+            files: const [
+              DocumentationFile('rig.yaml', 'Rig `configuration`.'),
+            ],
+            examples: const [
+              DocumentationExample(
+                literal: 'rig deploy production',
+                description: 'Deploy production.',
+              ),
+              DocumentationExample(literal: 'rig deploy staging'),
+            ],
+            additionalSections: const [
+              DocumentationSection.blocks('OPERATIONS', [
+                DocumentationBlock.bulletList([
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Prepare the deployment.'),
+                    ]),
+                    DocumentationBlock.literal('rig deploy production'),
+                    DocumentationBlock.numberedList([
+                      DocumentationListItem([
+                        DocumentationBlock.paragraph([
+                          DocumentationInline.text('Record the release.'),
+                        ]),
+                      ]),
+                    ]),
+                  ]),
+                ]),
+              ]),
+            ],
+            seeAlso: [
+              DocumentationReference.manualPage(
+                'rig-config',
+                ManualSection.fileFormats,
+              ),
+              DocumentationReference.uri(
+                'https://example.com/rig',
+                label: 'Rig documentation',
+              ),
+            ],
+          ),
+          _MdocGroupSynopsisCommand(),
+          _MdocRelationshipCommand(),
+        ],
+        authoredPages: const [
+          AuthoredManualPage(
+            name: 'rig-config',
+            section: ManualSection.fileFormats,
+            shortDescription: 'Rig configuration format.',
+            longDescription: 'The configuration format.',
+          ),
+        ],
+      );
+
+      final pages = MambaMdocPageFormatter().format(registry.toRecord());
+      final directory = Directory.systemTemp.createTempSync('mamba_mdoc_lint');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final messages = <String>[];
+      for (final page in pages) {
+        final file = File(
+          '${directory.path}${Platform.pathSeparator}${page.path.replaceAll('/', '_')}',
+        );
+        file.writeAsStringSync(page.contents);
+        final result = await Process.run('mandoc', ['-T', 'lint', file.path]);
+        final output = '${result.stdout}\n${result.stderr}'
+            .split('\n')
+            .map((line) => line.trim())
+            // Cross-references resolve against the system manual database,
+            // which cannot know the pages an application ships until the
+            // application is installed.
+            .where(
+              (line) =>
+                  line.isNotEmpty &&
+                  !line.contains('referenced manual not found'),
+            )
+            .join('\n');
+        if (output.isNotEmpty) {
+          messages.add('${page.path}:\n$output');
+        }
+      }
+      expect(messages, isEmpty, reason: messages.join('\n\n'));
+    }, skip: _mandocUnavailable ? 'mandoc is not installed' : false);
   });
 }
+
+final bool _mandocUnavailable = () {
+  try {
+    Process.runSync('mandoc', ['-T', 'lint']);
+    return false;
+  } on ProcessException {
+    return true;
+  }
+}();
 
 final class _MdocGroupSynopsisCommand extends Command {
   static final optionalPair = PairedOptions<String>([
