@@ -716,52 +716,128 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
   String _lightweightInline(String text) =>
       _renderInlineMdoc(parseLightweightDocumentationInline(text));
 
+  // Inline streams lower to mdoc lines split at whitespace boundaries, where
+  // filling re-inserts exactly one space. Adjacent roles cannot span lines
+  // that way, so each maximal run of adjacent roles is composed onto a single
+  // macro line: `No` embeds leading plain text and `Ns` suppresses the space
+  // before each following role, the composition documented in mdoc(7).
   String _renderInlineMdoc(List<DocumentationInline> inlines) {
-    final textValues = [
+    final elements = [
       for (final inline in inlines)
-        inline is TextDocumentationInline ? inline.text : null,
+        switch (_semanticMacro(inline)) {
+          final macro? => _InlineElement.macro(
+            macro.macro,
+            List.of(macro.arguments),
+          ),
+          null => _InlineElement.text((inline as TextDocumentationInline).text),
+        },
     ];
-    final lines = <String>[];
-    final pendingText = StringBuffer();
 
-    void flushText() {
-      final normalized = pendingText
-          .toString()
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
-      pendingText.clear();
-      if (normalized.isNotEmpty) lines.add(_text(normalized));
+    // Punctuation immediately following a macro joins its line as delimiter
+    // arguments, which close up without a space of their own accord.
+    for (var index = 0; index + 1 < elements.length; index++) {
+      final element = elements[index];
+      final following = elements[index + 1];
+      if (!element.isMacro || following.isMacro) continue;
+      final text = following.text!;
+      var end = 0;
+      while (end < text.length &&
+          _trailingPunctuationCharacters.contains(text[end])) {
+        end++;
+      }
+      if (end == 0) continue;
+      element.arguments.addAll(text.substring(0, end).split(''));
+      following.text = text.substring(end);
     }
 
-    for (var index = 0; index < inlines.length; index++) {
-      final inline = inlines[index];
-      final macro = _semanticMacro(inline);
-      if (macro == null) {
-        pendingText.write(textValues[index]);
+    final leadingWhitespace = <bool>[];
+    final trailingWhitespace = <bool>[];
+    for (final element in elements) {
+      if (element.isMacro) {
+        leadingWhitespace.add(false);
+        trailingWhitespace.add(false);
         continue;
       }
-
-      flushText();
-      final punctuation = <String>[];
-      if (index + 1 < inlines.length &&
-          inlines[index + 1] is TextDocumentationInline) {
-        final following = textValues[index + 1]!;
-        var end = 0;
-        while (end < following.length &&
-            _trailingPunctuationCharacters.contains(following[end])) {
-          punctuation.add(following[end]);
-          end++;
-        }
-        textValues[index + 1] = following.substring(end);
-      }
-      lines.add(
-        '.${macro.macro} ${[...macro.arguments, ...punctuation].join(' ')}',
-      );
+      final raw = element.text!;
+      leadingWhitespace.add(RegExp(r'^\s').hasMatch(raw));
+      trailingWhitespace.add(RegExp(r'\s$').hasMatch(raw));
+      element.text = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
     }
 
-    flushText();
+    final spaceBefore = List<bool>.generate(
+      elements.length,
+      (index) =>
+          index > 0 &&
+          (trailingWhitespace[index - 1] || leadingWhitespace[index]),
+    );
+    for (var index = elements.length - 1; index >= 0; index--) {
+      final element = elements[index];
+      if (element.isMacro || element.text!.isNotEmpty) continue;
+      if (index + 1 < elements.length) {
+        spaceBefore[index + 1] = spaceBefore[index] || spaceBefore[index + 1];
+      }
+      elements.removeAt(index);
+      spaceBefore.removeAt(index);
+    }
+
+    // Consecutive plain-text roles merge exactly because no line break can
+    // fall inside them; their boundary spacing becomes a single authored
+    // space inside the merged text.
+    final merged = <_InlineElement>[];
+    final mergedSpaceBefore = <bool>[];
+    for (var index = 0; index < elements.length; index++) {
+      final element = elements[index];
+      if (merged.isNotEmpty && !merged.last.isMacro && !element.isMacro) {
+        merged.last.text =
+            '${merged.last.text}${spaceBefore[index] ? ' ' : ''}${element.text}';
+        continue;
+      }
+      mergedSpaceBefore.add(merged.isEmpty ? false : spaceBefore[index]);
+      merged.add(element);
+    }
+
+    final lines = <String>[];
+    var start = 0;
+    for (var index = 1; index <= merged.length; index++) {
+      if (index == merged.length || mergedSpaceBefore[index]) {
+        lines.add(_inlineUnit(merged.sublist(start, index)));
+        start = index;
+      }
+    }
     return lines.join('\n');
   }
+
+  String _inlineUnit(List<_InlineElement> unit) {
+    if (unit.every((element) => !element.isMacro)) {
+      return _text(unit.map((element) => element.text!).join());
+    }
+    final composed = StringBuffer();
+    for (var position = 0; position < unit.length; position++) {
+      final element = unit[position];
+      if (position == 0) {
+        if (element.isMacro) {
+          composed.write('.${element.macro}');
+        } else {
+          composed.write('.No ${_composedText(element.text!)}');
+          continue;
+        }
+      } else {
+        composed.write(
+          ' Ns ${element.isMacro ? element.macro : _composedText(element.text!)}',
+        );
+      }
+      if (element.isMacro && element.arguments.isNotEmpty) {
+        composed.write(' ${element.arguments.join(' ')}');
+      }
+    }
+    return composed.toString();
+  }
+
+  // Text embedded in a macro line is still parsed for callable macros and
+  // delimiters, so words that spell either are zero-width-space guarded just
+  // like macro arguments.
+  String _composedText(String normalized) =>
+      normalized.split(' ').map(_arg).join(' ');
 
   ({String macro, List<String> arguments})? _semanticMacro(
     DocumentationInline inline,
@@ -928,4 +1004,16 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     for (final line in _escape(value).split('\n'))
       line.startsWith('.') || line.startsWith("'") ? '\\&$line' : line,
   ].join('\n');
+}
+
+final class _InlineElement {
+  new macro(this.macro, this.arguments) : text = null;
+
+  new text(this.text) : macro = null, arguments = const [];
+
+  final String? macro;
+  final List<String> arguments;
+  String? text;
+
+  bool get isMacro => macro != null;
 }

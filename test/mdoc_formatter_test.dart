@@ -725,6 +725,85 @@ Deploy production.
       expect(topic.contents, contains('.Xr rig-config 5'));
     });
 
+    test(
+      'concatenates adjacent semantic inline roles without spurious spaces',
+      () {
+        final registry = CommandRegistry.create(
+          'rig',
+          'Deployment tools.',
+          authoredPages: const [
+            AuthoredManualPage(
+              name: 'rig-format',
+              section: ManualSection.miscellaneous,
+              shortDescription: 'Rig format notes.',
+              additionalSections: [
+                DocumentationSection.blocks('DETAILS', [
+                  DocumentationBlock.paragraph([
+                    DocumentationInline.text('prefix'),
+                    DocumentationInline.strong('bold'),
+                    DocumentationInline.text('suffix'),
+                  ]),
+                  DocumentationBlock.paragraph([
+                    DocumentationInline.strong('bold'),
+                    DocumentationInline.text('suffix'),
+                  ]),
+                  DocumentationBlock.paragraph([
+                    DocumentationInline.text('prefix'),
+                    DocumentationInline.strong('bold'),
+                  ]),
+                  DocumentationBlock.paragraph([
+                    DocumentationInline.strong('a'),
+                    DocumentationInline.text('mid'),
+                    DocumentationInline.strong('b'),
+                  ]),
+                  DocumentationBlock.paragraph([
+                    DocumentationInline.strong('bold'),
+                    DocumentationInline.text('Ar'),
+                  ]),
+                  DocumentationBlock.paragraph([
+                    DocumentationInline.strong('failed'),
+                    DocumentationInline.text('.x'),
+                  ]),
+                  DocumentationBlock.paragraph([
+                    DocumentationInline.text('the '),
+                    DocumentationInline.strong('bold'),
+                    DocumentationInline.text(' word'),
+                  ]),
+                ]),
+              ],
+            ),
+          ],
+        );
+
+        final pages = MambaMdocPageFormatter().format(registry.toRecord());
+        final topic = pages.firstWhere(
+          (page) => page.path == 'man7/rig-format.7',
+        );
+
+        expect(topic.contents, contains('.No prefix Ns Sy bold Ns suffix\n'));
+        expect(topic.contents, contains('.Sy bold Ns suffix\n'));
+        expect(topic.contents, contains('.No prefix Ns Sy bold\n'));
+        expect(topic.contents, contains('.Sy a Ns mid Ns Sy b\n'));
+        expect(topic.contents, contains(r'.Sy bold Ns \&Ar'));
+        expect(topic.contents, contains('.Sy failed . Ns x\n'));
+        expect(topic.contents, contains('the\n.Sy bold\nword'));
+      },
+    );
+
+    test('concatenates adjacent lightweight markup roles without spaces', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        longDescription: 'Validate *careful*ly in `mode`d detail.',
+      );
+
+      final pages = MambaMdocPageFormatter().format(registry.toRecord());
+      final root = pages.firstWhere((page) => page.path == 'man1/rig.1');
+
+      expect(root.contents, contains('.Em careful Ns ly'));
+      expect(root.contents, contains('.Li mode Ns d'));
+    });
+
     test('documents inherited aliases in outer-to-inner segment order', () {
       final registry = CommandRegistry.create(
         'rig',
