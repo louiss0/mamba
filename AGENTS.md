@@ -1,3 +1,7 @@
+## Verification
+
+Before committing, run `dart run tool/verify.dart` — it mirrors the CI gates in `.github/workflows/verify.yml` (format, analyze, tests, coverage, examples, fixtures).
+
 ## Agent skills
 
 Public-facing documentation lives in `site/`; internal task and agent documentation lives in `doc/`.
