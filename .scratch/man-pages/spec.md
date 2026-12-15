@@ -300,13 +300,15 @@ Useful group pages are generated in addition to leaf-command pages; purely organ
 
 - Generated input-contract annotations are computed once in a shared module rather than per adapter: the value-kind labels, requirement/cardinality/uniqueness clauses, constraint clauses in stable order, default display, and flag contracts are identical content in both targets, differing only in whether the clauses join into one parenthetical. Exit-status entry assembly — automatic success and usage-failure statuses merged under authored entries and sorted numerically — is shared the same way. The OPTIONS subsection skeleton is also shared policy: both adapters iterate one provenance-ordered section plan covering command or group inputs, inherited inputs nearest first, then command, inherited, and global accessor sections, rendering entries in their own macro syntax and skipping sections whose visible entries are empty.
 
+- Terminal integrations give the same inline markup semantic treatment rather than displaying readable markup source: help output renders emphasis as italic, strong text as bold, and literals in the bright palette color, with hyperlinks spelled out as `label (uri)` because terminals cannot carry link targets in plain text; shell completion strips markup to visible plain text since completion metadata cannot be styled. Stripping happens at shared chokepoints (the plain-text rendering helper shared by zsh, fish, bash, PowerShell, and Carapace converters) rather than at every call site, and generated contract annotations remain plain generated text exactly as in the manual adapters.
+
 ## Remaining deferred items
 
 - None in the manual-page pipeline: the adapters now share the input-contract annotation clauses, exit-status assembly, and the OPTIONS provenance-section plan, so the remaining code in each adapter is target-specific rendering.
 
 ## Open design questions
 
-1. When should terminal help and completion descriptions gain their own semantic rendering or stripping rather than displaying readable markup source?
+None currently; the terminal-rendering question was resolved by giving help semantic terminal styles and completion plain-text stripping.
 
 ## Next design step
 

@@ -2,6 +2,7 @@ import 'package:chalkdart/chalkstrings.dart';
 import 'package:mamba/command.dart';
 import 'package:mamba/help_formatter.dart';
 import 'package:mamba/registry.dart';
+import 'package:mamba/src/lightweight_documentation_markup.dart';
 import 'package:test/test.dart';
 
 import 'fixtures.dart';
@@ -505,6 +506,98 @@ void main() {
     expect(help, contains('< --count COUNT >'));
     expect(help, contains('[ --format (json|yaml) ]'));
     expect(help, contains('[ (-t|--tag (release|preview))+ ]'));
+  });
+
+  test('styles lightweight inline markup in input descriptions', () {
+    final registry = CommandRegistry.create(
+      'tool',
+      'Tool command.',
+      flags: [
+        BooleanFlag(
+          'color',
+          description: 'Use *careful* and **bold** `mode` output.',
+        ),
+      ],
+    );
+
+    final colored = MambaHelpFormatter().format(registry);
+    final plain = stripAnsi(colored);
+
+    expect(plain, contains('Use careful and bold mode output.'));
+    expect(plain, isNot(contains('*careful*')));
+    expect(plain, isNot(contains('`mode`')));
+    expect(colored, contains('[3mcareful[23m'));
+    expect(colored, contains('[1mbold[22m'));
+  });
+
+  test('renders typed documentation roles as plain text', () {
+    expect(
+      documentationInlinePlainText(
+        const DocumentationInline.manualPage(
+          'rig-config',
+          ManualSection.fileFormats,
+        ),
+      ),
+      'rig-config(5)',
+    );
+    expect(
+      documentationInlinePlainText(const DocumentationInline.command('rig')),
+      'rig',
+    );
+    expect(
+      documentationInlinePlainText(const DocumentationInline.flag('--force')),
+      '--force',
+    );
+    expect(
+      documentationInlinePlainText(
+        const DocumentationInline.argument('target'),
+      ),
+      'target',
+    );
+    expect(
+      documentationInlinePlainText(const DocumentationInline.path('rig.yaml')),
+      'rig.yaml',
+    );
+    expect(
+      documentationInlinePlainText(
+        const DocumentationInline.environmentVariable('RIG_TOKEN'),
+      ),
+      'RIG_TOKEN',
+    );
+  });
+
+  test('renders hyperlinks as label with target in input descriptions', () {
+    final registry = CommandRegistry.create(
+      'tool',
+      'Tool command.',
+      flags: [
+        BooleanFlag(
+          'color',
+          description: 'See the [guide](https://example.com/guide) first.',
+        ),
+      ],
+    );
+
+    final plain = stripAnsi(MambaHelpFormatter().format(registry));
+
+    expect(plain, contains('See the guide (https://example.com/guide) first.'));
+  });
+
+  test('strips lightweight markup when color is disabled', () {
+    final registry = CommandRegistry.create(
+      'tool',
+      'Tool command.',
+      flags: [
+        BooleanFlag('color', description: 'Use *careful* `mode` output.'),
+      ],
+    );
+
+    final help = MambaHelpFormatter(
+      presentation: HelpPresentation(color: false),
+    ).format(registry);
+
+    expect(help, contains('Use careful mode output.'));
+    expect(help, isNot(contains('[')));
   });
 
   test('renders positional cardinality and variadic arguments', () {

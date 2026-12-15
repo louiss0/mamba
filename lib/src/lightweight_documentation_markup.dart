@@ -245,3 +245,32 @@ List<DocumentationBlock> parseLightweightDocumentationBlocks(String source) {
   }
   return List.unmodifiable(blocks);
 }
+
+/// The visible plain text of one inline documentation node, without any
+/// markup or target-specific styling.
+///
+/// Hyperlinks spell out their target in parentheses because plain text
+/// cannot carry a link; manual references use the conventional
+/// `name(section)` form.
+String documentationInlinePlainText(DocumentationInline inline) =>
+    switch (inline) {
+      TextDocumentationInline text => text.text,
+      EmphasisDocumentationInline emphasis => emphasis.text,
+      StrongDocumentationInline strong => strong.text,
+      LiteralDocumentationInline literal => literal.text,
+      CommandDocumentationInline command => command.name,
+      FlagDocumentationInline flag => flag.spelling,
+      ArgumentDocumentationInline argument => argument.placeholder,
+      PathDocumentationInline path => path.path,
+      EnvironmentVariableDocumentationInline variable => variable.name,
+      HyperlinkDocumentationInline link => '${link.label} (${link.uri})',
+      ManualPageDocumentationInline manual =>
+        '${manual.name}(${manual.section.number})',
+    };
+
+/// The visible plain text of lightweight markup [text] with every construct
+/// interpreted rather than spelled out as source.
+String lightweightDocumentationPlainText(String text) =>
+    parseLightweightDocumentationInline(text)
+        .map(documentationInlinePlainText)
+        .join();

@@ -22,8 +22,9 @@ abstract interface class InputDefinition {
   /// The optional description displayed in help and completion metadata.
   ///
   /// Manual pages interpret this text as the inline lightweight markup
-  /// vocabulary documented by [DocumentationSection]. Help and completion
-  /// integrations currently display the readable markup source.
+  /// vocabulary documented by [DocumentationSection]. Help output renders the
+  /// same markup with semantic terminal styles, while shell completion
+  /// integrations strip it to the visible plain text.
   String? get description;
 }
 

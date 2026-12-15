@@ -5,6 +5,7 @@ import 'package:mamba/errors.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/input_validation.dart' as validation;
+import 'package:mamba/src/lightweight_documentation_markup.dart';
 import 'package:yaml_writer/yaml_writer.dart';
 
 List<String> _stringList(List<String>? values) => values ?? const [];
@@ -1008,7 +1009,9 @@ final class ToZshCompletionConverter extends RegistryRecordConverter {
       [command.name, ..._aliasNames(command.aliases)].map(_escape).join('|');
 
   List<String> _commandCandidates(RegistryCommand command) {
-    final description = _escape((command.description).split('\n').first);
+    final description = _escape(
+      lightweightDocumentationPlainText(command.description).split('\n').first,
+    );
     return [
       "        '${_escape(command.name)}:$description'",
       for (final alias in _offeredAliasNames(command.aliases))
@@ -1016,7 +1019,8 @@ final class ToZshCompletionConverter extends RegistryRecordConverter {
     ];
   }
 
-  String _description(String? value) => _escape(value?.split('\n').first ?? '');
+  String _description(String? value) =>
+      _escape(lightweightDocumentationPlainText(value ?? '').split('\n').first);
 
   String _escape(String value) => value
       .replaceAll('\\', '\\\\')
@@ -1597,7 +1601,8 @@ end''';
       conditions.where((condition) => condition.isNotEmpty).join('; and ');
   String _conditionArgument(String condition) =>
       condition.isEmpty ? '' : ' -n ${_quote(condition)}';
-  String _summary(String description) => description.split('\n').first;
+  String _summary(String description) =>
+      lightweightDocumentationPlainText(description).split('\n').first;
   String _description(Object? description) =>
       description is String ? ' -d ${_quote(_summary(description))}' : '';
   String _quoteBare(String value) => value;
@@ -1989,10 +1994,14 @@ final class CarapaceSpecConverter extends RegistryRecordConverter {
       '${takesValue ? '=' : ''}';
 
   /// Wraps a description and optional default into the Carapace entry shape.
-  Object _entryValue(String? description, Object? defaultValue) =>
-      defaultValue == null
-      ? (description ?? '')
-      : {'description': description ?? '', 'default': defaultValue};
+  Object _entryValue(String? description, Object? defaultValue) {
+    final plain = description == null
+        ? ''
+        : lightweightDocumentationPlainText(description);
+    return defaultValue == null
+        ? plain
+        : {'description': plain, 'default': defaultValue};
+  }
 
   String _commandName(RegistryCommand command) => command.name;
 
@@ -2238,7 +2247,7 @@ final class ToPowerShellCompletionConverter extends RegistryRecordConverter {
   }) =>
       '    [PSCustomObject]@{'
       ' Spelling = ${_psQuote(spelling)};'
-      ' Description = ${_psQuoteOrNull(description)};'
+      ' Description = ${_psQuoteOrNull(description == null ? null : lightweightDocumentationPlainText(description))};'
       ' IsFlag = ${_psBool(isFlag)};'
       ' IsCount = ${_psBool(isCount)};'
       ' IsRepeatable = ${_psBool(isRepeatable)};'
@@ -2718,7 +2727,7 @@ function Write-MambaCompletionResult {
   String? _summary(Object? value) {
     if (value is! String) return null;
     if (value.isEmpty) return value;
-    return value.split('\n').first;
+    return lightweightDocumentationPlainText(value).split('\n').first;
   }
 
   List<String> _staticValuesFor(RegistryOption option) {

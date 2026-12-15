@@ -1232,6 +1232,44 @@ foreach (\$match in \$results) {
       expect(zsh, contains(r'--verbose[Use C\\tmp\\]'));
     });
 
+    test('strips lightweight markup from completion descriptions', () {
+      final base = _emptyRecord();
+      final record = (
+        name: base.name,
+        version: base.version,
+        description: base.description,
+        shortDescription: base.shortDescription,
+        longDescription: base.longDescription,
+        exitStatuses: base.exitStatuses,
+        examples: base.examples,
+        environmentVariables: base.environmentVariables,
+        files: base.files,
+        seeAlso: base.seeAlso,
+        additionalSections: base.additionalSections,
+        authoredPages: base.authoredPages,
+        commands: base.commands,
+        conflicts: base.conflicts,
+        defaultCommandPath: base.defaultCommandPath,
+        variadic: base.variadic,
+        positionals: base.positionals,
+        flags: [_flag('verbose', description: 'Use *careful* `mode` output.')],
+        persistentFlags: base.persistentFlags,
+        options: base.options,
+        persistentOptions: base.persistentOptions,
+        optionGroups: base.optionGroups,
+        accessors: base.accessors,
+        inputScopes: base.inputScopes,
+      );
+
+      final zsh = ToZshCompletionConverter(record).convert();
+      final fish = ToFishCompletionConverter(record).convert();
+
+      expect(zsh, contains('Use careful mode output.'));
+      expect(zsh, isNot(contains('*careful*')));
+      expect(fish, contains('Use careful mode output.'));
+      expect(fish, isNot(contains('*careful*')));
+    });
+
     test('respects repeated positional maximum in every shell', () {
       final record = _complexRecord();
       final bash = ToBashCompletionConverter(record).convert();

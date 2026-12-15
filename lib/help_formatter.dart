@@ -5,6 +5,7 @@ import 'registry.dart';
 import 'parser.dart';
 import 'src/alias_labels.dart';
 import 'src/choice_spelling.dart';
+import 'src/lightweight_documentation_markup.dart';
 
 /// The default help palette, exposed for custom formatter composition.
 abstract final class MambaColors {
@@ -294,7 +295,7 @@ final class MambaHelpFormatter extends HelpFormatter {
       if (variadic != null && variadicDescription != null)
         _variadicEntry(
           variadic,
-          '$variadicDescription (raw trailing arguments; separate from positionals)',
+          '${_inlineStyles(variadicDescription)} (raw trailing arguments; separate from positionals)',
         ),
     ];
     if (argumentEntries.isNotEmpty) {
@@ -347,7 +348,7 @@ final class MambaHelpFormatter extends HelpFormatter {
         final name = aliases.isEmpty
             ? command.name
             : '${command.name} (aliases: $aliases)';
-        return _describe(name, command.shortDescription);
+        return _describe(name, _inlineStyles(command.shortDescription));
       }).toList(),
     );
 
@@ -533,7 +534,7 @@ final class MambaHelpFormatter extends HelpFormatter {
     }
     return [
       if (input.description case final description? when description.isNotEmpty)
-        description,
+        _inlineStyles(description),
       '(${details.join('; ')})',
     ].join(' ');
   }
@@ -591,12 +592,13 @@ final class MambaHelpFormatter extends HelpFormatter {
     final grammar = required
         ? formatIntoRequiredString(expression.string)
         : formatIntoOptionalString(expression.string);
-    final resolvedDescription =
-        description ??
-        members
-            .map((member) => member.description)
-            .whereType<String>()
-            .join('; ');
+    final resolvedDescription = _inlineStyles(
+      description ??
+          members
+              .map((member) => member.description)
+              .whereType<String>()
+              .join('; '),
+    );
     return [
       _describe(
         grammar.string,
@@ -705,6 +707,31 @@ final class MambaHelpFormatter extends HelpFormatter {
 
   int _visibleLength(String text) =>
       text.replaceAll(FormattedString._ansiColorRegex, '').runes.length;
+
+  /// Renders lightweight inline markup in authored descriptions using
+  /// semantic terminal styles: emphasis italicizes, strong text emboldens,
+  /// literals brighten, and hyperlinks show their target in parentheses.
+  /// When color is disabled the markup is stripped to its visible text.
+  String _inlineStyles(String text) {
+    final inlines = parseLightweightDocumentationInline(text);
+    return inlines.map((inline) {
+      final plain = documentationInlinePlainText(inline);
+      return switch (inline) {
+        EmphasisDocumentationInline() => _style(
+          plain,
+          _helpChalk.italic,
+          color,
+        ),
+        StrongDocumentationInline() => _style(plain, _helpChalk.bold, color),
+        LiteralDocumentationInline() => _style(
+          plain,
+          _helpChalk.hex('#B3CD58'),
+          color,
+        ),
+        _ => plain,
+      };
+    }).join();
+  }
 
   String _describe(
     String grammar,
