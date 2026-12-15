@@ -77,7 +77,9 @@ bool manualGroupIsPaired(List<RegistryOption> members) =>
 
 /// The logical composite grammar expression for one complete option group:
 /// an all-or-none sequence for paired members, alternatives for selections,
-/// with finite cardinality for multi-selection groups.
+/// with finite cardinality for multi-selection groups. A repeatable member's
+/// name-and-value expression carries a one-or-more quantifier, so repeating
+/// one selected member reads differently from selecting several members.
 String manualGroupExpression(
   RegistryOptionGroup group,
   List<RegistryOption> members,
@@ -85,7 +87,8 @@ String manualGroupExpression(
   String memberExpression(RegistryOption option) {
     final name = '--${option.name}';
     final value = manualOptionValueExpression(option.name, option.choices);
-    return '$name $value';
+    final base = '$name $value';
+    return option.repeatable == true ? '($base)+' : base;
   }
 
   if (manualGroupIsPaired(members)) {

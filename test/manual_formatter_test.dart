@@ -274,6 +274,26 @@ final class _GroupSynopsisCommand extends Command {
   String? run(valueOf, args) => null;
 }
 
+final class _RepeatableGroupSynopsisCommand extends Command {
+  static final protocol = SelectedOptions<Object>.required([
+    RepeatablePairIntOption('tcp', range: (min: 1, max: 65535)),
+    const PairIntOption('udp', range: (min: 1, max: 65535)),
+  ], single: true);
+  static final paths = SelectedOptions<List<String>>([
+    RepeatablePairStringOption('include'),
+    RepeatablePairStringOption('exclude'),
+  ]);
+
+  new() : super(selectedOptions: [protocol, paths]);
+
+  @override
+  String get name => 'repeatable-group-synopsis';
+  @override
+  String get shortDescription => 'Exercise repeatable grouped synopsis.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
 final class _AccessorSynopsisCommand extends Command {
   new()
     : super(
@@ -2923,6 +2943,24 @@ Command-line parsing or validation failed.
           '.B "(--exact-a EXACT-A|--exact-b EXACT-B)"\n'
           '.RB [ -- ]\n'
           '.RI [ ... ]\n',
+        ),
+      );
+    });
+
+    test('marks repeatable group members with a one-or-more quantifier', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_RepeatableGroupSynopsisCommand()],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.B "((--tcp TCP)+|--udp UDP)"\n'
+          '.RI [ "((--include INCLUDE)+|(--exclude EXCLUDE)+){1,2}" ]\n',
         ),
       );
     });

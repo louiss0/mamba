@@ -1080,6 +1080,34 @@ Deploy production.
       );
     });
 
+    test('marks repeatable group members with a one-or-more quantifier', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [_MdocRepeatableGroupCommand()],
+      );
+
+      final page = MambaMdocPageFormatter()
+          .format(registry.toRecord())
+          .firstWhere((page) => page.path == 'man1/rig-repeatable-group.1');
+      final synopsis = page.contents.substring(
+        page.contents.indexOf('.Sh SYNOPSIS'),
+        page.contents.indexOf('.Sh DESCRIPTION'),
+      );
+
+      expect(
+        synopsis,
+        contains('.Li "((--tcp TCP)+|--udp UDP)"'),
+        reason:
+            'single selection: repeating one member is not selecting several',
+      );
+      expect(
+        synopsis,
+        contains('.Op Li "((--include INCLUDE)+|(--exclude EXCLUDE)+){1,2}"'),
+        reason: 'multi selection: repeatable member inside finite cardinality',
+      );
+    });
+
     test('escapes composite relationship notation as macro arguments', () {
       final registry = CommandRegistry.create(
         'rig',
@@ -1172,6 +1200,26 @@ final class _MdocRelationshipCommand extends Command {
   String get name => 'relationships';
   @override
   String get shortDescription => 'Exercise input relationships.';
+  @override
+  String? run(valueOf, args) => null;
+}
+
+final class _MdocRepeatableGroupCommand extends Command {
+  static final protocol = SelectedOptions<Object>.required([
+    RepeatablePairIntOption('tcp', range: (min: 1, max: 65535)),
+    const PairIntOption('udp', range: (min: 1, max: 65535)),
+  ], single: true);
+  static final paths = SelectedOptions<List<String>>([
+    RepeatablePairStringOption('include'),
+    RepeatablePairStringOption('exclude'),
+  ]);
+
+  new() : super(selectedOptions: [protocol, paths]);
+
+  @override
+  String get name => 'repeatable-group';
+  @override
+  String get shortDescription => 'Exercise repeatable group members.';
   @override
   String? run(valueOf, args) => null;
 }
