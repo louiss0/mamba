@@ -8,3 +8,6 @@ pubspec.lock
 
 # Project-local data created by the task-list executable.
 .tasks.json
+
+# Local scratch space for specs, probes, and helper scripts. Never committed.
+.scratch/

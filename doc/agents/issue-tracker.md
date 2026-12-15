@@ -2,6 +2,8 @@
 
 Issues and specs for this repo live as markdown files in `.scratch/`.
 
+`.scratch/` is gitignored: these files are local working documents and are never committed.
+
 ## Conventions
 
 - One feature per directory: `.scratch/<feature-slug>/`
