@@ -1124,6 +1124,185 @@ Deploy production.
         contains(r'.Op Li "(--fmt (a\e|b|x y|c\etd|q\(dqz|p\e\eq)|--alt ALT)"'),
       );
     });
+
+    test('re-serializes lightweight markup lists as mdoc lists', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            longDescription: 'Intro paragraph.\n\n- first bullet\n- second bullet\n\n1. first numbered\n2. second numbered',
+          ),
+        ],
+      );
+
+      final page = MambaMdocPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          'Intro paragraph.\n'
+          '.Pp\n'
+          '.Bl -bullet\n'
+          '.It\n'
+          'first bullet\n'
+          '.It\n'
+          'second bullet\n'
+          '.El\n'
+          '.Pp\n'
+          '.Bl -enum\n'
+          '.It\n'
+          'first numbered\n'
+          '.It\n'
+          'second numbered\n'
+          '.El',
+        ),
+      );
+      expect(page.contents, isNot(contains('- first bullet')));
+    });
+
+    test('re-serializes lightweight literal blocks as mdoc displays', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            longDescription: 'Before.\n\n    indented literal\n\n```\nfenced literal\n```\n\nAfter.',
+          ),
+        ],
+      );
+
+      final page = MambaMdocPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          'Before.\n'
+          '.Pp\n'
+          '.Bd -literal -offset indent\n'
+          'indented literal\n'
+          '.Ed\n'
+          '.Pp\n'
+          '.Bd -literal -offset indent\n'
+          'fenced literal\n'
+          '.Ed\n'
+          '.Pp\n'
+          'After.',
+        ),
+      );
+    });
+
+    test('separates adjacent lightweight bullet and numbered lists', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection(
+                'NOTES',
+                '- Read the guide.\n1. Create the token.',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaMdocPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.Bl -bullet\n'
+          '.It\n'
+          'Read the guide.\n'
+          '.El\n'
+          '.Pp\n'
+          '.Bl -enum\n'
+          '.It\n'
+          'Create the token.\n'
+          '.El',
+        ),
+      );
+    });
+
+    test('renders inline typography inside lightweight list items', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            additionalSections: const [
+              DocumentationSection(
+                'NOTES',
+                '- Use *careful* `mode` now.\n- See [guide](https://example.com/guide).',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaMdocPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          '.Bl -bullet\n'
+          '.It\n'
+          'Use\n'
+          '.Em careful\n'
+          '.Li mode\n'
+          'now.\n'
+          '.It\n'
+          'See\n'
+          '.Lk https://example.com/guide guide .\n'
+          '.El',
+        ),
+      );
+    });
+
+    test('re-serializes lightweight blocks in example descriptions', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        commands: [
+          TestCommand(
+            'deploy',
+            'Deploy a build.',
+            examples: const [
+              DocumentationExample(
+                literal: 'rig deploy production',
+                description: 'Steps:\n\n- Build first.\n- Deploy second.',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final page = MambaMdocPageFormatter().format(registry.toRecord()).last;
+
+      expect(
+        page.contents,
+        contains(
+          'Steps:\n'
+          '.Pp\n'
+          '.Bl -bullet\n'
+          '.It\n'
+          'Build first.\n'
+          '.It\n'
+          'Deploy second.\n'
+          '.El',
+        ),
+      );
+    });
   });
 }
 

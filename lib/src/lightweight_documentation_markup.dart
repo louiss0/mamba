@@ -129,3 +129,119 @@ List<DocumentationInline> parseLightweightDocumentationInline(String text) {
   flushPlainText();
   return List.unmodifiable(inlines);
 }
+
+/// Parses the block structure of Mamba lightweight documentation markup into
+/// the semantic documentation block model.
+///
+/// Paragraphs, flat bullet and numbered lists, and indented or fenced literal
+/// blocks are recognized; every list item is a single paragraph of inline
+/// content because lightweight markup has no multi-line item continuation.
+/// Numbered lists are normalized to the semantic model: item numbers follow
+/// authored order rather than the literal numerals written in the source.
+/// Ambiguous or unclosed constructs degrade to plain paragraph text rather
+/// than failing.
+List<DocumentationBlock> parseLightweightDocumentationBlocks(String source) {
+  final lines = source
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .split('\n');
+  final blocks = <DocumentationBlock>[];
+  var index = 0;
+
+  bool isBlank(String line) => line.trim().isEmpty;
+  bool isIndentedLiteral(String line) =>
+      line.startsWith('    ') || line.startsWith('\t');
+  final listItemPattern = RegExp(
+    r'^[ \t]{0,3}(?:(?<bullet>[-*])\s+|(?<number>\d+)\.\s+)(?<text>.+)$',
+  );
+  final fenceStartPattern = RegExp(r'^[ \t]{0,3}```');
+  RegExpMatch? listItem(String line) => listItemPattern.firstMatch(line);
+  bool isFenceStart(String line) => fenceStartPattern.hasMatch(line);
+  bool startsBlock(int lineIndex) {
+    final line = lines[lineIndex];
+    return isIndentedLiteral(line) ||
+        listItem(line) != null ||
+        isFenceStart(line);
+  }
+
+  String stripLiteralIndent(String line) =>
+      line.startsWith('\t') ? line.substring(1) : line.substring(4);
+
+  DocumentationBlock paragraphBlock(String text) =>
+      ParagraphDocumentationBlock(parseLightweightDocumentationInline(text));
+
+  while (index < lines.length) {
+    if (isBlank(lines[index])) {
+      index++;
+      continue;
+    }
+
+    if (isFenceStart(lines[index])) {
+      var end = index + 1;
+      while (end < lines.length && lines[end].trim() != '```') {
+        end++;
+      }
+      if (end < lines.length) {
+        blocks.add(
+          LiteralDocumentationBlock(lines.sublist(index + 1, end).join('\n')),
+        );
+        index = end + 1;
+        continue;
+      }
+    }
+
+    if (isIndentedLiteral(lines[index])) {
+      final literalLines = <String>[];
+      while (index < lines.length) {
+        if (isIndentedLiteral(lines[index])) {
+          literalLines.add(stripLiteralIndent(lines[index]));
+          index++;
+          continue;
+        }
+        if (isBlank(lines[index]) &&
+            index + 1 < lines.length &&
+            isIndentedLiteral(lines[index + 1])) {
+          literalLines.add('');
+          index++;
+          continue;
+        }
+        break;
+      }
+      blocks.add(LiteralDocumentationBlock(literalLines.join('\n')));
+      continue;
+    }
+
+    if (listItem(lines[index]) case final firstItem?) {
+      final numberedList = firstItem.namedGroup('number') != null;
+      final items = <DocumentationListItem>[];
+      while (index < lines.length) {
+        final item = listItem(lines[index]);
+        if (item == null ||
+            (item.namedGroup('number') != null) != numberedList) {
+          break;
+        }
+        items.add(
+          DocumentationListItem([paragraphBlock(item.namedGroup('text')!)]),
+        );
+        index++;
+      }
+      blocks.add(
+        numberedList
+            ? NumberedListDocumentationBlock(items)
+            : BulletListDocumentationBlock(items),
+      );
+      continue;
+    }
+
+    final paragraph = <String>[];
+    while (index < lines.length && !isBlank(lines[index])) {
+      if (paragraph.isNotEmpty && startsBlock(index)) break;
+      paragraph.add(lines[index]);
+      index++;
+    }
+    if (paragraph.isNotEmpty) {
+      blocks.add(paragraphBlock(paragraph.join('\n')));
+    }
+  }
+  return List.unmodifiable(blocks);
+}

@@ -635,13 +635,8 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
     _text(short),
     if (aliasExplanation != null) _text(aliasExplanation),
     if (defaultPathExplanation != null) _text(defaultPathExplanation),
-    if (long != null && long.isNotEmpty) ..._paragraphs(long),
+    if (long != null && long.isNotEmpty) _lightweightBlocks(long),
   ].join('\n.Pp\n');
-
-  List<String> _paragraphs(String source) => [
-    for (final paragraph in source.split(RegExp(r'\n\s*\n')))
-      if (paragraph.trim().isNotEmpty) _lightweightInline(paragraph.trim()),
-  ];
 
   String? _exitStatus(
     List<DocumentationExitStatus>? authored, {
@@ -679,7 +674,7 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
   String? _examples(List<DocumentationExample>? examples) =>
       examples == null || examples.isEmpty
       ? null
-      : '.Sh EXAMPLES\n${[for (final example in examples) '.Bd -literal -offset indent\n${_text(example.literal)}\n.Ed${example.description == null ? '' : '\n.Pp\n${_lightweightInline(example.description!)}'}'].join('\n.Pp\n')}';
+      : '.Sh EXAMPLES\n${[for (final example in examples) '.Bd -literal -offset indent\n${_text(example.literal)}\n.Ed${example.description == null ? '' : '\n.Pp\n${_lightweightBlocks(example.description!)}'}'].join('\n.Pp\n')}';
 
   String? _additionalSections(List<DocumentationSection>? sections) =>
       sections == null || sections.isEmpty
@@ -690,13 +685,18 @@ final class MambaMdocPageFormatter implements ManPageFormatter {
         ].join('\n');
 
   String _sectionBody(DocumentationSection section) => switch (section) {
-    LightweightDocumentationSection lightweight => _paragraphs(
+    LightweightDocumentationSection lightweight => _lightweightBlocks(
       lightweight.body,
-    ).join('\n.Pp\n'),
+    ),
     BlockDocumentationSection typed => [
       for (final block in typed.blocks) _blockText(block),
     ].join('\n.Pp\n'),
   };
+
+  String _lightweightBlocks(String source) => [
+    for (final block in parseLightweightDocumentationBlocks(source))
+      _blockText(block),
+  ].join('\n.Pp\n');
 
   String _blockText(DocumentationBlock block) => switch (block) {
     ParagraphDocumentationBlock paragraph => _renderInlineMdoc(
