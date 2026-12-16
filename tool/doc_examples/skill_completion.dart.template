@@ -1,6 +1,6 @@
 import 'api_context.dart';
+import 'support.dart' show ExampleStore;
+
+final store = ExampleStore();
 {{skills/mamba-framework/references/completion-commands.md#1}}
 {{skills/mamba-framework/references/completion-commands.md#2}}
-void convert(ShellCompletion shell, RegistryRecord registryRecord) {
-  {{skills/mamba-framework/references/completion-commands.md#3}}
-}

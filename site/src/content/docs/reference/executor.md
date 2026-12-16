@@ -228,6 +228,47 @@ The accessor may appear before or after the command token, for example
 `my-cli --config.host localhost deploy` or
 `my-cli deploy --config.host localhost`.
 
+## Executor-owned integrations
+
+`completionCommand` and `manualCommand` are nullable integration properties.
+A `null` property means that integration is absent; no command names are
+reserved for it.
+
+Supplied integration objects are not ordinary `Command` instances. They cannot
+be placed in `commands`, nested in a `GroupCommand`, or supplied through any
+other command-tree position. Supply them only through these properties.
+
+After validating the configured application commands, the executor privately
+installs each supplied integration as a canonical root command. Application
+commands retain their configured order; completion is appended next and manual
+generation last. Ordinary root collision validation then applies to the
+effective command surface. An application command may use the name `completion`
+or `manual` only when the corresponding integration is absent or a subclass
+selects a different name.
+
+The default canonical invocation paths are:
+
+| Property | Default path | Artifact machinery |
+| --- | --- | --- |
+| `completionCommand` | `completion` | [Completion generation](/reference/completion-generation/) |
+| `manualCommand` | `manual` | [Manual generation](/reference/manual-generation/) |
+
+Integration input contracts are fixed. `CompletionCommand` owns its shell,
+path, and force declarations; `ManualCommand` owns its output-root and force
+declarations. Subclasses may customize metadata and execution behavior, but
+constructor parameters do not replace those input declarations.
+
+After whole-tree validation, the executor assigns the complete root registry
+record to each supplied integration before it can run. Reusing one integration
+object across configured executors replaces that mutable record; the latest
+assignment wins. Use fresh instances when independent metadata is required.
+
+Default command paths may select integration command paths. Hooks are not
+supported for integrations: integration commands do not participate in
+`HookRunner` or `PersistentHookRunner` lifecycle behavior. Otherwise parsing,
+help, aliases, default resolution, errors, and adapter delivery follow the same
+invocation model as ordinary commands.
+
 ## Default commands
 
 `defaultCommandPath` is a list of command names relative to the application
@@ -256,16 +297,14 @@ Construction validates every descendant and default path. Ordinary command
 instances may be shared across configured executors and registered at multiple
 paths within a tree. Normal declaration rules still apply, including valid names
 and unambiguous sibling spellings; instance identity adds no restriction.
-Completion and manual integrations are different: supply them through
-`completionCommand` and `manualCommand`, never through the ordinary command
-list. Present integrations are installed at the root after application commands,
-with completion before manual.
+Completion and manual integrations follow the separate executor-owned placement
+rules defined above.
 
-Shared instances also share mutable command state and framework-injected
-metadata. Constructing another executor with a shared `CompletionCommand`
-replaces that command's `registryRecord`; group help is assigned for the
-selected placement during execution. Use fresh command instances when
-independent state and metadata are required.
+Shared ordinary command instances also share mutable command state and
+framework-injected metadata. Shared integration objects likewise share their
+mutable registry record. Group help is assigned for the selected placement
+during execution. Use fresh command instances when independent state and
+metadata are required.
 
 One configured `Executor` may create multiple fake/process adapters. All share
 one retained scalar hook context; an injected context preserves its identity.

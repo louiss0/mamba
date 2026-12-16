@@ -64,6 +64,12 @@ The `Command` constructor accepts:
 | `selectedOptions` | Option groups that allow selected members. |
 | `accessors` | Dotted option trees. |
 | `conflicts` | Pairs of named inputs that cannot be used together. |
+| `exitStatuses` and `examples` | Scope-local manual documentation. |
+| `environmentVariables` and `files` | Manual documentation propagated to descendants. |
+| `seeAlso` and `additionalSections` | Scope-local manual references and authored page sections. |
+
+Manual documentation declaration syntax, validation, and propagation rules are
+defined by the [manual documentation reference](./manual-documentation/).
 
 Retain each declaration as a static or instance field and read it through
 `valueOf(declaration)`. `ValueOf` is the generic function type

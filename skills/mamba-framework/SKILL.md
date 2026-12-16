@@ -1,6 +1,6 @@
 ---
 name: mamba
-description: Develop and test Dart CLI applications that use Mamba. Use when adding or changing executors, commands, command groups, typed inputs, injected dependencies, hooks, context, standard input, output, errors, help, shell completions, or prompt components.
+description: Develop and test Dart CLI applications that use Mamba. Use when adding or changing executors, commands, command groups, typed inputs, injected dependencies, hooks, context, standard input, output, errors, help, shell completions, manual pages, or prompt components.
 compatibility: requires mamba cli and dart cli
 ---
 
@@ -29,7 +29,7 @@ documents driving the scaffolding CLI; keep command recipes there.
    Multiple executables are valid. Ask which to change only when the request
    and code leave multiple plausible targets.
 2. Read the matching reference before choosing input declarations, changing
-   hooks, generating completions, or writing tests; see [Task references](#task-references).
+   hooks, generating artifacts, or writing tests; see [Task references](#task-references).
 3. Retain each declaration, register it at the intended scope, and read that
    exact instance through `valueOf`. Keep declaration fields private and give
    parsed values domain names inside `run`.
@@ -86,9 +86,15 @@ must be Semantic Version 2.0.0-shaped, such as `1.0.0-rc.1`.
 | --- | --- |
 | `flags`, `options`, `accessors` | Declare inputs available throughout the command tree. |
 | `defaultCommandPath` | Select a relative command path when no root child is named. |
+| `completionCommand` | Supply the optional completion-generation integration. |
+| `manualCommand` | Supply the optional manual-generation integration. |
 | `context` | Supply retained scalar hook state; it is not a dependency container. |
 | `helpFormatter` | Replace help rendering; see [Help customization](#help-customization). |
 | `longDescription` | Supply detailed root help text. |
+
+Completion and manual integrations are executor-owned rather than ordinary
+commands. Supply them through their dedicated properties; the executor installs
+present integrations as root commands with completion before manual.
 
 Retain root input declarations outside the executor call so commands can read
 the same handles:
@@ -176,10 +182,10 @@ One configured executor's adapters share retained context and command
 instances across calls. Overlapping and reentrant invocations are allowed;
 they are not automatically isolated or serialized. Command instances may also
 be shared across executors and tree placements, sharing mutable fields and
-framework-injected metadata. A shared completion command's registry can be
-replaced by another configuration; group help is assigned for its selected
-placement. Prefer fresh commands and contexts in separate configurations when
-isolation is required.
+framework-injected metadata. A shared integration object's registry record can
+be replaced by another configuration; group help is assigned for its selected
+placement. Prefer fresh commands, integrations, and contexts in separate
+configurations when isolation is required.
 
 Context stores only String, bool, int, and double values under retained typed
 keys, not domain objects. Persistent pre-hooks can write it; ordinary hooks
@@ -376,8 +382,9 @@ A task is complete when the affected behavior is wired, exercised, and checked:
 - Changed help remains truthful at the affected root/group/leaf scopes,
   including inherited inputs and intrinsic controls; use
   [Help formatter inspection](references/help-formatter.md) for rendering changes.
-- Affected completion artifacts are regenerated using the application's
-  generation workflow when declarations change; inspect the relevant results.
+- Affected completion artifacts and manual pages are regenerated using the
+  application's generation workflow when declarations change; inspect the
+  relevant results.
 - The repository's relevant formatting, analysis, and test checks pass. Report
   unavailable checks or unrelated failures explicitly rather than claiming an
   unverified pass.
@@ -390,8 +397,10 @@ A task is complete when the affected behavior is wired, exercised, and checked:
   and intrinsic help/version controls.
 - Read [Options](references/options.md) for scalar, repeatable, path/URL,
   prepared, paired, selected, or dotted accessor values and conflicts.
-- Read [Completions](references/completion-commands.md) to register completion
-  generation or work with advanced converter/registry metadata.
+- Read [Completion generation](references/completion-commands.md) to register
+  completion generation, choose artifact destinations, or customize integration use.
+- Read [Manual generation](references/manual-command.md) to register manual
+  generation, choose formatters, or add manual documentation metadata.
 - Read [Hooks](references/hook-runners.md) for lifecycle behavior, processed
   stdin, context, concurrent post-hooks, and failure boundaries.
 - Read [Help formatter inspection](references/help-formatter.md) to inspect or

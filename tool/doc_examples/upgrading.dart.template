@@ -1,0 +1,5 @@
+import 'api_context.dart';
+import 'support.dart' show ExampleStore;
+
+final store = ExampleStore();
+{{site/src/content/docs/guides/upgrading-to-mamba-2.md#1}}

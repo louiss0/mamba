@@ -83,6 +83,10 @@ An executor-owned completion or manual-generation command object, independent of
 **Executor-owned integration placement**:
 The implicit root placement created for a supplied integration command. Application commands retain their configured order; completion is appended before manual. Reusing an integration object across executors shares its mutable registry snapshot, with the latest assignment winning.
 
+**Registry record**:
+The immutable metadata snapshot of the validated command tree consumed by completion generation, manual generation, and help integrations. It contains command paths, input metadata, documentation metadata, and relationships as data rather than declaration handles.
+_Avoid_: registry map, registry object when the record-shaped snapshot is meant
+
 **Fake execution**:
 An invocation executed without connecting the executor's process-delivery boundary. It neither replaces nor intercepts command-owned effects, whose services and mocks remain application-owned.
 
@@ -92,6 +96,28 @@ The declared text representing one enum member in command-line input, help, and 
 **Completion candidate**:
 A value a shell offers for an input. Every candidate is a value that input's own declaration accepts, and distinct accepted names keep distinct generated artifacts.
 _Avoid_: Suggestion, hint, completion token
+
+**Completion generation**:
+The production of shell completion artifacts from the validated command-tree snapshot, whether performed directly by a converter or through the completion-generation integration.
+
+**Completion-generation integration**:
+The executor-owned integration object responsible for producing a shell completion artifact and delivering it to a filesystem or custom destination. It is distinct from the user-invocable command path it causes the executor to install.
+_Avoid_: completion command when the integration object rather than the invocation is meant
+
+**`completion` command path**:
+The canonical root command path end users invoke to run completion generation when the completion-generation integration is installed.
+_Avoid_: completion command when the integration object rather than the invocation is meant
+
+**Manual generation**:
+The production of manual pages from the validated command-tree snapshot, whether performed directly by a formatter or through the manual-generation integration.
+
+**Manual-generation integration**:
+The executor-owned integration object responsible for writing generated manual pages into a manual root. It is distinct from the user-invocable command path it causes the executor to install.
+_Avoid_: manual command when the integration object rather than the invocation is meant
+
+**`manual` command path**:
+The canonical root command path end users invoke to run manual generation when the manual-generation integration is installed.
+_Avoid_: manual command when the integration object rather than the invocation is meant
 
 **Manual page**:
 A reference documentation file named for a command or topic and suffixed with its manual section, such as `rig-deploy.1`. The file is independent of the macro language used to write it; both `man(7)` and `mdoc(7)` sources are manual pages.
@@ -123,6 +149,10 @@ A manual page supplied directly by an application rather than derived from a com
 **Manual macro language**:
 The roff macro language used as manual page source, principally `man(7)` or `mdoc(7)`. `mdoc` is a semantic markup language; `mandoc` is instead a program that renders manual pages.
 _Avoid_: mandoc when the language is meant
+
+**Manual documentation metadata**:
+Command-authored examples, exit statuses, environment variables, files, references, additional sections, authored pages, and structured prose supplied as data for manual generation. It is distinct from the ordinary short and long descriptions used by command help.
+_Avoid_: metadata when the manual-specific documentation inputs are meant
 
 **Exit-status documentation**:
 Reference documentation associating one process exit status with its meaning at the command scope where it is declared. It does not propagate to descendant commands; executable leaf manual pages also distinguish the framework's universal success and parse-failure statuses from application-specific runtime statuses.
