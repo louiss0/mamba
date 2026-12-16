@@ -17,6 +17,20 @@ import 'fixtures.dart';
 String stripAnsi(String value) =>
     value.replaceAll(RegExp(r'\x1B\[[0-9;]*m'), '');
 
+final class _CustomCompletionCommand extends CompletionCommand {
+  new({super.createFile});
+
+  @override
+  String get name => 'finish';
+
+  @override
+  String get shortDescription => 'Finish custom work.';
+
+  @override
+  String? run(ValueOf valueOf, List<String> args) =>
+      'custom:${super.run(valueOf, args)}';
+}
+
 final class ResultCommand extends Command with HookRunner {
   new(
     this.events, {
@@ -2463,10 +2477,14 @@ void main() {
       final completion = CompletionCommand(
         createFile: (_, contents) => script = contents,
       );
-      Executor('first', 'First.', '1.0.0', [completion]);
-      final second = Executor('second', 'Second.', '1.0.0', [
-        completion,
-      ]).fake();
+      Executor('first', 'First.', '1.0.0', [], completionCommand: completion);
+      final second = Executor(
+        'second',
+        'Second.',
+        '1.0.0',
+        [],
+        completionCommand: completion,
+      ).fake();
       final result = await second.execute(['completion', 'powershell']);
       expect(result, isA<MambaSuccessResult>());
       expect(script, contains("-CommandName 'second'"));
@@ -2476,9 +2494,161 @@ void main() {
   test('assigns completion commands their root registry', () {
     final completion = CompletionCommand(createFile: (_, _) {});
 
-    Executor('tool', 'Tool.', '1.0.0', [completion]).fake();
+    Executor(
+      'tool',
+      'Tool.',
+      '1.0.0',
+      [],
+      completionCommand: completion,
+    ).fake();
 
     expect(completion.registryRecord.name, 'tool');
+  });
+
+  test(
+    'executes a completion command supplied as an executor property',
+    () async {
+      var script = '';
+      final result = await Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        [],
+        completionCommand: CompletionCommand(
+          createFile: (_, contents) => script = contents,
+        ),
+      ).fake().execute(['completion', 'powershell']);
+
+      expect(result, isA<MambaSuccessResult>());
+      expect(script, contains("-CommandName 'tool'"));
+    },
+  );
+
+  group('executor-owned integrations', () {
+    test('install application commands before completion and manual', () {
+      final manual = ManualCommand.preset();
+
+      Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        [TestCommand('run', 'Run.')],
+        completionCommand: CompletionCommand(createFile: (_, _) {}),
+        manualCommand: manual,
+      );
+
+      expect(manual.registryRecord.commands!.map((command) => command.name), [
+        'run',
+        'completion',
+        'manual',
+      ]);
+    });
+
+    test('uses natural collision validation after inserting integrations', () {
+      expect(
+        () => Executor('tool', 'Tool.', '1.0.0', [
+          TestCommand('completion', 'Application completion.'),
+        ], completionCommand: CompletionCommand(createFile: (_, _) {})),
+        throwsA(isA<MambaRegistryError>()),
+      );
+    });
+
+    test(
+      'does not reserve integration spellings while integrations are absent',
+      () async {
+        final result = await Executor('tool', 'Tool.', '1.0.0', [
+          TestCommand('completion', 'Application completion.'),
+          TestCommand('manual', 'Application manual.'),
+        ]).fake().execute(['manual']);
+
+        expect(result, isA<MambaSuccessResult>());
+      },
+    );
+
+    test('a root default path may select the completion integration', () async {
+      var script = '';
+      final result = await Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        [],
+        completionCommand: CompletionCommand(
+          createFile: (_, contents) => script = contents,
+        ),
+        defaultCommandPath: const ['completion'],
+      ).fake().execute(['powershell']);
+
+      expect(result, isA<MambaSuccessResult>());
+      expect(script, contains("-CommandName 'tool'"));
+    });
+
+    test('a root default path may select the manual integration', () async {
+      final directory = tempDirectory('mamba_default_manual_');
+      final result = await Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        [],
+        manualCommand: ManualCommand.preset(),
+        defaultCommandPath: const ['manual'],
+      ).fake().execute(['--output-root', directory.path]);
+
+      expect(result, isA<MambaSuccessResult>());
+      expect(File('${directory.path}/man1/tool.1').existsSync(), isTrue);
+    });
+
+    test('completion artifacts and manual pages document each other', () async {
+      final directory = tempDirectory('mamba_cross_documented_');
+      var script = '';
+      final executor = Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        [],
+        completionCommand: CompletionCommand(
+          createFile: (_, contents) => script = contents,
+        ),
+        manualCommand: ManualCommand.preset(),
+      ).fake();
+
+      final completion = await executor.execute(['completion', 'powershell']);
+      expect(completion, isA<MambaSuccessResult>());
+      expect(script, contains('manual'));
+
+      final manual = await executor.execute([
+        'manual',
+        '--output-root',
+        directory.path,
+      ]);
+      expect(manual, isA<MambaSuccessResult>());
+      expect(
+        File('${directory.path}/man1/tool-completion.1').existsSync(),
+        isTrue,
+      );
+      expect(File('${directory.path}/man1/tool-manual.1').existsSync(), isTrue);
+    });
+
+    test(
+      'subclasses may customize integration metadata and behavior',
+      () async {
+        final result = await Executor(
+          'tool',
+          'Tool.',
+          '1.0.0',
+          [],
+          completionCommand: _CustomCompletionCommand(createFile: (_, _) {}),
+        ).fake().execute(['finish', 'powershell']);
+
+        expect(
+          result,
+          isA<MambaSuccessResult>().having(
+            (value) => value.output,
+            'output',
+            startsWith('custom:Created completion powershell'),
+          ),
+        );
+      },
+    );
   });
 
   group('bounded buffered standard input', () {

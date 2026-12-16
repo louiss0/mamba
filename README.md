@@ -589,11 +589,17 @@ must handle resource cleanup themselves.
 
 ### Shell completions
 
-Register the preset completion command to generate Bash, Zsh, Fish,
+Supply the preset completion integration to generate Bash, Zsh, Fish,
 PowerShell, or Carapace artifacts from the application's registry:
 
 ```dart
-final completion = CompletionCommand.preset(createFile: null);
+final completionExecutor = Executor(
+  'hello',
+  'Greeting tools.',
+  '1.0.0',
+  [HelloCommand()],
+  completionCommand: CompletionCommand.preset(createFile: null),
+);
 ```
 
 The Bash artifact requires **bash 4 or newer**; it uses associative arrays to
@@ -623,8 +629,8 @@ but executable registration itself remains case-insensitive. Regenerate and
 reinstall artifacts after upgrading. Large stepped-double materialization
 remains a deferred resource risk; this milestone adds no enumeration cap.
 
-After adding `completion` to the executor's command list, select the shell and
-a shell-appropriate output path:
+After configuring `completionCommand`, select the shell and a shell-appropriate
+output path:
 
 ```sh
 dart run bin/hello.dart completion bash ./hello.bash

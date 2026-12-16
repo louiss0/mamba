@@ -9,9 +9,13 @@ import 'fixtures.dart';
 
 MambaExecutor<MambaExecutionResult> completionExecutor({
   CompletionFileWriter? writer,
-}) => Executor('probe', 'Completion probe.', '1.0.0', [
-  CompletionCommand(createFile: writer),
-]).fake();
+}) => Executor(
+  'probe',
+  'Completion probe.',
+  '1.0.0',
+  [],
+  completionCommand: CompletionCommand(createFile: writer),
+).fake();
 
 void main() {
   group('help presentation', () {
@@ -22,11 +26,10 @@ void main() {
           'tool',
           'A tool.',
           '1.0.0',
-          [
-            CompletionCommand(
-              longDescription: 'Alpha beta gamma delta epsilon.',
-            ),
-          ],
+          [],
+          completionCommand: CompletionCommand(
+            longDescription: 'Alpha beta gamma delta epsilon.',
+          ),
           helpPresentation: HelpPresentation(color: false, width: 24),
         ).fake().execute(['completion', '--help']) as MambaSuccessResult;
         expect(result.output, isNot(contains('\x1b')));

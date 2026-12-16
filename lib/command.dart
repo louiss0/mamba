@@ -4833,7 +4833,7 @@ final class AuthoredManualPage {
 /// Command registration keeps the inputs local. To make an option or flag
 /// application-wide, move its registration to `Executor.options` or
 /// `Executor.flags` and keep reading the same declaration in `run`.
-abstract class Command {
+abstract base class Command {
   /// Detailed help and manual-description prose, or `null` for no extended
   /// description.
   ///
@@ -4965,7 +4965,7 @@ abstract interface class GroupHelp {
 /// an executor, defaults are resolved before parsing and run the selected
 /// child's full lifecycle. Help describes the explicitly selected group rather
 /// than its default child.
-abstract class GroupCommand extends Command {
+abstract base class GroupCommand extends Command {
   /// The child path selected when no child is explicitly named at this group.
   ///
   /// The path excludes this group's name and the application name. Paths may
@@ -5085,7 +5085,7 @@ abstract class GroupCommand extends Command {
 /// The executor runs [preRun], then [run], then [postRun]. A failure skips later
 /// phases, including persistent post-hooks. These hooks are not `finally`-style
 /// cleanup: mandatory cleanup belongs in application-owned `try`/`finally`.
-mixin HookRunner on Command {
+base mixin HookRunner on Command {
   /// Runs after persistent setup and before this command's [run].
   ///
   /// [context] is read-only. [input] contains piped stdin, or `null` when absent;
@@ -5109,7 +5109,7 @@ mixin HookRunner on Command {
 /// concurrently only after all setup, the selected command, and its ordinary
 /// post-hook succeed. Any earlier failure skips the entire post-hook batch.
 /// Post-hooks are not guaranteed cleanup and must not depend on sibling order.
-mixin PersistentHookRunner on GroupCommand {
+base mixin PersistentHookRunner on GroupCommand {
   /// Establishes shared mutable scalar state before selected-command setup.
   ///
   /// [context] is retained across executions of the configured executor.

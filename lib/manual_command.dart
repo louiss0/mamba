@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/manual_formatter.dart';
-import 'package:mamba/registry.dart';
+import 'package:mamba/src/integration_command.dart';
 import 'package:path/path.dart' as p;
 
-/// A command generating manual pages from its executor's registry snapshot.
-final class ManualCommand extends Command {
-  /// The registry snapshot assigned during executor construction.
-  late RegistryRecord registryRecord;
-
+/// An executor-owned integration generating manual pages from its registry snapshot.
+///
+/// Supply an instance through `Executor.manualCommand`. The executor installs it
+/// as a canonical root command and assigns the validated root registry snapshot.
+base class ManualCommand extends IntegrationCommand {
   /// The formatter used to produce generated pages.
   final ManPageFormatter formatter;
 

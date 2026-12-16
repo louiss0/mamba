@@ -7,15 +7,16 @@ descriptions, so completion generation stays aligned with parsing and help.
 
 ## Use the preset command
 
-Register `CompletionCommand.preset(createFile: null)` in the executor's
-command list to use Mamba's built-in generators:
+Supply `CompletionCommand.preset(createFile: null)` through the executor's
+`completionCommand` property to use Mamba's built-in generators:
 
 ```dart
 Future<void> main(List<String> args) => Executor(
   'my-cli',
   'Manage application resources.',
   '1.0.0',
-  [CompletionCommand.preset(createFile: null)],
+  [],
+  completionCommand: CompletionCommand.preset(createFile: null),
 ).create().execute(args);
 ```
 

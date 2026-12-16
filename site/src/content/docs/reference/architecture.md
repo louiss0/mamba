@@ -124,7 +124,7 @@ The completion converters consume this record to produce Bash, Zsh, Fish, PowerS
 
 Records preserve effective conflicts, canonical default paths, exact choice spellings, accessor requiredness, and inherited visibility. Shell-side enforcement remains best-effort. Manual root records now include `conflicts` and nullable `defaultCommandPath`; command constructors add optional equivalents, and accessor value constructors add `required` (default false).
 
-A `CompletionCommand` receives the complete root registry record after the executor's whole-tree validation. Reusing that command in another configured executor replaces its record, so independent completion metadata requires fresh command instances. This gives completion behavior a snapshot of the same command surface used by production parsing and help generation, including nested commands and inherited declarations.
+`CompletionCommand` and `ManualCommand` are executor-owned integration commands supplied through dedicated executor properties. They are not ordinary `Command` instances and cannot occupy application command arrays or nested placements. The executor privately installs supplied integrations as root commands and assigns each the complete root registry record after whole-tree validation. Reusing an integration in another configured executor replaces its record, so independent metadata requires fresh instances. The record gives completion and manual behavior a snapshot of the same command surface used by production parsing and help generation, including nested commands and inherited declarations.
 
 ## Errors and the process boundary
 

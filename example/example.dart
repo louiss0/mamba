@@ -19,8 +19,7 @@ Future<void> main(List<String> args) {
     CompleteTaskCommand(store),
     ReopenTaskCommand(store),
     ExportTasksCommand(store),
-    CompletionTaskCommand(),
-  ]).create().execute(args);
+  ], completionCommand: CompletionTaskCommand()).create().execute(args);
 }
 
 final class Task {
@@ -231,7 +230,7 @@ final class ListTaskCommand extends Command {
   }
 }
 
-abstract class TaskIdCommand extends Command {
+abstract base class TaskIdCommand extends Command {
   new() : super(mandatoryPositionals: [id]);
 
   static final id = NormalPositional('id', regex: RegExp(r'\d+'));

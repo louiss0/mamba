@@ -4,5 +4,6 @@ Future<void> main(List<String> args) => Executor(
   'probe',
   'Probe tool.',
   '1.0.0',
-  [ManualCommand.preset()],
+  [],
+  manualCommand: ManualCommand.preset(),
 ).create().execute(args);

@@ -16,7 +16,7 @@ import 'package:test/test.dart';
 import 'fixtures.dart';
 import 'fixtures.dart' as fixtures show TestCommand, TestGroupCommand;
 
-class TestGroupCommand extends GroupCommand {
+final class TestGroupCommand extends GroupCommand {
   @override
   final String name;
 
@@ -44,11 +44,17 @@ class TestGroupCommand extends GroupCommand {
   }
 }
 
-class TestCommand extends Mock implements Command {
+final class TestCommand extends Command {
+  new(this.name);
+
   @override
   final String name;
 
-  new(this.name);
+  @override
+  String get shortDescription => 'A test command.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) => '';
 }
 
 enum OutputFormat { yaml, json }
@@ -66,14 +72,23 @@ final class _VariadicCommand extends Command {
   String run(ValueOf valueOf, List<String> args) => '';
 }
 
-class TestChildGroupCommand extends Mock implements GroupCommand {
+final class TestChildGroupCommand extends GroupCommand {
+  new(this.name, super.commands, {super.aliases, super.defaultSubCommandPath})
+    : super();
+
+  var runCount = 0;
+
   @override
   final String name;
 
   @override
-  final List<Command> commands;
+  String get shortDescription => 'A test group.';
 
-  new(this.name, this.commands);
+  @override
+  FutureOr<String?> run(ValueOf valueOf, List<String> args) {
+    runCount++;
+    return super.run(valueOf, args);
+  }
 }
 
 final valueOfWithoutValues = Parser(CommandRegistry.create('tool', 'Tool.'))
@@ -105,6 +120,7 @@ final class _RecordingCommand extends Command {
   final String name;
 
   var ran = false;
+  var runCount = 0;
 
   @override
   String get shortDescription => 'Records having run.';
@@ -112,6 +128,7 @@ final class _RecordingCommand extends Command {
   @override
   String run(ValueOf valueOf, List<String> args) {
     ran = true;
+    runCount++;
     return '';
   }
 }
@@ -190,7 +207,7 @@ final class _RecordingWriter {
   }
 }
 
-class TestCompletionCommand extends CompletionCommand {
+final class TestCompletionCommand extends CompletionCommand {
   static const commandName = 'rig';
 
   final List<String> createdPaths;
@@ -2510,41 +2527,43 @@ void main() {
         expect(leaf.events, ['pre', 'run', 'post']);
       },
     );
-    final stashPush = TestCommand("push");
-    final stashPop = TestCommand("pop");
-    final stashCommand = TestChildGroupCommand('stash', [stashPush, stashPop]);
-
-    when(() => stashPush.run(any(), any())).thenAnswer((_) => '');
-
-    when(() => stashPop.run(any(), any())).thenAnswer((_) => '');
-
-    when(() => stashCommand.run(any(), any()))
-        .thenAnswer((_) => Future.value(''));
-
+    final stashPush = _RecordingCommand('push');
+    final stashPop = _RecordingCommand('pop');
+    final stashCommand = TestChildGroupCommand(
+      'stash',
+      [stashPush, stashPop],
+      aliases: const [Alias('st')],
+    );
     final groupCommand = TestGroupCommand('git', [stashCommand]);
+
+    setUp(() {
+      stashPush.ran = false;
+      stashPush.runCount = 0;
+      stashPop.ran = false;
+      stashPop.runCount = 0;
+      stashCommand.runCount = 0;
+    });
 
     test("calls the run child command", () {
       groupCommand.runChildAtPath(['stash']);
 
-      verifyNever(() => stashPush.run(any(), any()));
-      verifyNever(() => stashPop.run(any(), any()));
-      verify(() => stashCommand.run(any(), any())).called(1);
+      expect(stashPush.ran, isFalse);
+      expect(stashPop.ran, isFalse);
+      expect(stashCommand.runCount, 1);
     });
 
     test("calls the child's child command when path points to it", () {
       groupCommand.runChildAtPath(['stash', 'pop']);
 
-      verifyNever(() => stashPush.run(any(), any()));
-      verify(() => stashPop.run(any(), any())).called(1);
-      verifyNever(() => stashCommand.run(any(), any()));
+      expect(stashPush.ran, isFalse);
+      expect(stashPop.runCount, 1);
+      expect(stashCommand.runCount, 0);
     });
 
     test('resolves aliases in direct child command paths', () async {
-      when(() => stashCommand.aliases).thenReturn([Alias('st')]);
-
       await groupCommand.runChildAtPath(['st']);
 
-      verify(() => stashCommand.run(any(), any())).called(1);
+      expect(stashCommand.runCount, 1);
     });
 
     test('runs a relative default subcommand path', () async {
@@ -2556,7 +2575,7 @@ void main() {
 
       await git.run(valueOfWithoutValues, const []);
 
-      verify(() => stashPop.run(any(), any())).called(1);
+      expect(stashPop.runCount, 1);
     });
 
     test('rejects empty default paths', () {
@@ -2594,8 +2613,6 @@ void main() {
     });
 
     test('requires child paths to be relative to the group', () {
-      when(() => stashCommand.aliases).thenReturn(const <Alias>[]);
-
       expect(
         () => groupCommand.runChildAtPath(['git']),
         throwsA(

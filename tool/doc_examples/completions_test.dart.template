@@ -8,7 +8,7 @@ void main() {
     final directory = Directory.systemTemp.createTempSync('mamba-doc-completion-');
     addTearDown(() => directory.deleteSync(recursive: true));
     final path = '${directory.path}/tool.bash';
-    final executor = Executor('tool', 'Tool.', '1.0.0', [GenerateCompletionCommand()]).fake();
+    final executor = Executor('tool', 'Tool.', '1.0.0', [], completionCommand: GenerateCompletionCommand()).fake();
     expect(await executor.execute(['completion', 'bash']),
       isA<MambaFailureResult>().having((result) => result.message, 'message',
         'A destination path is required.'));
@@ -32,7 +32,7 @@ void main() {
     }
     final store = ExampleStore();
     {{site/src/content/docs/guides/completions.md#4}}
-    final result = await Executor('tool', 'Tool.', '1.0.0', [completion])
+    final result = await Executor('tool', 'Tool.', '1.0.0', [], completionCommand: completion)
       .fake().execute(['completion', 'bash', './tool.bash']);
     expect(result, isA<MambaSuccessResult>());
     expect(store.files['./tool.bash'], contains('complete -F'));

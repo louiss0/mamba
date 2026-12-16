@@ -75,7 +75,13 @@ A positional input accepting at most its finite maximum (`max`), with tokens res
 The shared spelling of a command, an alias, or a named input. Letter-led words of letters and digits, separated by a single hyphen or underscore, so `max-workers2` is legal and `dry__run`, `2fast`, and `verbose!` are not. `foo-bar` and `foo_bar` are two different names, never one name.
 
 **Command placement**:
-A command instance registered at a particular path in a configured command tree. An instance may be shared across placements and configured executors, so its mutable state is shared as well.
+An ordinary command instance registered at a particular path in a configured command tree. An ordinary command instance may be shared across placements and configured executors, so its mutable state is shared as well.
+
+**Integration command**:
+An executor-owned completion or manual-generation command object, independent of the ordinary `Command` hierarchy. Integration commands are supplied through dedicated executor properties, installed at most once as canonical root commands, and cannot occupy nested or application-array command placements.
+
+**Executor-owned integration placement**:
+The implicit root placement created for a supplied integration command. Application commands retain their configured order; completion is appended before manual. Reusing an integration object across executors shares its mutable registry snapshot, with the latest assignment winning.
 
 **Fake execution**:
 An invocation executed without connecting the executor's process-delivery boundary. It neither replaces nor intercepts command-owned effects, whose services and mocks remain application-owned.

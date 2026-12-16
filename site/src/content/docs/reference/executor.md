@@ -184,6 +184,8 @@ Optional named parameters configure the root command surface:
 | `options` | Options available throughout the command tree. |
 | `accessors` | Root dotted accessor trees available to every command. |
 | `defaultCommandPath` | Root command path selected when the invocation does not name a child at the root. |
+| `completionCommand` | Optional completion integration installed as a root command after application commands. |
+| `manualCommand` | Optional manual-generation integration installed as a root command after completion. |
 | `context` | Executor-scoped hook state. |
 | `helpFormatter` | Custom help rendering policy; authoritative over presentation overrides. |
 | `helpPresentation` | Explicit help color and/or positive prose width; unset fields use adapter defaults. |
@@ -250,10 +252,14 @@ scope, not its implicit default.
 
 ## Configuration and reuse
 
-Construction validates every descendant and default path. Command instances
-may be shared across configured executors and registered at multiple paths
-within a tree. Normal declaration rules still apply, including valid names and
-unambiguous sibling spellings; instance identity adds no restriction.
+Construction validates every descendant and default path. Ordinary command
+instances may be shared across configured executors and registered at multiple
+paths within a tree. Normal declaration rules still apply, including valid names
+and unambiguous sibling spellings; instance identity adds no restriction.
+Completion and manual integrations are different: supply them through
+`completionCommand` and `manualCommand`, never through the ordinary command
+list. Present integrations are installed at the root after application commands,
+with completion before manual.
 
 Shared instances also share mutable command state and framework-injected
 metadata. Constructing another executor with a shared `CompletionCommand`

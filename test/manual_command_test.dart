@@ -21,9 +21,13 @@ void main() {
   group('ManualCommand', () {
     test('writes the manual tree below an explicit output root', () async {
       final directory = tempDirectory('mamba_manual_');
-      final result = await Executor('probe', 'Probe tool.', '1.0.0', [
-        ManualCommand.preset(),
-      ]).fake().execute(['manual', '--output-root', directory.path]);
+      final result = await Executor(
+        'probe',
+        'Probe tool.',
+        '1.0.0',
+        [],
+        manualCommand: ManualCommand.preset(),
+      ).fake().execute(['manual', '--output-root', directory.path]);
 
       expect(result, isA<MambaSuccessResult>());
       expect(
@@ -44,7 +48,8 @@ void main() {
           'probe',
           'Probe tool.',
           '1.0.0',
-          [ManualCommand.preset()],
+          [],
+          manualCommand: ManualCommand.preset(),
           exitStatuses: const [
             DocumentationExitStatus(64, 'The configuration is invalid.'),
           ],
@@ -72,7 +77,6 @@ void main() {
           'Probe tool.',
           '1.0.0',
           [
-            ManualCommand.preset(),
             TestCommand(
               'run',
               'Run a probe.',
@@ -81,6 +85,7 @@ void main() {
               ],
             ),
           ],
+          manualCommand: ManualCommand.preset(),
           examples: const [
             DocumentationExample(
               literal: 'probe --help',
@@ -114,7 +119,6 @@ void main() {
           'Probe tool.',
           '1.0.0',
           [
-            ManualCommand.preset(),
             TestCommand(
               'run',
               'Run a probe.',
@@ -123,6 +127,7 @@ void main() {
               ],
             ),
           ],
+          manualCommand: ManualCommand.preset(),
           environmentVariables: const [
             DocumentationEnvironmentVariable('PROBE_CONFIG', 'Root config.'),
           ],
@@ -149,7 +154,6 @@ void main() {
           'Probe tool.',
           '1.0.0',
           [
-            ManualCommand.preset(),
             TestCommand(
               'run',
               'Run a probe.',
@@ -158,6 +162,7 @@ void main() {
               ],
             ),
           ],
+          manualCommand: ManualCommand.preset(),
           files: const [
             DocumentationFile('probe.yaml', 'Probe configuration file.'),
           ],
@@ -184,7 +189,6 @@ void main() {
           'Probe tool.',
           '1.0.0',
           [
-            ManualCommand.preset(),
             TestCommand(
               'run',
               'Run a probe.',
@@ -193,6 +197,7 @@ void main() {
               ],
             ),
           ],
+          manualCommand: ManualCommand.preset(),
           seeAlso: [
             DocumentationReference.manualPage(
               'probe-config',
@@ -222,7 +227,6 @@ void main() {
           'Probe tool.',
           '1.0.0',
           [
-            ManualCommand.preset(),
             TestCommand(
               'run',
               'Run a probe.',
@@ -231,6 +235,7 @@ void main() {
               ],
             ),
           ],
+          manualCommand: ManualCommand.preset(),
           additionalSections: const [
             DocumentationSection('NOTES', 'Use **carefully**.'),
           ],
@@ -251,31 +256,36 @@ void main() {
 
     test('writes typed semantic documentation sections', () async {
       final directory = tempDirectory('mamba_manual_semantic_');
-      final result = await Executor('probe', 'Probe tool.', '1.0.0', [
-        ManualCommand.preset(),
-        TestCommand(
-          'run',
-          'Run a probe.',
-          additionalSections: const [
-            DocumentationSection.blocks('AUTHENTICATION', [
-              DocumentationBlock.paragraph([
-                DocumentationInline.text('Use '),
-                DocumentationInline.flag('--token'),
-                DocumentationInline.text(' or '),
-                DocumentationInline.environmentVariable('PROBE_TOKEN'),
-                DocumentationInline.text('.'),
-              ]),
-              DocumentationBlock.bulletList([
-                DocumentationListItem([
-                  DocumentationBlock.paragraph([
-                    DocumentationInline.text('Keep the token secret.'),
+      final result = await Executor(
+        'probe',
+        'Probe tool.',
+        '1.0.0',
+        [
+          TestCommand(
+            'run',
+            'Run a probe.',
+            additionalSections: const [
+              DocumentationSection.blocks('AUTHENTICATION', [
+                DocumentationBlock.paragraph([
+                  DocumentationInline.text('Use '),
+                  DocumentationInline.flag('--token'),
+                  DocumentationInline.text(' or '),
+                  DocumentationInline.environmentVariable('PROBE_TOKEN'),
+                  DocumentationInline.text('.'),
+                ]),
+                DocumentationBlock.bulletList([
+                  DocumentationListItem([
+                    DocumentationBlock.paragraph([
+                      DocumentationInline.text('Keep the token secret.'),
+                    ]),
                   ]),
                 ]),
               ]),
-            ]),
-          ],
-        ),
-      ]).fake().execute(['manual', '--output-root', directory.path]);
+            ],
+          ),
+        ],
+        manualCommand: ManualCommand.preset(),
+      ).fake().execute(['manual', '--output-root', directory.path]);
 
       expect(result, isA<MambaSuccessResult>());
       final page = File('${directory.path}/man1/probe-run.1')
@@ -292,7 +302,8 @@ void main() {
         'probe',
         'Probe tool.',
         '1.0.0',
-        [ManualCommand.preset()],
+        [],
+        manualCommand: ManualCommand.preset(),
         authoredPages: const [
           AuthoredManualPage(
             name: 'probe-config',
@@ -406,9 +417,13 @@ void main() {
       final directory = tempDirectory('mamba_manual_preflight_');
       File(p.join(directory.path, 'man5')).writeAsStringSync('blocks man5');
 
-      final result = await Executor('probe', 'Probe tool.', '1.0.0', [
-        ManualCommand(formatter: const _TwoSectionFormatter()),
-      ]).fake().execute(['manual', '--output-root', directory.path]);
+      final result = await Executor(
+        'probe',
+        'Probe tool.',
+        '1.0.0',
+        [],
+        manualCommand: ManualCommand(formatter: const _TwoSectionFormatter()),
+      ).fake().execute(['manual', '--output-root', directory.path]);
 
       expect(result, isA<MambaFailureResult>());
       expect(
@@ -460,9 +475,13 @@ void main() {
         final directory = tempDirectory('mamba_manual_directory_');
         Directory('${directory.path}/man1/probe-manual.1')
             .createSync(recursive: true);
-        final result = await Executor('probe', 'Probe tool.', '1.0.0', [
-          ManualCommand.preset(),
-        ]).fake().execute(['manual', '--output-root', directory.path]);
+        final result = await Executor(
+          'probe',
+          'Probe tool.',
+          '1.0.0',
+          [],
+          manualCommand: ManualCommand.preset(),
+        ).fake().execute(['manual', '--output-root', directory.path]);
 
         expect(result, isA<MambaFailureResult>());
         expect(File('${directory.path}/man1/probe.1').existsSync(), isFalse);
@@ -473,9 +492,13 @@ void main() {
       final directory = tempDirectory('mamba_manual_force_directory_');
       Directory('${directory.path}/man1/probe-manual.1')
           .createSync(recursive: true);
-      final result = await Executor('probe', 'Probe tool.', '1.0.0', [
-        ManualCommand.preset(),
-      ]).fake().execute(['manual', '--output-root', directory.path, '--force']);
+      final result = await Executor(
+        'probe',
+        'Probe tool.',
+        '1.0.0',
+        [],
+        manualCommand: ManualCommand.preset(),
+      ).fake().execute(['manual', '--output-root', directory.path, '--force']);
 
       expect(result, isA<MambaFailureResult>());
       expect(File('${directory.path}/man1/probe.1').existsSync(), isFalse);
@@ -489,9 +512,13 @@ void main() {
       final directory = tempDirectory('mamba_manual_force_');
       Directory('${directory.path}/man1').createSync(recursive: true);
       File('${directory.path}/man1/probe.1').writeAsStringSync('old');
-      final executor = Executor('probe', 'Probe tool.', '1.0.0', [
-        ManualCommand.preset(),
-      ]).fake();
+      final executor = Executor(
+        'probe',
+        'Probe tool.',
+        '1.0.0',
+        [],
+        manualCommand: ManualCommand.preset(),
+      ).fake();
 
       final failure = await executor.execute([
         'manual',

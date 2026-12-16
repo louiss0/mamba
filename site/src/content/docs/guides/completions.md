@@ -110,8 +110,8 @@ final class GenerateCompletionCommand extends CompletionCommand {
 }
 ```
 
-Register `GenerateCompletionCommand()` in the executor's command list, then
-invoke it with positional values:
+Supply `GenerateCompletionCommand()` through the executor's `completionCommand`
+property, then invoke it with positional values:
 
 ```console
 my-cli completion bash ./my-cli.bash

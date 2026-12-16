@@ -5,7 +5,7 @@ import 'package:mamba/context.dart';
 import 'package:mamba/mamba_cli.dart';
 import 'package:test/test.dart';
 
-class TestGroupCommand extends GroupCommand {
+final class TestGroupCommand extends GroupCommand {
   new(
     this.name,
     super.commands,
@@ -36,7 +36,7 @@ class TestGroupCommand extends GroupCommand {
   final String shortDescription;
 }
 
-class TestCommand extends Command {
+final class TestCommand extends Command {
   new(
     this.name,
     this.shortDescription, {

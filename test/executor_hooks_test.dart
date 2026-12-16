@@ -9,41 +9,98 @@ import 'package:mamba/registry.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
-final class _MockHookGroup(
-  @override final String name,
-  @override final List<Command> commands,
-) extends Mock implements GroupCommand, PersistentHookRunner {
-  @override
-  String get shortDescription => 'Exercises group hooks.';
-  @override
-  List<Alias> get aliases => [Alias('alias-$name')];
+abstract interface class _PersistentHooks {
+  FutureOr<void> prePersistentRun(ValueOf valueOf, MambaContext context);
+
+  FutureOr<void> postPersistentRun(ValueOf valueOf, MambaReadContext context);
 }
 
-final class _MockHookLeaf extends Mock implements Command, HookRunner {
+final class _PersistentHooksMock extends Mock implements _PersistentHooks;
+
+abstract interface class _LeafHooks {
+  FutureOr<void> preRun(
+    ValueOf valueOf,
+    MambaReadContext context,
+    ProcessedStandardInput? input,
+  );
+
+  FutureOr<String?> run(ValueOf valueOf, List<String> args);
+
+  FutureOr<void> postRun(ValueOf valueOf, MambaReadContext context);
+}
+
+final class _LeafHooksMock extends Mock implements _LeafHooks;
+
+final class _HookGroupCommand extends GroupCommand with PersistentHookRunner {
+  new(this.name, super.commands, this.hooks) : super();
+
+  @override
+  final String name;
+
+  final _PersistentHooks hooks;
+
+  @override
+  String get shortDescription => 'Exercises group hooks.';
+
+  @override
+  List<Alias> get aliases => [Alias('alias-$name')];
+
+  @override
+  FutureOr<void> prePersistentRun(ValueOf valueOf, MambaContext context) =>
+      hooks.prePersistentRun(valueOf, context);
+
+  @override
+  FutureOr<void> postPersistentRun(ValueOf valueOf, MambaReadContext context) =>
+      hooks.postPersistentRun(valueOf, context);
+}
+
+final class _HookLeafCommand extends Command with HookRunner {
+  new(this.hooks);
+
+  final _LeafHooks hooks;
+
   @override
   String get name => 'leaf';
+
   @override
   String get shortDescription => 'Exercises command hooks.';
+
+  @override
+  FutureOr<void> preRun(
+    ValueOf valueOf,
+    MambaReadContext context,
+    ProcessedStandardInput? input,
+  ) => hooks.preRun(valueOf, context, input);
+
+  @override
+  FutureOr<String?> run(ValueOf valueOf, List<String> args) =>
+      hooks.run(valueOf, args);
+
+  @override
+  FutureOr<void> postRun(ValueOf valueOf, MambaReadContext context) =>
+      hooks.postRun(valueOf, context);
 }
 
 typedef _HookTree = ({
   Executor executor,
-  List<_MockHookGroup> groups,
-  _MockHookLeaf leaf,
+  List<_PersistentHooksMock> groups,
+  _LeafHooksMock leaf,
 });
 
 _HookTree _tree(List<String> path, {List<String>? defaultCommandPath}) {
-  final leaf = _MockHookLeaf();
+  final leaf = _LeafHooksMock();
+  final leafCommand = _HookLeafCommand(leaf);
   when(() => leaf.preRun(any(), any(), any())).thenAnswer((_) {});
   when(() => leaf.run(any(), any())).thenReturn('leaf output');
   when(() => leaf.postRun(any(), any())).thenAnswer((_) {});
-  final groups = <_MockHookGroup>[];
-  Command child = leaf;
+  final groups = <_PersistentHooksMock>[];
+  Command child = leafCommand;
   for (final name in path.reversed) {
-    final group = _MockHookGroup(name, [child]);
-    when(() => group.prePersistentRun(any(), any())).thenAnswer((_) {});
-    when(() => group.postPersistentRun(any(), any())).thenAnswer((_) {});
-    groups.insert(0, group);
+    final hooks = _PersistentHooksMock();
+    final group = _HookGroupCommand(name, [child], hooks);
+    when(() => hooks.prePersistentRun(any(), any())).thenAnswer((_) {});
+    when(() => hooks.postPersistentRun(any(), any())).thenAnswer((_) {});
+    groups.insert(0, hooks);
     child = group;
   }
   return (

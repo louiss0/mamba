@@ -2,7 +2,7 @@ import 'api_context.dart';
 
 // Application-owned dependencies omitted from the prose examples. These use
 // the real Mamba API; none substitute for Mamba input or execution types.
-class ExampleCommand(final String name) extends Command {
+base class ExampleCommand(final String name) extends Command {
   @override
   String get shortDescription => 'Example command.';
   @override

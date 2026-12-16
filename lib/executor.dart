@@ -8,6 +8,7 @@ import 'package:mamba/help_formatter.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/semantic_version.dart';
+import 'package:mamba/src/integration_command.dart';
 import 'package:mamba/src/system_process.dart' as system_process;
 
 /// A non-fatal migration diagnostic for one explicit deprecated command alias.
@@ -232,6 +233,8 @@ final class Executor {
     List<Flag<Object?>>? flags,
     List<Option<Object?>>? options,
     this.defaultCommandPath,
+    this.completionCommand,
+    this.manualCommand,
     this.context,
     this.helpFormatter,
     this.helpPresentation,
@@ -244,7 +247,7 @@ final class Executor {
        accessors = accessors ?? const [],
        flags = flags ?? const [],
        options = options ?? const [] {
-    _execution = _Execution(this);
+    _execution = _Execution.create(this);
   }
 
   late final _Execution _execution;
@@ -298,8 +301,14 @@ final class Executor {
   /// Excludes the application name. Help describes the explicit scope instead.
   final List<String>? defaultCommandPath;
 
-  /// The retained list of root commands.
+  /// The retained list of application root commands.
   final List<Command> commands;
+
+  /// The optional completion integration installed at the root after [commands].
+  final CompletionCommand? completionCommand;
+
+  /// The optional manual integration installed at the root after completion.
+  final ManualCommand? manualCommand;
 
   /// The supplied shared context, or `null` when an internal context is created.
   final MambaContext? context;
@@ -462,13 +471,44 @@ final class _CreateExecutor implements MambaExecutor<void> {
   }
 }
 
+final class _IntegrationCommandAdapter extends Command {
+  new(this.integration)
+    : super(
+        longDescription: integration.longDescription,
+        aliases: integration.aliases,
+        mandatoryPositionals: integration.mandatoryPositionals,
+        discretionaryPositionals: integration.discretionaryPositionals,
+        variadic: integration.variadic,
+        flags: integration.flags,
+        options: integration.options,
+      );
+
+  final IntegrationCommand integration;
+
+  @override
+  String get name => integration.name;
+
+  @override
+  String get shortDescription => integration.shortDescription;
+
+  @override
+  FutureOr<String?> run(ValueOf valueOf, List<String> args) =>
+      integration.run(valueOf, args);
+}
+
 final class _Execution {
-  new(Executor executor)
-    : _context = executor.context ?? MambaContext(),
-      _version = executor._version,
-      _standardInputLimitBytes = executor.standardInputLimitBytes,
-      commands = executor.commands,
-      _registry = CommandRegistry.create(
+  static _Execution create(Executor executor) {
+    final commands = <Command>[
+      ...executor.commands,
+      if (executor.completionCommand case final completion?)
+        _IntegrationCommandAdapter(completion),
+      if (executor.manualCommand case final manual?)
+        _IntegrationCommandAdapter(manual),
+    ];
+    return _Execution._(
+      executor,
+      commands,
+      CommandRegistry.create(
         executor.name,
         executor.shortDescription,
         longDescription: executor.longDescription,
@@ -483,11 +523,20 @@ final class _Execution {
         flags: executor.flags,
         options: executor.options,
         accessors: executor.accessors,
-        commands: executor.commands,
+        commands: commands,
         defaultCommandPath: executor.defaultCommandPath,
-      ) {
+      ),
+    );
+  }
+
+  new _(Executor executor, this.commands, this._registry)
+    : _context = executor.context ?? MambaContext(),
+      _version = executor._version,
+      _standardInputLimitBytes = executor.standardInputLimitBytes {
     _validateGroupDefaults(_registry);
-    _assignCompletion(commands, _registry.toRecord());
+    final record = _registry.toRecord();
+    executor.completionCommand?.registryRecord = record;
+    executor.manualCommand?.registryRecord = record;
   }
   final MambaContext _context;
   final String _version;
@@ -753,13 +802,5 @@ final class _Execution {
       children = command is GroupCommand ? command.commands : const [];
     }
     return selected;
-  }
-
-  void _assignCompletion(Iterable<Command> candidates, RegistryRecord record) {
-    for (final command in candidates) {
-      if (command is CompletionCommand) command.registryRecord = record;
-      if (command is ManualCommand) command.registryRecord = record;
-      if (command is GroupCommand) _assignCompletion(command.commands, record);
-    }
   }
 }
