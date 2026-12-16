@@ -143,13 +143,13 @@ metadata:
 - an optional output-path positional;
 - shell-specific path validation.
 
-Its required named `createFile` parameter accepts a callback or `null`. The
-callback receives the validated path **and the generated script**, so it decides
-what to do with both. Passing `null` uses the default destination handling and
+Its optional named `createFile` parameter accepts a callback. The callback
+receives the validated path **and the generated script**, so it decides what to
+do with both. Omitting the parameter uses the default destination handling and
 writes the script synchronously to the path.
 
 ```dart
-final completion = CompletionCommand.preset(createFile: null);
+final completion = CompletionCommand.preset();
 ```
 
 Pass a callback to route the artifact somewhere else:

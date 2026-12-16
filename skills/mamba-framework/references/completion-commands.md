@@ -7,7 +7,7 @@ descriptions, so completion generation stays aligned with parsing and help.
 
 ## Use the preset command
 
-Supply `CompletionCommand.preset(createFile: null)` through the executor's
+Supply `CompletionCommand.preset()` through the executor's
 `completionCommand` property to use Mamba's built-in generators:
 
 ```dart
@@ -16,7 +16,7 @@ Future<void> main(List<String> args) => Executor(
   'Manage application resources.',
   '1.0.0',
   [],
-  completionCommand: CompletionCommand.preset(createFile: null),
+  completionCommand: CompletionCommand.preset(),
 ).create().execute(args);
 ```
 
@@ -46,7 +46,7 @@ same retained declarations used by the preset. Use them with
 
 ## Replace destination handling
 
-Pass a callback through the required named `createFile` parameter when another
+Pass a callback through the optional named `createFile` parameter when another
 system should handle the validated destination:
 
 ```dart

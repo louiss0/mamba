@@ -2292,7 +2292,7 @@ void main() {
         );
         addTearDown(() => directory.deleteSync(recursive: true));
 
-        final completionCommand = CompletionCommand.preset(createFile: null);
+        final completionCommand = CompletionCommand.preset();
         completionCommand.registryRecord = CommandRegistry.create(
           TestCompletionCommand.commandName,
           'A test command.',
@@ -2354,7 +2354,7 @@ void main() {
         }
 
         test('rejects a missing destination when no writer is supplied', () {
-          final command = CompletionCommand.preset(createFile: null);
+          final command = CompletionCommand.preset();
           command.registryRecord = CommandRegistry.create(
             TestCompletionCommand.commandName,
             'A test command.',

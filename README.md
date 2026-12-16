@@ -598,7 +598,7 @@ final completionExecutor = Executor(
   'Greeting tools.',
   '1.0.0',
   [HelloCommand()],
-  completionCommand: CompletionCommand.preset(createFile: null),
+  completionCommand: CompletionCommand.preset(),
 );
 ```
 
@@ -637,8 +637,8 @@ dart run bin/hello.dart completion bash ./hello.bash
 dart run bin/hello.dart completion carapace ./hello.yaml
 ```
 
-Pass a callback through the required `createFile` parameter instead of `null`
-to route the generated script somewhere else. The callback receives the
+Pass a callback through the optional `createFile` parameter to route the
+generated script somewhere else. The callback receives the
 validated destination and the script itself. See the completions guide for
 direct converter and Carapace platform-writer usage.
 

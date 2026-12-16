@@ -65,17 +65,15 @@ base class CompletionCommand extends IntegrationCommand {
 
   /// Adds `cmp` and `cpt` aliases and a default long help description.
   ///
-  /// Supply `createFile: null` to use filesystem delivery.
-  new preset({
-    required CompletionFileWriter? createFile,
-    String? longDescription,
-  }) : this(
-         createFile: createFile,
-         longDescription:
-             longDescription ??
-             'Generate completions for Bash ZSH Fish or Powershell',
-         aliases: [const Alias('cmp'), const Alias('cpt')],
-       );
+  /// Omit [createFile] to use filesystem delivery.
+  new preset({CompletionFileWriter? createFile, String? longDescription})
+    : this(
+        createFile: createFile,
+        longDescription:
+            longDescription ??
+            'Generate completions for Bash ZSH Fish or Powershell',
+        aliases: [const Alias('cmp'), const Alias('cpt')],
+      );
   @override
   String? run(ValueOf valueOf, List<String> args) {
     final shell = valueOf(shellInput);
