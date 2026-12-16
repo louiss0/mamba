@@ -1,0 +1,54 @@
+.Dd 2026-12-15
+.Dt SIFT-QUERY-LANGUAGE 7
+.Os sift 1.0.0
+.Sh NAME
+.Nm sift-query-language
+.Nd Overview of the Sift query language
+.Sh DESCRIPTION
+Overview of the Sift query language.
+.Pp
+A query is a boolean expression over typed log fields. Comparisons use field names on the left and literals on the right.
+.Bl -enum
+.It
+Resolve fields.
+.It
+Evaluate comparisons.
+.It
+Combine comparisons with boolean operators.
+.El
+.Pp
+The language is deliberately small so its manual examples stay readable.
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SIFT_QUERY_TRACE
+Writes a deterministic explanation of query evaluation when enabled.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa queries/example.siftq
+Example query document used by documentation tests.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+severity >= warning and service == \(dqapi\(dq
+.Ed
+.Pp
+Match warning-or-worse records from the
+.Li api
+service.
+.Sh OPERATORS
+.Bl -bullet
+.It
+.Li and
+requires both sides.
+.It
+.Li or
+requires either side.
+.It
+.Li not
+negates one expression.
+.El
+.Sh SEE ALSO
+.Xr sift-config 5
+.Pp
+.Lk https://example.com/sift/query "Query language reference"

@@ -1,0 +1,94 @@
+.TH SIFT-TAIL 1 "2026-12-15" "sift 1.0.0" "Sift User Manual"
+.SH NAME
+sift-tail \- Inspect the end of one structured log.
+.SH SYNOPSIS
+.B sift tail
+.RI [ --follow ]
+.RI [ (--verbose)+ ]
+.RI [ --color|--no-color ]
+.RI [ --config " CONFIG" ]
+.RI [ "--io.encoding (utf8|latin1|ascii)" ]
+.RI [ --io.terminal.width " WIDTH" ]
+.I SOURCE
+.RI [ INTERVAL ]
+.RB [ -- ]
+.RI [ ... ]
+.SH DESCRIPTION
+Inspect the end of one structured log.
+.PP
+Show the end of one structured log and optionally continue polling it.
+.PP
+Arguments after \f(CR--\fR are passed unchanged to the configured pager.
+.SH ARGUMENTS
+.TP
+.B SOURCE
+Structured log to inspect. (file; required; scalar; suffixes: .log, .jsonl)
+.TP
+.RB [ INTERVAL ]
+Polling interval in seconds. (decimal; optional; scalar; range: 0.5..5.0; step: 0.5; default: 1.0)
+.TP
+.BR -- " ..."
+Arguments forwarded to the pager.
+.SH OPTIONS
+.SS Command options
+.TP
+.B "-f, --follow"
+Keep polling after reaching end-of-file. (boolean; optional; scalar; default: false)
+.SS Global accessor options
+.TP
+.BI --io.encoding " (utf8|latin1|ascii)"
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.TP
+.BI --io.terminal.width " WIDTH"
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.SS Global options
+.TP
+.B "-V, --verbose"
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.TP
+.B --[no-]color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.TP
+.BI "-c, --config" " CONFIG"
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
+.TP
+.B 2
+The source log could not be opened.
+.SH ENVIRONMENT
+.TP
+.B SIFT_CONFIG
+Configuration file used when \f(CR--config\fR is not supplied.
+.TP
+.B SIFT_NO_COLOR
+Disables color when set to a nonempty value; \f(CR--color\fR and \f(CR--no-color\fR take precedence.
+.SH FILES
+.TP
+.B ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.TP
+.B sift.toml
+Project configuration discovered from the current working directory.
+.SH EXAMPLES
+.PP
+.RS 4
+.nf
+sift tail app.jsonl --follow -- -F
+.fi
+.RE
+.PP
+Follow a log and forward \f(CR-F\fR to the pager.
+.SH "PAGER INTEGRATION"
+Use \f(CR--\fR before pager flags so they are never interpreted as Sift input.

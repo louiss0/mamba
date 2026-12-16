@@ -1,0 +1,104 @@
+.Dd 2026-12-15
+.Dt SIFT-TAIL 1
+.Os sift 1.0.0
+.Sh NAME
+.Nm sift-tail
+.Nd Inspect the end of one structured log
+.Sh SYNOPSIS
+.Nm sift Cm tail
+.Op Fl \-follow
+.Op Fl \-verbose
+.Op Fl \-color
+.Op Fl \-config Ar config
+.Op Fl \-io.encoding Ar encoding
+.Op Fl \-io.terminal.width Ar width
+.Op Fl \-help
+.Op Fl \-version
+.Ar source
+.Op Ar interval
+.Op Cm --
+.Op Ar args ...
+.Sh DESCRIPTION
+Inspect the end of one structured log.
+.Pp
+Show the end of one structured log and optionally continue polling it.
+.Pp
+Arguments after
+.Li --
+are passed unchanged to the configured pager.
+.Sh ARGUMENTS
+.Bl -tag -width Ds
+.It Ar source
+Structured log to inspect. (file; required; scalar; suffixes: .log, .jsonl)
+.It Ar interval
+Polling interval in seconds. (decimal; optional; scalar; range: 0.5..5.0; step: 0.5; default: 1.0)
+.It Cm -- Ar args ...
+Arguments forwarded to the pager.
+.El
+.Sh OPTIONS
+.Ss Command options
+.Bl -tag -width Ds
+.It Fl f , Fl \-follow
+Keep polling after reaching end-of-file. (boolean; optional; scalar; default: false)
+.El
+.Ss Global accessor options
+.Bl -tag -width Ds
+.It Fl \-io.encoding Ar encoding
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.It Fl \-io.terminal.width Ar width
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.El
+.Ss Global options
+.Bl -tag -width Ds
+.It Fl V , Fl \-verbose
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.It Fl \-color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.It Fl c , Fl \-config Ar config
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.It Fl h , Fl \-help
+Show this help message.
+.It Fl v , Fl \-version
+Show the application version.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SIFT_CONFIG
+Configuration file used when
+.Li --config
+is not supplied.
+.It Ev SIFT_NO_COLOR
+Disables color when set to a nonempty value;
+.Li --color
+and
+.Li --no-color
+take precedence.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.It Pa sift.toml
+Project configuration discovered from the current working directory.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width Ds
+.It Li 0
+Successful completion.
+.It Li 1
+Command-line parsing or validation failed.
+.It Li 2
+The source log could not be opened.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+sift tail app.jsonl --follow -- -F
+.Ed
+.Pp
+Follow a log and forward
+.Li -F
+to the pager.
+.Sh "PAGER INTEGRATION"
+Use
+.Li --
+before pager flags so they are never interpreted as Sift input.

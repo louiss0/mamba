@@ -1,0 +1,209 @@
+.Dd 2026-12-15
+.Dt SIFT-QUERY 1
+.Os sift 1.0.0
+.Sh NAME
+.Nm sift-query
+.Nd Filter structured log records
+.Sh SYNOPSIS
+.Nm sift Cm query
+.Op Fl \-stream
+.Op Fl \-verbose
+.Op Fl \-color
+.Op Fl \-max-count Ar max-count
+.Op Fl \-sample-rate Ar sample-rate
+.Op Fl \-sort Ar sort
+.Op Fl \-workspace Ar workspace
+.Op Li "--since SINCE --until UNTIL"
+.Op Li "(--json JSON|--yaml YAML|--csv CSV)"
+.Op Li "((--include INCLUDE)+|(--exclude EXCLUDE)+){1,2}"
+.Op Fl \-config Ar config
+.Op Fl \-filter.timezone Ar timezone
+.Op Fl \-filter.depth Ar depth
+.Op Fl \-filter.sample-rate Ar sample-rate
+.Op Fl \-filter.mode Ar mode
+.Op Fl \-filter.cache.namespace Ar namespace
+.Op Fl \-io.encoding Ar encoding
+.Op Fl \-io.terminal.width Ar width
+.Op Fl \-help
+.Op Fl \-version
+.Ar expression
+.Op Ar sources
+.Op Cm --
+.Op Ar args ...
+.Sh DESCRIPTION
+Filter structured log records.
+.Pp
+Aliases: query may be spelled filter, select (deprecated).
+.Pp
+Evaluate a query against structured log records.
+.Pp
+Input records are read once. Projections are applied after filtering, so
+.Li include
+and
+.Li exclude
+never change which records match.
+.Sh ARGUMENTS
+.Bl -tag -width Ds
+.It Ar expression
+Query expression to evaluate. (string; required; scalar)
+.It Ar sources
+Structured log files to query. (file; optional; repeated; 0..4 values; unique; suffixes: .jsonl, .log)
+.It Cm -- Ar args ...
+Trailing arguments passed after --.
+.El
+.Sh OPTIONS
+.Ss Command options
+.Bl -tag -width Ds
+.It Fl \-stream
+Continue streaming instead of using bounded batch behavior. (boolean; optional; scalar; default: false)
+.It Fl n , Fl \-max-count Ar max-count
+Maximum matching records to write. (integer; optional; scalar; range: 1..10000; default: 100)
+.It Fl \-sample-rate Ar sample-rate
+Fraction of matching records to retain. (decimal; optional; scalar; range: 0.05..1.0; step: 0.05)
+.It Fl \-sort Ar sort
+Ordering applied before output. (choice; optional; scalar; choices: line, timestamp, severity; default: line)
+.It Fl \-workspace Ar workspace
+Scratch path used for deterministic query planning. (path; optional; scalar)
+.It Fl \-since Ar since
+Inclusive lower time bound. (string; optional; scalar)
+.It Fl \-until Ar until
+Inclusive upper time bound. (string; optional; scalar)
+.It Fl \-json Ar json
+Write JSON matches to this path. (string; optional; scalar)
+.It Fl \-yaml Ar yaml
+Write YAML matches to this path. (string; optional; scalar)
+.It Fl \-csv Ar csv
+Write CSV matches to this path. (string; optional; scalar)
+.It Fl \-include Ar include
+Field to retain; repeat for several fields. (string; optional; repeated)
+.It Fl \-exclude Ar exclude
+Field to remove; repeat for several fields. (string; optional; repeated)
+.El
+.Ss Command accessor options
+.Bl -tag -width Ds
+.It Fl \-filter.timezone Ar timezone
+Time zone used by timestamp predicates. (string; optional; scalar; default: UTC)
+.It Fl \-filter.depth Ar depth
+Maximum nested field depth. (integer; optional; scalar; range: 1..32; default: 8)
+.It Fl \-filter.sample-rate Ar sample-rate
+Planner sampling rate. (decimal; optional; scalar; range: 0.05..1.0; step: 0.05)
+.It Fl \-filter.mode Ar mode
+Query evaluation mode. (choice; optional; scalar; choices: strict, lenient; default: strict)
+.It Fl \-filter.cache.namespace Ar namespace
+Planner cache namespace. (string; optional; scalar)
+.El
+.Ss Global accessor options
+.Bl -tag -width Ds
+.It Fl \-io.encoding Ar encoding
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.It Fl \-io.terminal.width Ar width
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.El
+.Ss Option relationships
+.Bl -tag -width Ds
+.It Fl \-since , Fl \-until
+Time bounds for one bounded query. (optional; all members must be supplied together)
+.It Fl \-json , Fl \-yaml , Fl \-csv
+Structured output destination. (optional; select at most one member)
+.It Fl \-include , Fl \-exclude
+Projection transforms applied after filtering. (optional; select one or more members)
+.It Fl \-max-count , Fl \-stream
+Explicit occurrences cannot be supplied together.
+.It Fl \-sample-rate , Fl \-stream
+Explicit occurrences cannot be supplied together.
+.El
+.Ss Global options
+.Bl -tag -width Ds
+.It Fl V , Fl \-verbose
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.It Fl \-color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.It Fl c , Fl \-config Ar config
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.It Fl h , Fl \-help
+Show this help message.
+.It Fl v , Fl \-version
+Show the application version.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SIFT_CONFIG
+Configuration file used when
+.Li --config
+is not supplied.
+.It Ev SIFT_NO_COLOR
+Disables color when set to a nonempty value;
+.Li --color
+and
+.Li --no-color
+take precedence.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.It Pa sift.toml
+Project configuration discovered from the current working directory.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width Ds
+.It Li 0
+The query completed and all matches were written.
+.It Li 1
+Command-line parsing or validation failed.
+.It Li 2
+The query expression could not be compiled.
+.It Li 3
+An input record could not be decoded.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+sift query 'severity >= warning' app.jsonl --json matches.json
+.Ed
+.Pp
+Write warning matches to
+.Li matches.json .
+.Bd -literal -offset indent
+sift filter 'service == \(dqapi\(dq' --include user --include trace
+.Ed
+.Pp
+Use the
+.Li filter
+alias and keep only selected fields.
+.Sh "QUERY SEMANTICS"
+Evaluate
+.Cm "sift query"
+with
+.Fl \-max-count
+when
+.Ar expression
+reads
+.Pa app.jsonl
+using
+.Ev SIFT_CONFIG ,
+.Li "severity >= warning" ,
+.Em "careful projection" ,
+and
+.Sy "deterministic ordering" .
+See
+.Xr sift-query-language 7
+or the
+.Lk https://example.com/sift/query "query guide" .
+.Bd -literal -offset indent
+severity >= warning
+and service == \(dqapi\(dq
+.Ed
+.Bl -bullet
+.It
+Resolve each field before comparison.
+.Bl -enum
+.It
+Read the input encoding.
+.It
+Apply the projected type.
+.El
+.It
+Write results in input order.
+.El
+.Sh SEE ALSO
+.Xr sift-query-language 7

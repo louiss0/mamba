@@ -1,0 +1,205 @@
+.TH SIFT-QUERY 1 "2026-12-15" "sift 1.0.0" "Sift User Manual"
+.SH NAME
+sift-query \- Filter structured log records.
+.SH SYNOPSIS
+.B sift query
+.RI [ --stream ]
+.RI [ (--verbose)+ ]
+.RI [ --color|--no-color ]
+.RI [ --max-count " MAX-COUNT" ]
+.RI [ --sample-rate " SAMPLE-RATE" ]
+.RI [ "--sort (line|timestamp|severity)" ]
+.RI [ --workspace " WORKSPACE" ]
+.RI [ "--since SINCE --until UNTIL" ]
+.RI [ "(--json JSON|--yaml YAML|--csv CSV)" ]
+.RI [ "((--include INCLUDE)+|(--exclude EXCLUDE)+){1,2}" ]
+.RI [ --config " CONFIG" ]
+.RI [ --filter.timezone " TIMEZONE" ]
+.RI [ --filter.depth " DEPTH" ]
+.RI [ --filter.sample-rate " SAMPLE-RATE" ]
+.RI [ "--filter.mode (strict|lenient)" ]
+.RI [ --filter.cache.namespace " NAMESPACE" ]
+.RI [ "--io.encoding (utf8|latin1|ascii)" ]
+.RI [ --io.terminal.width " WIDTH" ]
+.I EXPRESSION
+.RI [ SOURCES{0,4} ]
+.RB [ -- ]
+.RI [ ... ]
+.SH DESCRIPTION
+Filter structured log records.
+.PP
+Aliases: query may be spelled filter, select (deprecated).
+.PP
+Evaluate a query against structured log records.
+.PP
+Input records are read once. Projections are applied after filtering, so \f(CRinclude\fR and \f(CRexclude\fR never change which records match.
+.SH ARGUMENTS
+.TP
+.B EXPRESSION
+Query expression to evaluate. (string; required; scalar)
+.TP
+.RB [ SOURCES{0,4} ]
+Structured log files to query. (file; optional; repeated; 0..4 values; unique; suffixes: .jsonl, .log)
+.TP
+.BR -- " ..."
+Trailing arguments passed after --.
+.SH OPTIONS
+.SS Command options
+.TP
+.B --stream
+Continue streaming instead of using bounded batch behavior. (boolean; optional; scalar; default: false)
+.TP
+.BI "-n, --max-count" " MAX-COUNT"
+Maximum matching records to write. (integer; optional; scalar; range: 1..10000; default: 100)
+.TP
+.BI --sample-rate " SAMPLE-RATE"
+Fraction of matching records to retain. (decimal; optional; scalar; range: 0.05..1.0; step: 0.05)
+.TP
+.BI --sort " (line|timestamp|severity)"
+Ordering applied before output. (choice; optional; scalar; choices: line, timestamp, severity; default: line)
+.TP
+.BI --workspace " WORKSPACE"
+Scratch path used for deterministic query planning. (path; optional; scalar)
+.TP
+.BI --since " SINCE"
+Inclusive lower time bound. (string; optional; scalar)
+.TP
+.BI --until " UNTIL"
+Inclusive upper time bound. (string; optional; scalar)
+.TP
+.BI --json " JSON"
+Write JSON matches to this path. (string; optional; scalar)
+.TP
+.BI --yaml " YAML"
+Write YAML matches to this path. (string; optional; scalar)
+.TP
+.BI --csv " CSV"
+Write CSV matches to this path. (string; optional; scalar)
+.TP
+.BI --include " INCLUDE"
+Field to retain; repeat for several fields. (string; optional; repeated)
+.TP
+.BI --exclude " EXCLUDE"
+Field to remove; repeat for several fields. (string; optional; repeated)
+.SS Command accessor options
+.TP
+.BI --filter.timezone " TIMEZONE"
+Time zone used by timestamp predicates. (string; optional; scalar; default: UTC)
+.TP
+.BI --filter.depth " DEPTH"
+Maximum nested field depth. (integer; optional; scalar; range: 1..32; default: 8)
+.TP
+.BI --filter.sample-rate " SAMPLE-RATE"
+Planner sampling rate. (decimal; optional; scalar; range: 0.05..1.0; step: 0.05)
+.TP
+.BI --filter.mode " (strict|lenient)"
+Query evaluation mode. (choice; optional; scalar; choices: strict, lenient; default: strict)
+.TP
+.BI --filter.cache.namespace " NAMESPACE"
+Planner cache namespace. (string; optional; scalar)
+.SS Global accessor options
+.TP
+.BI --io.encoding " (utf8|latin1|ascii)"
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.TP
+.BI --io.terminal.width " WIDTH"
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.SS Option relationships
+.TP
+.B "--since, --until"
+Time bounds for one bounded query. (optional; all members must be supplied together)
+.TP
+.B "--json, --yaml, --csv"
+Structured output destination. (optional; select at most one member)
+.TP
+.B "--include, --exclude"
+Projection transforms applied after filtering. (optional; select one or more members)
+.TP
+.B "--max-count, --stream"
+Explicit occurrences cannot be supplied together.
+.TP
+.B "--sample-rate, --stream"
+Explicit occurrences cannot be supplied together.
+.SS Global options
+.TP
+.B "-V, --verbose"
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.TP
+.B --[no-]color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.TP
+.BI "-c, --config" " CONFIG"
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+The query completed and all matches were written.
+.TP
+.B 1
+Command-line parsing or validation failed.
+.TP
+.B 2
+The query expression could not be compiled.
+.TP
+.B 3
+An input record could not be decoded.
+.SH ENVIRONMENT
+.TP
+.B SIFT_CONFIG
+Configuration file used when \f(CR--config\fR is not supplied.
+.TP
+.B SIFT_NO_COLOR
+Disables color when set to a nonempty value; \f(CR--color\fR and \f(CR--no-color\fR take precedence.
+.SH FILES
+.TP
+.B ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.TP
+.B sift.toml
+Project configuration discovered from the current working directory.
+.SH EXAMPLES
+.PP
+.RS 4
+.nf
+sift query 'severity >= warning' app.jsonl --json matches.json
+.fi
+.RE
+.PP
+Write warning matches to \f(CRmatches.json\fR.
+.PP
+.RS 4
+.nf
+sift filter 'service == "api"' --include user --include trace
+.fi
+.RE
+.PP
+Use the \f(CRfilter\fR alias and keep only selected fields.
+.SH "QUERY SEMANTICS"
+Evaluate \fBsift query\fR with \fB--max-count\fR when \fIexpression\fR reads \fIapp.jsonl\fR using \fBSIFT_CONFIG\fR, \f(CRseverity >= warning\fR, \fIcareful projection\fR, and \fBdeterministic ordering\fR. See \fBsift-query-language\fR(7) or the query guide <https://example.com/sift/query>.
+.PP
+.RS 4
+.nf
+severity >= warning
+and service == "api"
+.fi
+.RE
+.PP
+.IP \[bu] 2
+Resolve each field before comparison.
+.sp
+.RS 2
+.IP 1. 4
+Read the input encoding.
+.IP 2. 4
+Apply the projected type.
+.RE
+.IP \[bu] 2
+Write results in input order.
+.SH SEE ALSO
+.BR sift-query-language (7)

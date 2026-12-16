@@ -1,0 +1,123 @@
+.Dd 2026-12-15
+.Dt SIFT-CONVERT 1
+.Os sift 1.0.0
+.Sh NAME
+.Nm sift-convert
+.Nd Convert structured logs between formats
+.Sh SYNOPSIS
+.Nm sift Cm convert
+.Op Fl \-verbose
+.Op Fl \-color
+.Fl \-schema Ar schema
+.Op Fl \-compression Ar compression
+.Op Fl \-label Ar label
+.Op Fl \-partition Ar partition
+.Op Fl \-config Ar config
+.Op Fl \-io.encoding Ar encoding
+.Op Fl \-io.terminal.width Ar width
+.Op Fl \-help
+.Op Fl \-version
+.Ar format
+.Ar input
+.Op Ar output
+.Op Cm --
+.Op Ar args ...
+.Sh DESCRIPTION
+Convert structured logs between formats.
+.Pp
+Convert one structured log into another representation.
+.Pp
+The trailing choice selects whether conversion is
+.Em strict
+or
+.Em lenient
+without making that mode part of the output path.
+.Sh ARGUMENTS
+.Bl -tag -width Ds
+.It Ar format
+Output representation. (choice; required; scalar; choices: json-lines, csv, yaml-stream)
+.It Ar input
+Input log file. (file; required; scalar; suffixes: .log, .jsonl, .csv)
+.It Ar output
+Output file; omission writes to standard output. (file; optional; scalar; suffixes: .jsonl, .csv, .yaml)
+.It Cm -- Ar args ...
+Conversion mode override.
+.El
+.Sh OPTIONS
+.Ss Command options
+.Bl -tag -width Ds
+.It Fl \-schema Ar schema
+Schema used to validate converted records. (file; required; scalar; suffixes: .siftschema)
+.It Fl \-compression Ar compression
+Compression applied to the output. (choice; optional; scalar; choices: none, gzip, zstd; default: none)
+.It Fl \-label Ar label
+Batch label written into conversion metadata. (string; optional; scalar; default: converted)
+.It Fl \-partition Ar partition
+Partition to convert; repeat for several partitions. (integer; optional; repeated; range: 1..128)
+.El
+.Ss Global accessor options
+.Bl -tag -width Ds
+.It Fl \-io.encoding Ar encoding
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.It Fl \-io.terminal.width Ar width
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.El
+.Ss Global options
+.Bl -tag -width Ds
+.It Fl V , Fl \-verbose
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.It Fl \-color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.It Fl c , Fl \-config Ar config
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.It Fl h , Fl \-help
+Show this help message.
+.It Fl v , Fl \-version
+Show the application version.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SIFT_CONFIG
+Configuration file used when
+.Li --config
+is not supplied.
+.It Ev SIFT_NO_COLOR
+Disables color when set to a nonempty value;
+.Li --color
+and
+.Li --no-color
+take precedence.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.It Pa sift.toml
+Project configuration discovered from the current working directory.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width Ds
+.It Li 0
+Successful completion.
+.It Li 1
+Command-line parsing or validation failed.
+.It Li 2
+Input validation failed.
+.It Li 3
+The output representation is incompatible.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+sift convert json-lines app.log app.jsonl --schema events.siftschema -- strict
+.Ed
+.Pp
+Convert a plain log to JSON Lines with strict validation.
+.Sh "CONVERSION PIPELINE"
+.Bl -enum
+.It
+Decode input records.
+.It
+Validate against the schema.
+.It
+Encode the selected representation.
+.El

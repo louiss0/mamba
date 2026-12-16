@@ -1,0 +1,120 @@
+.TH SIFT-CACHE-INSPECT 1 "2026-12-15" "sift 1.0.0" "Sift User Manual"
+.SH NAME
+sift-cache-inspect \- Inspect cache metadata.
+.SH SYNOPSIS
+.B sift cache inspect
+.RI [ --offline ]
+.RI [ (--verbose)+ ]
+.RI [ --color|--no-color ]
+.RI [ --index " INDEX" ]
+.RI [ "(--mirror MIRROR)+" ]
+.B "(--hits HITS|--metadata METADATA){1,2}"
+.RI [ --cache-dir " CACHE-DIR" ]
+.RI [ --config " CONFIG" ]
+.RI [ "--io.encoding (utf8|latin1|ascii)" ]
+.RI [ --io.terminal.width " WIDTH" ]
+.RI [ ENDPOINT ]
+.RB [ -- ]
+.RI [ ... ]
+.SH DESCRIPTION
+Inspect cache metadata.
+.PP
+Aliases: cache may be spelled store.
+.PP
+Inspect cache metadata locally or compare it with one remote endpoint.
+.SH ARGUMENTS
+.TP
+.RB [ ENDPOINT ]
+Remote endpoint to compare. (hosted URL; optional; scalar; schemes: https)
+.TP
+.BR -- " ..."
+Trailing arguments passed after --.
+.SH OPTIONS
+.SS Command options
+.TP
+.BI --index " INDEX"
+Cache index endpoint. (hosted URL; optional; scalar; schemes: https; default: [URL])
+.TP
+.BI --mirror " MIRROR"
+Mirror endpoint to inspect. (hosted URL; optional; repeated; unique; schemes: https)
+.TP
+.BI --hits " HITS"
+Maximum hit entries to report. (integer; optional; scalar; range: 1..100)
+.TP
+.BI --metadata " METADATA"
+Metadata field to include. (string; optional; scalar)
+.SS Inherited from sift cache
+.TP
+.B --offline
+Use only local cache data. (boolean; optional; scalar; default: false)
+.TP
+.BI --cache-dir " CACHE-DIR"
+Cache directory. (folder (trailing separator); optional; scalar; default: .sift-cache/)
+.SS Global accessor options
+.TP
+.BI --io.encoding " (utf8|latin1|ascii)"
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.TP
+.BI --io.terminal.width " WIDTH"
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.SS Option relationships
+.TP
+.B "--hits, --metadata"
+Report fields to include. (required; select one or more members)
+.SS Global options
+.TP
+.B "-V, --verbose"
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.TP
+.B --[no-]color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.TP
+.BI "-c, --config" " CONFIG"
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
+.TP
+.B 2
+Cache metadata is unreadable.
+.SH ENVIRONMENT
+.TP
+.B SIFT_CONFIG
+Configuration file used when \f(CR--config\fR is not supplied.
+.TP
+.B SIFT_NO_COLOR
+Disables color when set to a nonempty value; \f(CR--color\fR and \f(CR--no-color\fR take precedence.
+.TP
+.B SIFT_CACHE_DIR
+Cache directory used when \f(CR--cache-dir\fR is absent.
+.SH FILES
+.TP
+.B ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.TP
+.B sift.toml
+Project configuration discovered from the current working directory.
+.TP
+.B .sift-cache/
+Project-local cache directory.
+.SH EXAMPLES
+.PP
+.RS 4
+.nf
+sift cache inspect --hits 20 --metadata summary --mirror https://cache.example.com/one
+.fi
+.RE
+.PP
+Inspect hit and metadata summaries with one unique mirror.
+.SH "REPORT FIELDS"
+At least one report field is required because an empty inspection report is never useful.

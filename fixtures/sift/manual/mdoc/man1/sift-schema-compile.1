@@ -1,0 +1,130 @@
+.Dd 2026-12-15
+.Dt SIFT-SCHEMA-COMPILE 1
+.Os sift 1.0.0
+.Sh NAME
+.Nm sift-schema-compile
+.Nd Compile a schema for one backend
+.Sh SYNOPSIS
+.Nm sift Cm schema Cm compile
+.Op Fl \-print-plan
+.Op Fl \-strict
+.Op Fl \-verbose
+.Op Fl \-color
+.Li "--namespace NAMESPACE --revision REVISION"
+.Li "(--sql SQL|--json-schema JSON-SCHEMA)"
+.Op Fl \-schema-root Ar schema-root
+.Op Fl \-config Ar config
+.Op Fl \-io.encoding Ar encoding
+.Op Fl \-io.terminal.width Ar width
+.Op Fl \-help
+.Op Fl \-version
+.Ar schema
+.Op Ar output-directory
+.Op Cm --
+.Op Ar args ...
+.Sh DESCRIPTION
+Compile a schema for one backend.
+.Pp
+Aliases: schema may be spelled spec.
+.Pp
+Compile a schema into one backend artifact after the release identity is complete.
+.Sh ARGUMENTS
+.Bl -tag -width Ds
+.It Ar schema
+Schema file to compile. (file; required; scalar; suffixes: .siftschema)
+.It Ar output-directory
+Directory receiving compiled artifacts. (folder (trailing separator); optional; scalar; default: compiled/)
+.It Cm -- Ar args ...
+Trailing arguments passed after --.
+.El
+.Sh OPTIONS
+.Ss Command options
+.Bl -tag -width Ds
+.It Fl \-print-plan
+Print the deterministic compilation plan. (boolean; optional; scalar; default: false)
+.It Fl \-namespace Ar namespace
+Release namespace. (string; optional; scalar)
+.It Fl \-revision Ar revision
+Release revision. (string; optional; scalar)
+.It Fl \-sql Ar sql
+Write SQL DDL to this path. (string; optional; scalar)
+.It Fl \-json-schema Ar json-schema
+Write JSON Schema to this path. (string; optional; scalar)
+.El
+.Ss Inherited from sift schema
+.Bl -tag -width Ds
+.It Fl \-strict
+Reject unknown schema fields. (boolean; optional; scalar; default: true)
+.It Fl \-schema-root Ar schema-root
+Schema lookup directory. (folder (trailing separator); optional; scalar; default: schemas/)
+.El
+.Ss Global accessor options
+.Bl -tag -width Ds
+.It Fl \-io.encoding Ar encoding
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.It Fl \-io.terminal.width Ar width
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.El
+.Ss Option relationships
+.Bl -tag -width Ds
+.It Fl \-namespace , Fl \-revision
+Complete release identity. (required; all members must be supplied together)
+.It Fl \-sql , Fl \-json-schema
+Compiled backend artifact. (required; select at most one member)
+.El
+.Ss Global options
+.Bl -tag -width Ds
+.It Fl V , Fl \-verbose
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.It Fl \-color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.It Fl c , Fl \-config Ar config
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.It Fl h , Fl \-help
+Show this help message.
+.It Fl v , Fl \-version
+Show the application version.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SIFT_CONFIG
+Configuration file used when
+.Li --config
+is not supplied.
+.It Ev SIFT_NO_COLOR
+Disables color when set to a nonempty value;
+.Li --color
+and
+.Li --no-color
+take precedence.
+.It Ev SIFT_SCHEMA_ROOT
+Base directory for schema lookup when
+.Li --schema-root
+is absent.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.It Pa sift.toml
+Project configuration discovered from the current working directory.
+.It Pa schemas/
+Default schema lookup directory.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width Ds
+.It Li 0
+Successful completion.
+.It Li 1
+Command-line parsing or validation failed.
+.It Li 2
+The schema cannot be compiled.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+sift schema compile events.siftschema compiled/ --namespace observability --revision 2026.12 --json-schema events.schema.json
+.Ed
+.Pp
+Compile a JSON Schema artifact with complete release metadata.
+.Sh "RELEASE METADATA"
+The namespace and revision are paired so a partial release identity can never be published.

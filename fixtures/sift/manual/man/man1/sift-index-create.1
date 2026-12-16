@@ -1,0 +1,143 @@
+.TH SIFT-INDEX-CREATE 1 "2026-12-15" "sift 1.0.0" "Sift User Manual"
+.SH NAME
+sift-index-create \- Create a derived field index.
+.SH SYNOPSIS
+.B sift index create
+.RI [ --overwrite ]
+.RI [ --resume ]
+.RI [ --verify|--no-verify ]
+.RI [ (--verbose)+ ]
+.RI [ --color|--no-color ]
+.RI [ --shards " SHARDS" ]
+.RI [ "--compression (none|gzip|zstd)" ]
+.RI [ --index-root " INDEX-ROOT" ]
+.RI [ --config " CONFIG" ]
+.RI [ "--io.encoding (utf8|latin1|ascii)" ]
+.RI [ --io.terminal.width " WIDTH" ]
+.I NAME
+.RI [ SOURCES{0,8} ]
+.RB [ -- ]
+.RI [ ... ]
+.SH DESCRIPTION
+Create a derived field index.
+.PP
+Create one derived field index from structured log sources.
+.PP
+Source files are read without modification. The resulting index is written under the configured index root.
+.SH ARGUMENTS
+.TP
+.B NAME
+Index name to create. (string; required; scalar)
+.TP
+.RB [ SOURCES{0,8} ]
+Source logs to index. (file; optional; repeated; 0..8 values; unique; suffixes: .jsonl, .log)
+.TP
+.BR -- " ..."
+Trailing arguments passed after --.
+.SH OPTIONS
+.SS Command options
+.TP
+.B --overwrite
+Replace an existing index with the same name. (boolean; optional; scalar; default: false)
+.TP
+.B --resume
+Resume an incomplete indexing operation. (boolean; optional; scalar; default: false)
+.TP
+.BI --shards " SHARDS"
+Number of index shards to write. (integer; optional; scalar; range: 1..64; default: 4)
+.TP
+.BI --compression " (none|gzip|zstd)"
+Compression used for index shards. (choice; optional; scalar; choices: none, gzip, zstd; default: zstd)
+.SS Inherited from sift index
+.TP
+.B --[no-]verify
+Verify index integrity after mutations. (boolean; optional; scalar; default: true)
+.TP
+.BI --index-root " INDEX-ROOT"
+Root directory for derived indexes. (folder (trailing separator); optional; scalar; default: indexes/)
+.SS Global accessor options
+.TP
+.BI --io.encoding " (utf8|latin1|ascii)"
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.TP
+.BI --io.terminal.width " WIDTH"
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.SS Option relationships
+.TP
+.B "--overwrite, --resume"
+Explicit occurrences cannot be supplied together.
+.SS Global options
+.TP
+.B "-V, --verbose"
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.TP
+.B --[no-]color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.TP
+.BI "-c, --config" " CONFIG"
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
+.TP
+.B 2
+A source file is missing or invalid.
+.TP
+.B 3
+The index already exists.
+.SH ENVIRONMENT
+.TP
+.B SIFT_CONFIG
+Configuration file used when \f(CR--config\fR is not supplied.
+.TP
+.B SIFT_NO_COLOR
+Disables color when set to a nonempty value; \f(CR--color\fR and \f(CR--no-color\fR take precedence.
+.TP
+.B SIFT_INDEX_ROOT
+Index root used when \f(CR--index-root\fR is absent.
+.SH FILES
+.TP
+.B ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.TP
+.B sift.toml
+Project configuration discovered from the current working directory.
+.TP
+.B indexes/
+Default directory containing derived field indexes.
+.SH EXAMPLES
+.PP
+.RS 4
+.nf
+sift index create app-index app.jsonl --shards 8
+.fi
+.RE
+.PP
+Create an eight-shard index for \f(CRapp.jsonl\fR.
+.PP
+.RS 4
+.nf
+sift index create app-index app.jsonl --overwrite --compression none
+.fi
+.RE
+.PP
+Replace an existing index without compression.
+.SH "INDEXING PIPELINE"
+.IP 1. 4
+Scan source files.
+.IP 2. 4
+Project indexed fields.
+.IP 3. 4
+Write shard manifests.
+.IP 4. 4
+Verify shard checksums.

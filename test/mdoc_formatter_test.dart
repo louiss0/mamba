@@ -579,6 +579,26 @@ Deploy production.
       expect(page.contents, contains('.It Fl v , Fl \\-version'));
     });
 
+    test('renders root accessors only as global accessor options', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        accessors: [
+          AccessorListOption('server', [
+            AccessorStringOption('host', description: 'Server host.'),
+          ]),
+        ],
+      );
+
+      final page = MambaMdocPageFormatter().format(registry.toRecord()).single;
+
+      expect(page.contents, isNot(contains('.Ss Command accessor options')));
+      expect(
+        '.Ss Global accessor options'.allMatches(page.contents),
+        hasLength(1),
+      );
+    });
+
     test('renders records without input scopes as command options', () {
       final RegistryRecord record = (
         name: 'rig',

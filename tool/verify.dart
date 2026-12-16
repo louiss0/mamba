@@ -81,16 +81,17 @@ Future<void> main() async {
     '--quiet',
     '--',
     'fixtures/rig/completions',
+    'fixtures/sift/manual',
   ]);
   if (stale.exitCode != 0) {
     stderr.writeln(
-      'verify: completion artifacts are stale, '
+      'verify: generated fixture artifacts are stale, '
       'run dart run tool/regenerate_fixtures.dart',
     );
     exitCode = 1;
     return;
   }
-  stdout.writeln('==> completion artifacts are fresh');
+  stdout.writeln('==> generated fixture artifacts are fresh');
 
   stdout.writeln('verify: all gates passed in ${watch.elapsed.inSeconds}s');
 }

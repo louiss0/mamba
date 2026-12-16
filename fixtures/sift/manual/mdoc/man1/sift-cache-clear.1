@@ -1,0 +1,110 @@
+.Dd 2026-12-15
+.Dt SIFT-CACHE-CLEAR 1
+.Os sift 1.0.0
+.Sh NAME
+.Nm sift-cache-clear
+.Nd Clear stale cache entries
+.Sh SYNOPSIS
+.Nm sift Cm cache Cm clear
+.Op Fl \-dry-run
+.Op Fl \-offline
+.Op Fl \-verbose
+.Op Fl \-color
+.Op Fl \-cache-dir Ar cache-dir
+.Op Fl \-config Ar config
+.Op Fl \-io.encoding Ar encoding
+.Op Fl \-io.terminal.width Ar width
+.Op Fl \-help
+.Op Fl \-version
+.Op Ar days
+.Op Cm --
+.Op Ar args ...
+.Sh DESCRIPTION
+Clear stale cache entries.
+.Pp
+Aliases: cache may be spelled store.
+.Pp
+Clear stale derived cache entries while preserving source data.
+.Sh ARGUMENTS
+.Bl -tag -width Ds
+.It Ar days
+Minimum entry age in days. (integer; optional; scalar; range: 1..365; default: 30)
+.It Cm -- Ar args ...
+Trailing arguments passed after --.
+.El
+.Sh OPTIONS
+.Ss Command options
+.Bl -tag -width Ds
+.It Fl \-dry-run
+Report selected entries without removing them. (boolean; optional; scalar; default: false)
+.El
+.Ss Inherited from sift cache
+.Bl -tag -width Ds
+.It Fl \-offline
+Use only local cache data. (boolean; optional; scalar; default: false)
+.It Fl \-cache-dir Ar cache-dir
+Cache directory. (folder (trailing separator); optional; scalar; default: .sift-cache/)
+.El
+.Ss Global accessor options
+.Bl -tag -width Ds
+.It Fl \-io.encoding Ar encoding
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.It Fl \-io.terminal.width Ar width
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.El
+.Ss Global options
+.Bl -tag -width Ds
+.It Fl V , Fl \-verbose
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.It Fl \-color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.It Fl c , Fl \-config Ar config
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.It Fl h , Fl \-help
+Show this help message.
+.It Fl v , Fl \-version
+Show the application version.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SIFT_CONFIG
+Configuration file used when
+.Li --config
+is not supplied.
+.It Ev SIFT_NO_COLOR
+Disables color when set to a nonempty value;
+.Li --color
+and
+.Li --no-color
+take precedence.
+.It Ev SIFT_CACHE_DIR
+Cache directory used when
+.Li --cache-dir
+is absent.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.It Pa sift.toml
+Project configuration discovered from the current working directory.
+.It Pa .sift-cache/
+Project-local cache directory.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width Ds
+.It Li 0
+Successful completion.
+.It Li 1
+Command-line parsing or validation failed.
+.It Li 2
+The cache directory is locked.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+sift cache clear 14 --dry-run
+.Ed
+.Pp
+Show which entries older than fourteen days would be removed.
+.Sh RETENTION
+Entries newer than the retention age are never selected for removal.

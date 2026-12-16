@@ -1,0 +1,116 @@
+.TH SIFT-SCHEMA-VALIDATE 1 "2026-12-15" "sift 1.0.0" "Sift User Manual"
+.SH NAME
+sift-schema-validate \- Validate schemas and representative logs.
+.SH SYNOPSIS
+.B sift schema validate
+.RI [ --strict|--no-strict ]
+.RI [ (--verbose)+ ]
+.RI [ --color|--no-color ]
+.RI [ --max-errors " MAX-ERRORS" ]
+.RI [ "(--rule (types|required|unknownFields))+" ]
+.RI [ --schema-root " SCHEMA-ROOT" ]
+.RI [ --config " CONFIG" ]
+.RI [ "--io.encoding (utf8|latin1|ascii)" ]
+.RI [ --io.terminal.width " WIDTH" ]
+.I SCHEMA
+.RI [ DOCUMENTS{0,3} ]
+.RB [ -- ]
+.RI [ ... ]
+.SH DESCRIPTION
+Validate schemas and representative logs.
+.PP
+Aliases: schema may be spelled spec; validate may be spelled check.
+.PP
+Validate a schema itself and optionally validate representative records against it.
+.SH ARGUMENTS
+.TP
+.B SCHEMA
+Schema file to validate. (file; required; scalar; suffixes: .siftschema)
+.TP
+.RB [ DOCUMENTS{0,3} ]
+Representative documents to validate. (file; optional; repeated; 0..3 values; unique; suffixes: .jsonl)
+.TP
+.BR -- " ..."
+Trailing arguments passed after --.
+.SH OPTIONS
+.SS Command options
+.TP
+.BI --max-errors " MAX-ERRORS"
+Maximum validation errors to report. (integer; optional; scalar; range: 1..100; default: 10)
+.TP
+.BI --rule " (types|required|unknownFields)"
+Rule family to enable. (choice; optional; repeated; unique; choices: types, required, unknownFields)
+.SS Inherited from sift schema
+.TP
+.B --[no-]strict
+Reject unknown schema fields. (boolean; optional; scalar; default: true)
+.TP
+.BI --schema-root " SCHEMA-ROOT"
+Schema lookup directory. (folder (trailing separator); optional; scalar; default: schemas/)
+.SS Global accessor options
+.TP
+.BI --io.encoding " (utf8|latin1|ascii)"
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.TP
+.BI --io.terminal.width " WIDTH"
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.SS Global options
+.TP
+.B "-V, --verbose"
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.TP
+.B --[no-]color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.TP
+.BI "-c, --config" " CONFIG"
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
+.TP
+.B 2
+The schema is invalid.
+.TP
+.B 3
+A document does not satisfy the schema.
+.SH ENVIRONMENT
+.TP
+.B SIFT_CONFIG
+Configuration file used when \f(CR--config\fR is not supplied.
+.TP
+.B SIFT_NO_COLOR
+Disables color when set to a nonempty value; \f(CR--color\fR and \f(CR--no-color\fR take precedence.
+.TP
+.B SIFT_SCHEMA_ROOT
+Base directory for schema lookup when \f(CR--schema-root\fR is absent.
+.SH FILES
+.TP
+.B ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.TP
+.B sift.toml
+Project configuration discovered from the current working directory.
+.TP
+.B schemas/
+Default schema lookup directory.
+.SH EXAMPLES
+.PP
+.RS 4
+.nf
+sift spec check events.siftschema events.jsonl --rule types --rule required
+.fi
+.RE
+.PP
+Use aliases while validating selected rule families.
+.SH "VALIDATION ORDER"
+Schema syntax is checked before document shape, and document shape is checked before field values.

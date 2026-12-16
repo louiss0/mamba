@@ -1,0 +1,118 @@
+.TH SIFT-CONVERT 1 "2026-12-15" "sift 1.0.0" "Sift User Manual"
+.SH NAME
+sift-convert \- Convert structured logs between formats.
+.SH SYNOPSIS
+.B sift convert
+.RI [ (--verbose)+ ]
+.RI [ --color|--no-color ]
+.BI --schema " SCHEMA"
+.RI [ "--compression (none|gzip|zstd)" ]
+.RI [ --label " LABEL" ]
+.RI [ "(--partition PARTITION)+" ]
+.RI [ --config " CONFIG" ]
+.RI [ "--io.encoding (utf8|latin1|ascii)" ]
+.RI [ --io.terminal.width " WIDTH" ]
+.I (json-lines|csv|yaml-stream)
+.I INPUT
+.RI [ OUTPUT ]
+.RB [ -- ]
+.RI [ (strict|lenient) ]
+.SH DESCRIPTION
+Convert structured logs between formats.
+.PP
+Convert one structured log into another representation.
+.PP
+The trailing choice selects whether conversion is \fIstrict\fR or \fIlenient\fR without making that mode part of the output path.
+.SH ARGUMENTS
+.TP
+.B (json-lines|csv|yaml-stream)
+Output representation. (choice; required; scalar; choices: json-lines, csv, yaml-stream)
+.TP
+.B INPUT
+Input log file. (file; required; scalar; suffixes: .log, .jsonl, .csv)
+.TP
+.RB [ OUTPUT ]
+Output file; omission writes to standard output. (file; optional; scalar; suffixes: .jsonl, .csv, .yaml)
+.TP
+.BR -- " (strict|lenient)"
+Conversion mode override.
+.SH OPTIONS
+.SS Command options
+.TP
+.BI --schema " SCHEMA"
+Schema used to validate converted records. (file; required; scalar; suffixes: .siftschema)
+.TP
+.BI --compression " (none|gzip|zstd)"
+Compression applied to the output. (choice; optional; scalar; choices: none, gzip, zstd; default: none)
+.TP
+.BI --label " LABEL"
+Batch label written into conversion metadata. (string; optional; scalar; default: converted)
+.TP
+.BI --partition " PARTITION"
+Partition to convert; repeat for several partitions. (integer; optional; repeated; range: 1..128)
+.SS Global accessor options
+.TP
+.BI --io.encoding " (utf8|latin1|ascii)"
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.TP
+.BI --io.terminal.width " WIDTH"
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.SS Global options
+.TP
+.B "-V, --verbose"
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.TP
+.B --[no-]color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.TP
+.BI "-c, --config" " CONFIG"
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.TP
+.B "-h, --help"
+Show this help message.
+.TP
+.B "-v, --version"
+Show the application version.
+.SH EXIT STATUS
+.TP
+.B 0
+Successful completion.
+.TP
+.B 1
+Command-line parsing or validation failed.
+.TP
+.B 2
+Input validation failed.
+.TP
+.B 3
+The output representation is incompatible.
+.SH ENVIRONMENT
+.TP
+.B SIFT_CONFIG
+Configuration file used when \f(CR--config\fR is not supplied.
+.TP
+.B SIFT_NO_COLOR
+Disables color when set to a nonempty value; \f(CR--color\fR and \f(CR--no-color\fR take precedence.
+.SH FILES
+.TP
+.B ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.TP
+.B sift.toml
+Project configuration discovered from the current working directory.
+.SH EXAMPLES
+.PP
+.RS 4
+.nf
+sift convert json-lines app.log app.jsonl --schema events.siftschema -- strict
+.fi
+.RE
+.PP
+Convert a plain log to JSON Lines with strict validation.
+.SH "CONVERSION PIPELINE"
+.IP 1. 4
+Decode input records.
+.IP 2. 4
+Validate against the schema.
+.IP 3. 4
+Encode the selected representation.

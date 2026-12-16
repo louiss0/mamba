@@ -1,0 +1,144 @@
+.Dd 2026-12-15
+.Dt SIFT-INDEX-CREATE 1
+.Os sift 1.0.0
+.Sh NAME
+.Nm sift-index-create
+.Nd Create a derived field index
+.Sh SYNOPSIS
+.Nm sift Cm index Cm create
+.Op Fl \-overwrite
+.Op Fl \-resume
+.Op Fl \-verify
+.Op Fl \-verbose
+.Op Fl \-color
+.Op Fl \-shards Ar shards
+.Op Fl \-compression Ar compression
+.Op Fl \-index-root Ar index-root
+.Op Fl \-config Ar config
+.Op Fl \-io.encoding Ar encoding
+.Op Fl \-io.terminal.width Ar width
+.Op Fl \-help
+.Op Fl \-version
+.Ar name
+.Op Ar sources
+.Op Cm --
+.Op Ar args ...
+.Sh DESCRIPTION
+Create a derived field index.
+.Pp
+Create one derived field index from structured log sources.
+.Pp
+Source files are read without modification. The resulting index is written under the configured index root.
+.Sh ARGUMENTS
+.Bl -tag -width Ds
+.It Ar name
+Index name to create. (string; required; scalar)
+.It Ar sources
+Source logs to index. (file; optional; repeated; 0..8 values; unique; suffixes: .jsonl, .log)
+.It Cm -- Ar args ...
+Trailing arguments passed after --.
+.El
+.Sh OPTIONS
+.Ss Command options
+.Bl -tag -width Ds
+.It Fl \-overwrite
+Replace an existing index with the same name. (boolean; optional; scalar; default: false)
+.It Fl \-resume
+Resume an incomplete indexing operation. (boolean; optional; scalar; default: false)
+.It Fl \-shards Ar shards
+Number of index shards to write. (integer; optional; scalar; range: 1..64; default: 4)
+.It Fl \-compression Ar compression
+Compression used for index shards. (choice; optional; scalar; choices: none, gzip, zstd; default: zstd)
+.El
+.Ss Inherited from sift index
+.Bl -tag -width Ds
+.It Fl \-verify
+Verify index integrity after mutations. (boolean; optional; scalar; default: true)
+.It Fl \-index-root Ar index-root
+Root directory for derived indexes. (folder (trailing separator); optional; scalar; default: indexes/)
+.El
+.Ss Global accessor options
+.Bl -tag -width Ds
+.It Fl \-io.encoding Ar encoding
+Input text encoding. (choice; optional; scalar; choices: utf8, latin1, ascii; default: utf8)
+.It Fl \-io.terminal.width Ar width
+Terminal width used by human-readable output. (integer; optional; scalar; range: 40..240; default: 80)
+.El
+.Ss Option relationships
+.Bl -tag -width Ds
+.It Fl \-overwrite , Fl \-resume
+Explicit occurrences cannot be supplied together.
+.El
+.Ss Global options
+.Bl -tag -width Ds
+.It Fl V , Fl \-verbose
+Increase diagnostic detail. (count; optional; scalar; default: 0)
+.It Fl \-color
+Color human-readable output. (boolean; optional; scalar; default: true)
+.It Fl c , Fl \-config Ar config
+Configuration file to read. (file; optional; scalar; suffixes: .toml; default: sift.toml)
+.It Fl h , Fl \-help
+Show this help message.
+.It Fl v , Fl \-version
+Show the application version.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width Ds
+.It Ev SIFT_CONFIG
+Configuration file used when
+.Li --config
+is not supplied.
+.It Ev SIFT_NO_COLOR
+Disables color when set to a nonempty value;
+.Li --color
+and
+.Li --no-color
+take precedence.
+.It Ev SIFT_INDEX_ROOT
+Index root used when
+.Li --index-root
+is absent.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa ~/.sift.toml
+User configuration read after built-in defaults and before explicit flags.
+.It Pa sift.toml
+Project configuration discovered from the current working directory.
+.It Pa indexes/
+Default directory containing derived field indexes.
+.El
+.Sh EXIT STATUS
+.Bl -tag -width Ds
+.It Li 0
+Successful completion.
+.It Li 1
+Command-line parsing or validation failed.
+.It Li 2
+A source file is missing or invalid.
+.It Li 3
+The index already exists.
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+sift index create app-index app.jsonl --shards 8
+.Ed
+.Pp
+Create an eight-shard index for
+.Li app.jsonl .
+.Bd -literal -offset indent
+sift index create app-index app.jsonl --overwrite --compression none
+.Ed
+.Pp
+Replace an existing index without compression.
+.Sh "INDEXING PIPELINE"
+.Bl -enum
+.It
+Scan source files.
+.It
+Project indexed fields.
+.It
+Write shard manifests.
+.It
+Verify shard checksums.
+.El

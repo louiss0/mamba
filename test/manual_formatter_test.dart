@@ -2793,6 +2793,26 @@ Command-line parsing or validation failed.
       expect(page.contents, isNot(contains('Hidden accessor.')));
     });
 
+    test('renders root accessors only as global accessor options', () {
+      final registry = CommandRegistry.create(
+        'rig',
+        'Deployment tools.',
+        accessors: [
+          AccessorListOption('server', [
+            AccessorStringOption('host', description: 'Server host.'),
+          ]),
+        ],
+      );
+
+      final page = MambaManPageFormatter().format(registry.toRecord()).single;
+
+      expect(page.contents, isNot(contains('.SS Command accessor options')));
+      expect(
+        '.SS Global accessor options'.allMatches(page.contents),
+        hasLength(1),
+      );
+    });
+
     test('renders input value contracts in option entries', () {
       final registry = CommandRegistry.create(
         'rig',

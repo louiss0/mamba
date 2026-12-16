@@ -158,7 +158,7 @@ List<ManualOptionsSection> manualOptionsSectionPlan(
         kind: ManualOptionsSectionKind.ordinary,
         scope: scope,
       ),
-    if (partitioned.current case final current?)
+    if (partitioned.current case final current? when currentPath.isNotEmpty)
       (
         title: 'Command accessor options',
         kind: ManualOptionsSectionKind.accessors,

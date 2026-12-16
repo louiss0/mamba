@@ -1,10 +1,11 @@
-# Generated completion fixtures are compared byte for byte by
+# Generated completion and manual fixtures are compared byte for byte by
 # `test/integrations_test.dart`, so their line endings must not follow the
 # checkout platform. `core.autocrlf=true` rewrites them to CRLF on Windows and
 # the comparison then fails at the first line break. They are also shell,
-# PowerShell, and YAML sources, where a carriage return is a defect rather
-# than a preference.
+# PowerShell, YAML, and roff sources, where a carriage return is a defect
+# rather than a preference.
 fixtures/**/completions/** -text
+fixtures/**/manual/** -text
 
 # POSIX shell scripts must also run from Windows checkouts through Git Bash.
 *.sh text eol=lf

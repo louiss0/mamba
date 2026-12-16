@@ -11,6 +11,7 @@ import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
 import '../fixtures/rig/rig.dart';
+import '../fixtures/sift/sift.dart' as sift;
 import 'fixtures.dart';
 import 'shell_support.dart';
 
@@ -1920,5 +1921,112 @@ foreach (\$match in \$results) {
         );
       }
     });
+  });
+
+  group('manual fixtures', () {
+    Map<String, List<int>> readManualTree(String root) {
+      final normalizedRoot = root.replaceAll(r'\', '/');
+      return {
+        for (final file in Directory(
+          root,
+        ).listSync(recursive: true).whereType<File>())
+          file.path.replaceAll(r'\', '/').substring(normalizedRoot.length + 1):
+              file.readAsBytesSync(),
+      };
+    }
+
+    void expectManualTree(String root, List<GeneratedManualPage> pages) {
+      final expected = {
+        for (final page in pages) page.path: utf8.encode(page.contents),
+      };
+      final actual = readManualTree(root);
+      final missing = expected.keys.toSet().difference(actual.keys.toSet());
+      final unexpected = actual.keys.toSet().difference(expected.keys.toSet());
+      expect(missing, isEmpty, reason: 'Missing manual pages in $root');
+      expect(unexpected, isEmpty, reason: 'Unexpected manual pages in $root');
+      final paths = expected.keys.toList()..sort();
+      for (final path in paths) {
+        expect(
+          actual[path],
+          expected[path],
+          reason:
+              '$root/$path differs. Run `dart run '
+              'tool/regenerate_fixtures.dart` to refresh it.',
+        );
+      }
+    }
+
+    List<String> manualFiles(String root) =>
+        Directory(root)
+            .listSync(recursive: true)
+            .whereType<File>()
+            .map((file) => file.path)
+            .toList()
+          ..sort();
+
+    test('checked-in sift manual trees match generated artifacts', () {
+      final record = sift.createSiftRegistry().toRecord();
+      expect(record.commands!.map((command) => command.name), [
+        'query',
+        'tail',
+        'convert',
+        'index',
+        'schema',
+        'cache',
+      ]);
+      expect(record.authoredPages!.map((page) => page.name), [
+        'sift-config',
+        'sift-query-language',
+      ]);
+
+      final manPages = const MambaManPageFormatter(
+        date: '2026-12-15',
+        source: 'sift 1.0.0',
+        manualTitle: 'Sift User Manual',
+      ).format(record);
+      final mdocPages = const MambaMdocPageFormatter(
+        date: '2026-12-15',
+        source: 'sift 1.0.0',
+      ).format(record);
+      expect(manPages, hasLength(16));
+      expect(mdocPages, hasLength(16));
+      expect(manPages.map((page) => page.path).toSet(), hasLength(16));
+      expect(mdocPages.map((page) => page.path).toSet(), hasLength(16));
+
+      expectManualTree('fixtures/sift/manual/man', manPages);
+      expectManualTree('fixtures/sift/manual/mdoc', mdocPages);
+    });
+
+    test('man fixture pages parse with Pandoc', () {
+      for (final path in manualFiles('fixtures/sift/manual/man')) {
+        final result = Process.runSync('pandoc', [
+          '--from=man',
+          '--to=native',
+          path,
+        ]);
+        expect(
+          result.exitCode,
+          0,
+          reason: '$path did not parse:\n${result.stderr}',
+        );
+      }
+    }, skip: shellOnPath('pandoc') == null ? 'Pandoc is not installed' : null);
+
+    test('mdoc fixture pages pass mandoc error lint', () {
+      for (final path in manualFiles('fixtures/sift/manual/mdoc')) {
+        final result = Process.runSync('mandoc', [
+          '-T',
+          'lint',
+          '-W',
+          'error',
+          path,
+        ]);
+        expect(
+          result.exitCode,
+          0,
+          reason: '$path did not lint:\n${result.stderr}${result.stdout}',
+        );
+      }
+    }, skip: shellOnPath('mandoc') == null ? 'mandoc is not installed' : null);
   });
 }

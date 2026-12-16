@@ -1,0 +1,31 @@
+.TH SIFT-CONFIG 5 "2026-12-15" "sift 1.0.0" "Sift User Manual"
+.SH NAME
+sift-config \- Sift configuration file format.
+.SH DESCRIPTION
+Sift configuration file format.
+.PP
+The configuration file is a small TOML document. Values are merged in a strict precedence order, with command-line input winning over environment and file values.
+.PP
+Use \f(CRio.encoding\fR for input decoding and \f(CRfilter.mode\fR for default query behavior.
+.SH ENVIRONMENT
+.TP
+.B SIFT_CONFIG
+Selects the configuration file before command-line parsing finishes.
+.SH FILES
+.TP
+.B ~/.sift.toml
+User-level configuration document.
+.SH EXAMPLES
+.PP
+.RS 4
+.nf
+io.encoding = "utf8"
+filter.mode = "strict"
+.fi
+.RE
+.PP
+A minimal configuration using \fIstrict\fR query evaluation.
+.SH "MERGE RULES"
+Scalar values are replaced, while lists in project configuration replace lists in user configuration.
+.SH SEE ALSO
+.BR sift-query-language (7)
