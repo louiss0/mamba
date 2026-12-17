@@ -164,37 +164,62 @@ Nullable collections mean no entries.
 
 ### Root record fields
 
-| `RegistryRecord` field | Completion use |
-| --- | --- |
-| `name` | Application spelling, generated identifiers, path validation, and artifact text. |
-| `description` | Root candidate and artifact description text. |
-| `commands` | Recursive command routing and command candidates. |
-| `positionals` | Root positional candidates and ordering metadata. |
-| `variadic` | Post-`--` choice and validation metadata. |
-| `flags` / `persistentFlags` | Valueless input spellings, defaults, negation, visibility, and propagation metadata. Registry-produced snapshots resolve propagation into effective collections and leave persistent fields null. |
-| `options` / `persistentOptions` | Value input spellings, cardinality, choices, validation, file/URL metadata, and propagation metadata. Registry-produced snapshots resolve propagation into effective collections and leave persistent fields null. |
-| `optionGroups` | Paired and selected relationships where a target can represent them. |
-| `accessors` | Dotted input trees and leaf completion metadata. |
-| `conflicts` | Relationship metadata preserved for shell-side best-effort handling. |
-| `defaultCommandPath` | Canonical default-path metadata preserved in the command surface. |
+The root registry record has this shape:
 
-`version`, manual documentation metadata, and `authoredPages` are not
-completion artifact inputs. `inputScopes` is primarily manual-generation
-machinery; completion converters consume the flattened input collections.
+```dart
+typedef RegistryRecord = ({
+  String name,
+  String? version,
+  String description,
+  String shortDescription,
+  String? longDescription,
+  List<DocumentationExitStatus>? exitStatuses,
+  List<DocumentationExample>? examples,
+  List<DocumentationEnvironmentVariable>? environmentVariables,
+  List<DocumentationFile>? files,
+  List<DocumentationReference>? seeAlso,
+  List<DocumentationSection>? additionalSections,
+  List<AuthoredManualPage>? authoredPages,
+  List<RegistryCommand>? commands,
+  RegistryVariadic? variadic,
+  List<RegistryPositional>? positionals,
+  List<RegistryFlag>? flags,
+  List<RegistryFlag>? persistentFlags,
+  List<RegistryOption>? options,
+  List<RegistryOption>? persistentOptions,
+  List<RegistryOptionGroup>? optionGroups,
+  List<RegistryAccessor>? accessors,
+  List<RegistryInputScope>? inputScopes,
+  Map<String, List<String>> conflicts,
+  List<String>? defaultCommandPath,
+});
+```
 
-### Command record fields
+Nullable collections mean no entries. What completion generation does with
+each field:
 
-A `RegistryCommand` is the same kind of snapshot for one command in the tree:
-its spelling, description, aliases, inputs, and recursive children. Completion
-converters consume these fields:
-
-| `RegistryCommand` field | Completion use |
-| --- | --- |
-| `name` | Canonical command token and path segment. |
-| `description` | Candidate description text. |
-| `aliases` | Accepted command spellings; non-deprecated aliases may be offered. |
-| `commands` | Recursive child routing. |
-
-The snapshot also carries `propagatesInputs` and `isGroup` structural flags,
-but no completion converter reads them — routing is derived from the command
-tree itself.
+- `name` — the application spelling: generated identifiers, artifact text,
+  registration lines, and destination-path validation all derive from it.
+- `description` — candidate description text for the root and its entries.
+- `commands` — recursive command routing and command candidates; the tree
+  shape alone determines routing.
+- `positionals` / `variadic` — positional candidates and ordering, plus
+  post-`--` choice and validation metadata.
+- `flags` / `options` — input spellings, defaults, negation, visibility,
+  cardinality, choices, validation, and file/URL metadata.
+- `persistentFlags` / `persistentOptions` — always null in registry-produced
+  snapshots, because propagation is already resolved into the effective
+  collections above.
+- `optionGroups` — paired and selected relationships where a target can
+  represent them.
+- `accessors` — dotted input trees; only the flattened leaf spellings reach
+  the artifact.
+- `conflicts` — relationship metadata preserved for shell-side best-effort
+  suppression.
+- `defaultCommandPath` — canonical default-path metadata preserved in the
+  command surface.
+- `version`, the manual documentation fields (`exitStatuses` through
+  `authoredPages`), and `inputScopes` — not completion inputs at all. Manual
+  documentation feeds manual generation; `inputScopes` drives manual-page
+  `OPTIONS` provenance. They appear in the record because both artifact
+  systems share one snapshot type.
