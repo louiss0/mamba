@@ -184,7 +184,9 @@ machinery; completion converters consume the flattened input collections.
 
 ### Command record fields
 
-Each recursive `RegistryCommand` uses the same input collections plus:
+A `RegistryCommand` is the same kind of snapshot for one command in the tree:
+its spelling, description, aliases, inputs, and recursive children. Completion
+converters consume these fields:
 
 | `RegistryCommand` field | Completion use |
 | --- | --- |
@@ -192,23 +194,7 @@ Each recursive `RegistryCommand` uses the same input collections plus:
 | `description` | Candidate description text. |
 | `aliases` | Accepted command spellings; non-deprecated aliases may be offered. |
 | `commands` | Recursive child routing. |
-| `propagatesInputs` / `isGroup` | Structural metadata for command trees. |
 
-### Input record fields
-
-Completion targets consume these exact fields when present:
-
-| Record type | Fields |
-| --- | --- |
-| `RegistryPositional` | `name`, `required`, `description`, `choices`, `defaultValue`, `repeatable`, `max`, `range`, `step`, `pattern`, `valueType`, `allowedSchemes`, `suffixes`, `unique` |
-| `RegistryVariadic` | `description`, `choices`, `pattern` |
-| `RegistryFlag` | `name`, `short`, `defaultValue`, `negatable`, `hidden`, `description` |
-| `RegistryOption` | `name`, `short`, `required`, `hidden`, `description`, `valueType`, `repeatable`, `unique`, `choices`, `defaultValue`, `pattern`, `min`, `max`, `step`, `pairedOptions`, `allowedSchemes`, `suffixes` |
-| `RegistryOptionGroup` | `required`, `single`, `description`, `members` |
-| `RegistryAccessor` group variant | `name`, `hidden`, `description`, recursive `options` |
-| `RegistryAccessor` value variant | `name`, `valueType`, `required`, `description`, `choices`, `defaultValue`, `pattern`, `min`, `max`, `step` |
-
-`valueType` uses `string`, `int`, `double`, `choice`, `file`, `folder`,
-`path`, or `url`. File suffixes are literal case-sensitive restrictions and
-completion filters. URL scheme restrictions are advisory completion metadata,
-not a replacement for parser validation.
+The snapshot also carries `propagatesInputs` and `isGroup` structural flags,
+but no completion converter reads them — routing is derived from the command
+tree itself.
