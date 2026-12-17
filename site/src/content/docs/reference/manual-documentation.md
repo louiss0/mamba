@@ -166,6 +166,55 @@ scope. Titles matching generated sections are reserved: `NAME`, `SYNOPSIS`,
 `DESCRIPTION`, `COMMANDS`, `ARGUMENTS`, `OPTIONS`, `EXIT STATUS`,
 `ENVIRONMENT`, `FILES`, `EXAMPLES`, and `SEE ALSO`.
 
+Pass `additionalSections` to a command constructor through `super(...)` to
+place sections on that command's page:
+
+```dart
+final class AuditCommand extends Command {
+  AuditCommand()
+    : super(
+        additionalSections: const [
+          DocumentationSection(
+            'RETENTION',
+            'Audit records are retained for ninety days.',
+          ),
+        ],
+      );
+
+  @override
+  String get name => 'audit';
+
+  @override
+  String get shortDescription => 'Inspect audit records.';
+
+  @override
+  String run(ValueOf valueOf, List<String> args) => 'Auditing.';
+}
+```
+
+Pass `additionalSections` to the `Executor(...)` constructor to place sections
+on the root application page:
+
+```dart
+final sectionedExecutor = Executor(
+  'my-cli',
+  'Manage application resources.',
+  '1.0.0',
+  [AuditCommand()],
+  additionalSections: const [
+    DocumentationSection(
+      'CONFIGURATION FILES',
+      'Configuration files are discovered near the executable first.',
+    ),
+  ],
+);
+```
+
+Sections are scope-local: a section declared on a command appears only on
+that command's page and never propagates to descendants. On each page,
+authored sections render after `EXAMPLES` and before `SEE ALSO`, in their
+declared order.
+
 ### Lightweight sections
 
 The unnamed constructor accepts lightweight markup:
