@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:clix/clix.dart' as clix;
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/src/declaration_scaffolder.dart';
+import 'package:mamba/terminal.dart';
 import 'package:path/path.dart' as p;
+import 'package:trelis/trelis.dart' as trelis;
 import 'package:yaml/yaml.dart';
 
 import 'src/scaffold_syntax.dart';
@@ -202,7 +203,7 @@ Before finishing a slice, run `dart format .`, `dart analyze`, and `dart test`.
 ## Other generators
 
 Use `mamba binary <name>` for another executable. Use
-`mamba component <kind> <name>` for one Clix-backed interaction, where `<kind>`
+`mamba component <kind> <name>` for one Trelis interaction, where `<kind>`
 is `prompt`, `selector`, `picker`, or `indicator`. Run `mamba --help` for the
 full generator surface.
 
@@ -364,57 +365,81 @@ final class SystemSourceFormatter implements SourceFormatter {
   }
 }
 
-final class _ClixConsoleIO extends clix.ConsoleIO {
-  // Real SDK stdin is exercised by clix_process_test.dart in a child VM;
-  // its reads cannot be measured by the parent test VM's coverage collector.
-  // coverage:ignore-start
-  @override
-  String readLine() {
-    final value = stdin.readLineSync();
-    if (value == null) {
+Future<bool> _acceptedConfirmation(
+  Future<trelis.PromptResult<bool>> invocation,
+  String label,
+) async {
+  final result = await invocation;
+  switch (result) {
+    case trelis.Accepted<bool>(:final value):
+      return value;
+    case trelis.Cancelled<bool>():
+      throw MambaException('Setup prompt "$label" was cancelled.');
+    case trelis.Interrupted<bool>():
+      throw MambaException('Setup prompt "$label" was interrupted.');
+    case trelis.InputEnded<bool>():
       throw MambaException(
         'No input available. Run interactively or answer the setup prompts on standard input.',
       );
-    }
-    return value;
+    case trelis.Unavailable<bool>(:final reason):
+      throw MambaException('Setup prompt "$label" is unavailable: $reason.');
   }
-  // coverage:ignore-end
 }
 
-/// A line-based Clix confirmation with installation enabled by bare Enter.
-final class ClixInstallPrompt({clix.CliIO? io}) implements InstallPrompt {
-  final clix.CliIO _io = io ?? _ClixConsoleIO();
+final class _TrelisInstallPrompt implements InstallPrompt {
+  new(this._theme);
+
+  final trelis.StructuralTheme _theme;
 
   @override
-  Future<bool> confirmsInstallation() => clix.Confirm(
-    prompt: 'Install dependencies?',
-    defaultValue: true,
-  ).interact(_io);
+  Future<bool> confirmsInstallation() => _acceptedConfirmation(
+    _theme.confirm('Install dependencies?', initialValue: true).prompt(),
+    'Install dependencies?',
+  );
 }
 
-/// A line-based Clix confirmation with Git disabled by bare Enter.
-final class ClixGitPrompt({clix.CliIO? io}) implements GitPrompt {
-  final clix.CliIO _io = io ?? _ClixConsoleIO();
+final class _TrelisGitPrompt implements GitPrompt {
+  new(this._theme);
+
+  final trelis.StructuralTheme _theme;
 
   @override
-  Future<bool> confirmsInitialization() => clix.Confirm(
-    prompt: 'Initialize a Git repository?',
-    defaultValue: false,
-  ).interact(_io);
+  Future<bool> confirmsInitialization() => _acceptedConfirmation(
+    _theme
+        .confirm('Initialize a Git repository?', initialValue: false)
+        .prompt(),
+    'Initialize a Git repository?',
+  );
 }
 
 /// Creates a small Dart package using the current typed command API.
 final class CreateProjectCommand extends Command {
-  new(
+  // ignore: unnecessary_type_name_in_constructor
+  factory CreateProjectCommand(
     Directory parentDirectory, {
     ProjectScaffolder? projectScaffolder,
+    trelis.StructuralTheme? terminalTheme,
     InstallPrompt? installPrompt,
     GitPrompt? gitPrompt,
+  }) {
+    final theme = terminalTheme ?? mambaTerminalTheme();
+    return CreateProjectCommand._(
+      parentDirectory,
+      projectScaffolder: projectScaffolder,
+      installPrompt: installPrompt ?? _TrelisInstallPrompt(theme),
+      gitPrompt: gitPrompt ?? _TrelisGitPrompt(theme),
+    );
+  }
+
+  // ignore: unnecessary_type_name_in_constructor
+  CreateProjectCommand._(
+    Directory parentDirectory, {
+    ProjectScaffolder? projectScaffolder,
+    required this._installPrompt,
+    required this._gitPrompt,
   }) : _parentDirectory = parentDirectory,
        _projectScaffolder =
            projectScaffolder ?? DirectoryProjectScaffolder(parentDirectory),
-       _installPrompt = installPrompt ?? ClixInstallPrompt(),
-       _gitPrompt = gitPrompt ?? ClixGitPrompt(),
        super(
          mandatoryPositionals: [packageName],
          options: [projectDescription],
@@ -932,7 +957,7 @@ final class ScaffoldCommand extends Command {
 
 /// One component a scaffolded `mamba component` can encapsulate.
 ///
-/// Each wraps a Clix-backed interaction behind an async `render` method, so
+/// Each wraps a native Trelis interaction behind an async `render` method, so
 /// every component is used the same way and a command awaits its result. An
 /// enum is avoided here because its constructor trips the analyzer's
 /// `unnecessary_type_name_in_constructor` rule with no alternative spelling.
@@ -952,41 +977,36 @@ final class _ComponentKind {
   final String body;
 
   /// Whether the component needs somewhere to read its choices from.
-  bool get takesOptions => this == selector;
+  bool get takesChoices => this == selector;
+
+  /// Whether the component can start browsing outside the current directory.
+  bool get takesBase => this == picker;
 
   static final prompt = _ComponentKind(
     'prompt',
     'Ask the reader one question.',
     'Project name',
-    '/// Shows the prompt and returns what the reader typed.\n'
-        '  ///\n'
-        "  /// Returns `null` when the reader submits a blank line.\n"
-        '  Future<String?> render() async {\n'
-        '    final value = await ClixInput(prompt: label).interact();\n'
-        '    return value.isEmpty ? null : value;\n'
-        '  }',
+    '/// Shows the prompt and exposes its explicit prompt outcome.\n'
+        '  Future<PromptResult<String>> render() =>\n'
+        '      theme.textInput(label).prompt();',
   );
 
   static final selector = _ComponentKind(
     'selector',
     'Let the reader pick from known options.',
     'Choose an option',
-    '/// Shows numbered choices; text filters them and a blank line cancels.\n'
-        '  Future<String?> render() async => ClixSelector(\n'
-        '    prompt: label,\n'
-        '    options: options,\n'
-        '  ).interact();',
+    '/// Shows choices and exposes the explicit selection outcome.\n'
+        '  Future<PromptResult<T>> render() =>\n'
+        '      theme.select<T>(label, choices).prompt();',
   );
 
   static final picker = _ComponentKind(
     'picker',
     'Let the reader browse the filesystem.',
     'Choose a directory',
-    '/// Lets the reader browse for a path and returns what they chose.\n'
-        '  ///\n'
-        "  /// Returns `null` when the reader submits a blank line.\n"
-        '  Future<String?> render() async =>\n'
-        '      ClixDirectoryPicker(prompt: label).interact();',
+    '/// Lets the reader browse for a directory and exposes the prompt outcome.\n'
+        '  Future<PromptResult<String>> render() =>\n'
+        '      theme.directoryPicker(label, base: base).prompt();',
   );
 
   static final indicator = _ComponentKind(
@@ -995,16 +1015,11 @@ final class _ComponentKind {
     'Working',
     '/// Runs [work] behind a spinner and returns its result.\n'
         '  ///\n'
-        '  /// A failure is cleaned up before it is rethrown, so the reader is\n'
-        "  /// never left looking at a spinner that stopped moving.\n"
-        '  ///\n'
-        '  /// Pass `SpinnerType.line` to [spinner] for ASCII frames.\n'
-        '  Future<T> render<T>(Future<T> Function() work) =>\n'
-        '      spinner().whileRunning(work);\n'
-        '\n'
-        '  /// Creates and starts the spinner this component reports through.\n'
-        '  Spinner spinner({SpinnerType type = SpinnerType.dots}) =>\n'
-        '      Spinner(label, type: type);',
+        '  /// A failure finishes the spinner as failed before it is rethrown.\n'
+        '  Future<T> render<T>(Future<T> Function() work) async {\n'
+        '    final spinner = await theme.spinner(label).start();\n'
+        '    return spinner.run(work);\n'
+        '  }',
   );
 
   static final values = [prompt, selector, picker, indicator];
@@ -1113,7 +1128,7 @@ final class ScaffoldClassCommand extends Command {
   );
 }
 
-/// Creates a component that encapsulates one Clix-backed interaction.
+/// Creates a component that encapsulates one Trelis interaction.
 ///
 /// The component is a plain class rather than a command: it owns one question
 /// or one piece of progress, and a command awaits it.
@@ -1132,7 +1147,7 @@ final class ScaffoldComponentCommand extends GroupCommand {
   String get name => 'component';
 
   @override
-  String get shortDescription => 'Create a Clix-backed component.';
+  String get shortDescription => 'Create a Trelis component.';
 }
 
 final class _ScaffoldComponentKindCommand extends Command {
@@ -1169,32 +1184,13 @@ final class _ScaffoldComponentKindCommand extends Command {
     }
 
     final className = '${scaffoldPascalCase(name)}Component';
-    final labelDoc = kind.takesOptions
-        ? 'The question shown above the choices.'
-        : kind == _ComponentKind.indicator
-        ? 'The status shown while the work runs.'
-        : 'The question shown to the reader.';
-    final constructor = kind.takesOptions
-        ? 'const $className({\n'
-              '  required this.options,\n'
-              "  this.label = '${kind.label}',\n"
-              '});\n'
-              '\n'
-              '  /// The choices the reader picks between.\n'
-              '  final List<String> options;\n'
-              '\n'
-              '  /// $labelDoc\n'
-              '  final String label;\n'
-        : "const $className({this.label = '${kind.label}'});\n"
-              '\n'
-              '  /// $labelDoc\n'
-              '  final String label;\n';
-
+    final typeParameters = kind.takesChoices ? '<T>' : '';
+    final constructor = _generatedConstructor(className, kind);
     final source =
         "import 'package:mamba/mamba.dart';\n"
         '\n'
-        '/// Encapsulates a Clix-backed ${kind.name} behind one async `render`.\n'
-        'final class $className {\n'
+        '/// Encapsulates a Trelis ${kind.name} behind one async `render`.\n'
+        'final class $className$typeParameters {\n'
         '$constructor'
         '\n'
         '  ${kind.body}\n'
@@ -1205,5 +1201,44 @@ final class _ScaffoldComponentKindCommand extends Command {
     _sourceFormatter.formatSource(file.path);
 
     return 'Created ${kind.name} component in ${file.path}.';
+  }
+
+  String _generatedConstructor(String className, _ComponentKind kind) {
+    final labelDoc = kind.takesChoices
+        ? 'The question shown above the choices.'
+        : kind == _ComponentKind.indicator
+        ? 'The status shown while the work runs.'
+        : 'The question shown to the reader.';
+    final buffer = StringBuffer()..writeln('$className({');
+    if (kind.takesChoices) {
+      buffer.writeln('  required this.choices,');
+    }
+    buffer.writeln("  this.label = '${kind.label}',");
+    if (kind.takesBase) {
+      buffer.writeln('  this.base,');
+    }
+    buffer
+      ..writeln('  StructuralTheme? theme,')
+      ..writeln('}) : theme = theme ?? mambaTerminalTheme();')
+      ..writeln();
+    if (kind.takesChoices) {
+      buffer
+        ..writeln('  /// The choices the reader picks between.')
+        ..writeln('  final List<Choice<T>> choices;')
+        ..writeln();
+    }
+    if (kind.takesBase) {
+      buffer
+        ..writeln('  /// The directory browsing starts from.')
+        ..writeln('  final String? base;')
+        ..writeln();
+    }
+    buffer
+      ..writeln('  /// $labelDoc')
+      ..writeln('  final String label;')
+      ..writeln()
+      ..writeln('  /// The theme that creates and runs this component.')
+      ..writeln('  final StructuralTheme theme;');
+    return buffer.toString();
   }
 }

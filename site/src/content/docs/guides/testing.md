@@ -184,3 +184,26 @@ interactive terminal stdin. Fake execution never reads the real process input.
 Bounded buffering is not streaming or a backpressure API: a producer staying
 under the cap without closing can still block progress to pre-run. Text and
 JSON decoding remain strict UTF-8; raw binary data is available through `bytes`.
+
+## Test prompts and progress
+
+`fake()` detaches Mamba's delivery boundary only. It does not answer,
+intercept, or suppress Trelis prompts, spinners, or other terminal effects a
+command performs while running. The `standardInput` parameter feeds the
+selected command's pre-hook; it is not a prompt-answer mechanism.
+
+To test interactive behavior, inject the terminal boundary into the command or
+component under test:
+
+- Pass a `StructuralTheme` built with `IoRecipe.scripted`, giving the test
+  explicit input and a captured output buffer. Generated prompt, selector,
+  picker, and indicator components all accept an optional `StructuralTheme`
+  constructor parameter for exactly this purpose.
+- Or inject a narrower application-owned prompt service and substitute a fake
+  in tests, when the command only needs one or two answers.
+
+Assert on the explicit `PromptResult` outcome (`Accepted`, `Cancelled`,
+`Interrupted`, `InputEnded`, or `Unavailable`) rather than only on accepted
+values. The [prompts guide](../prompts/#testing-and-automation-boundaries)
+shows a complete scripted-theme test harness and explains why production piped
+input behaves differently from test input.

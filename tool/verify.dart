@@ -7,6 +7,10 @@ import 'dart:io';
 /// The shell-matrix jobs (driving real zsh/fish/PowerShell sessions) are
 /// CI-only; everything else runs here.
 Future<void> main() async {
+  final coverageDirectory = Directory('.dart_tool/coverage');
+  if (coverageDirectory.existsSync()) {
+    coverageDirectory.deleteSync(recursive: true);
+  }
   final steps = <_Step>[
     _Step._('dart format --set-exit-if-changed', [
       'dart',
@@ -21,6 +25,7 @@ Future<void> main() async {
       'dart',
       'test',
       '--coverage=.dart_tool/coverage',
+      '--coverage-package=^mamba\$',
     ]),
     _Step._('check_examples', ['dart', 'run', 'tool/check_examples.dart']),
     _Step._('format_coverage', [

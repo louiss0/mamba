@@ -37,21 +37,78 @@
 ///
 /// Testing results, specialized exceptions, parser and registry APIs, and direct
 /// completion converters require dedicated imports.
-/// See the README for the import map. Clix, Chalk, and YAML are
-/// intentionally re-exported; [ClixInput] names Clix's text prompt without
-/// colliding with Mamba's [Input].
+/// See the README for the import map. Trelis, Chalk, and YAML are
+/// intentionally re-exported for terminal interaction, styling, and
+/// serialization.
 ///
 /// See the [README](https://github.com/louiss0/mamba/blob/main/README.md) for
 /// input syntax, rendered help, and production and test setup guidance.
 library;
 
-import 'command.dart' show Command, Input, StringOption, ValueOf;
-import 'components.dart' show ClixInput;
+import 'command.dart' show Command, StringOption, ValueOf;
 import 'errors.dart' show MambaException;
 import 'executor.dart' show Executor;
 
 export 'package:chalkdart/chalk.dart';
-export 'package:clix/clix.dart' hide Input;
+export 'package:trelis/trelis.dart'
+    show
+        Accepted,
+        AmbiguousWidth,
+        AsciiTheme,
+        BackgroundObservation,
+        BackgroundPreference,
+        BackgroundVariant,
+        BlockTheme,
+        BoxTheme,
+        BracketTheme,
+        BranchTheme,
+        Cancelled,
+        CapabilitySupport,
+        ChevronTheme,
+        Choice,
+        ColonTheme,
+        ColorDepth,
+        ColorPreferences,
+        ColorRoleOverrides,
+        ColorTheme,
+        ColorThemes,
+        ComponentColors,
+        DoubleTheme,
+        FeedbackClock,
+        FeedbackOutcome,
+        FeedbackState,
+        FeedbackTimer,
+        FormTheme,
+        GlyphSet,
+        InputEnded,
+        InteractionPreferences,
+        Interrupted,
+        IoRecipe,
+        LedgerTheme,
+        LineTheme,
+        MinimalTheme,
+        OutputGeometry,
+        OutputProfile,
+        PlainTheme,
+        PromptMode,
+        PromptResult,
+        RailTheme,
+        ResolvedColors,
+        RoundTheme,
+        ScreenReaderObservation,
+        ScreenReaderPreference,
+        StructuralTheme,
+        TaskActivity,
+        TerminalColor,
+        TextKind,
+        ThemeFeedback,
+        ThemeLiveFeedback,
+        ThemeLiveFeedbackControl,
+        ThemeMultiSpinnerControl,
+        ThemeProgressControl,
+        ThemePrompt,
+        ThemeSpinnerControl,
+        Unavailable;
 export 'package:yaml_writer/yaml_writer.dart';
 
 // New path-related types
@@ -180,8 +237,6 @@ export 'manual_command.dart' show ManualCommand;
 export 'manual_formatter.dart'
     show GeneratedManualPage, MambaManPageFormatter, ManPageFormatter;
 export 'mdoc_formatter.dart' show MambaMdocPageFormatter;
-export 'components.dart'
-    show ClixDirectoryPicker, ClixInput, ClixSelector, ClixSpinnerWork;
 export 'context.dart'
     show
         MambaContext,
@@ -193,6 +248,7 @@ export 'context.dart'
         MambaContextInt,
         MambaContextDouble;
 export 'processed_standard_input.dart' show ProcessedStandardInput;
+export 'terminal.dart' show mambaTerminalTheme;
 export 'errors.dart' show MambaException;
 export 'executor.dart' show Executor, MambaExecutor, HelpTerminalCapabilities;
 export 'help_formatter.dart'

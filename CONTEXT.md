@@ -90,6 +90,17 @@ _Avoid_: registry map, registry object when the record-shaped snapshot is meant
 **Fake execution**:
 An invocation executed without connecting the executor's process-delivery boundary. It neither replaces nor intercepts command-owned effects, whose services and mocks remain application-owned.
 
+**Terminal prompting toolkit**:
+The dependency-owned library used by Mamba for interactive terminal questions and feedback. Trelis is the toolkit; Mamba composes and re-exports its core API but does not treat prompt answers as typed argv declarations.
+_Avoid_: prompting framework when the dependency implementation is meant
+
+**Structural theme**:
+The Trelis arrangement and visual grammar used to present a prompt or feedback component, including framing, symbols, spacing, and guidance placement. It is distinct from color choices, I/O composition, and the task's interaction rules.
+
+**Prompt outcome**:
+The explicit result state of an interactive Trelis prompt: accepted with a value, cancelled, interrupted, input-ended, or unavailable. It is terminal interaction state, not command-line parse validation or an application job result.
+_Avoid_: prompt value when cancellation, interruption, EOF, or unavailability is meant
+
 **Choice spelling**:
 The declared text representing one enum member in command-line input, help, and completion. It may differ from the member's source-code name without changing the typed value a command reads; offered spellings are exact, case-sensitive strings and must be unique within a declaration's choices.
 

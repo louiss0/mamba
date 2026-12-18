@@ -38,7 +38,6 @@ Every Dart file directly under `lib/` owns a matching test file under `test/`: `
 | --- | --- |
 | `lib/command.dart` | `test/command_test.dart` |
 | `lib/completion_command.dart` | `test/completion_command_test.dart` |
-| `lib/components.dart` | `test/components_test.dart` |
 | `lib/context.dart` | `test/context_test.dart` |
 | `lib/errors.dart` | `test/errors_test.dart` |
 | `lib/executor.dart` | `test/executor_test.dart` |
@@ -53,3 +52,4 @@ Every Dart file directly under `lib/` owns a matching test file under `test/`: `
 | `lib/prepared_flags.dart` | `test/prepared_flags_test.dart` |
 | `lib/processed_standard_input.dart` | `test/processed_standard_input_test.dart` |
 | `lib/registry.dart` | `test/registry_test.dart` |
+| `lib/terminal.dart` | `test/terminal_test.dart` |

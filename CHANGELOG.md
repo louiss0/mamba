@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+
+- Replace Clix with Trelis as the terminal prompting toolkit. Remove the Clix
+  dependency and all `ClixInput`, `ClixSelector`, `ClixDirectoryPicker`,
+  `ClixSpinnerWork`, `CliIO`, and `CliTheme` exports/adapters without
+  compatibility aliases. `package:mamba/mamba.dart` now exposes a curated Trelis
+  API: structural themes, prompt outcomes and handles, choices, I/O recipes,
+  interaction preferences, feedback controls, and color customization types.
+- Generated prompt, selector, picker, and indicator components are native
+  Trelis wrappers. Their constructors accept `StructuralTheme? theme` and use
+  `mambaTerminalTheme()` by default, so they are no longer `const`. Prompt,
+  selector, and picker `render` methods return
+  `Future<PromptResult<...>>` instead of bare or nullable values;
+  selector components accept `List<Choice<T>>` and picker components expose
+  `String? base`. Indicators use `theme.spinner(label).start()` and the
+  spinner's `run` lifecycle.
+- Project setup confirmations are private Trelis confirmations inside
+  `CreateProjectCommand`. Only `Accepted<bool>` supplies an install/Git answer;
+  cancellation, interruption, input end, and unavailability abort with
+  `MambaException`. The public install/Git prompt injection seams remain.
+- Add `mambaTerminalTheme()`: native Trelis I/O for terminal stdin, or scripted
+  linear I/O bound to piped/redirected stdin so piped answers can supply
+  sequential prompts. A direct default Trelis theme does not provide that
+  adaptation and reports `Unavailable` for noninteractive console input.
+
+See the Mamba 2 upgrade guide for migration steps.
+
 ## 1.0.1
 
 - Reject positional argument tokens written before or between explicit command

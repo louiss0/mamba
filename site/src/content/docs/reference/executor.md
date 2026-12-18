@@ -104,6 +104,11 @@ supplies `null` to the selected command's pre-hook. Default help from `fake()`
 is deterministic plain output at 80 columns; `helpPresentation` can override it
 without consulting the host terminal or environment.
 
+`fake()` does not answer, intercept, or suppress Trelis prompts or other
+terminal effects a command performs. Inject a `StructuralTheme` or an
+application-owned prompt service to test interactive behavior; see
+[testing prompts and progress](../../guides/testing/#test-prompts-and-progress).
+
 `MambaSuccessResult.output` is nullable because commands may intentionally
 produce no output. `MambaFailureResult` exposes `exitCode`, output produced
 before a post-hook failed, and one required `error`. This `MambaExecutionException`

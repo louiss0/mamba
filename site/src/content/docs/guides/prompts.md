@@ -1,111 +1,109 @@
 ---
 title: Prompts and components
-description: Use Clix, Mamba's official interactive prompting toolkit
+description: Use Trelis, Mamba's interactive terminal prompting toolkit
 sidebar:
   order: 4
 ---
 
-Clix is Mamba's official toolkit for interactive prompts and progress. Mamba
-intentionally re-exports Clix from `package:mamba/mamba.dart`; you do not need a
-separate Clix dependency or import to use these exports. Clix's text prompt is
-named `ClixInput`, leaving `Input` for Mamba's typed command-line declarations.
-Prompt answers are application-owned values, not new `ValueOf` declarations.
-Clix's exported parsing/configuration helpers are separate utilities; Mamba does
-not use them to load application configuration or parse command invocations.
+Trelis is Mamba's toolkit for interactive prompts and progress. Mamba
+re-exports its core API from `package:mamba/mamba.dart`; most applications do
+not need a separate Trelis import. Prompt answers are application-owned values,
+not new `ValueOf` declarations.
 
-Read [terminal interaction guarantees](../terminal-guarantees/) before relying
-on color policy, password input, EOF handling, or concurrent progress output.
-The adapters and injected I/O do not provide a universal nonterminal fallback
-or accessibility certification.
+Trelis components are created from a structural theme instance and return an
+explicit `PromptResult<T>`: `Accepted`, `Cancelled`, `Interrupted`,
+`InputEnded`, or `Unavailable`. Do not treat a prompt as producing only a value;
+decide how the application handles every outcome.
+
+Mamba does not certify every terminal or assistive technology; test the real
+workflow in its deployment environment before relying on color, cursor, or
+piped-input behavior.
 
 ## Text input
 
-Await `.interact()` to display a prompt and receive its answer. The optional
-positional arguments are a `CliIO` and a `CliTheme`; omitting them uses Clix's
-default console I/O and theme. Passing I/O explicitly makes a prompt testable:
+Pass a `StructuralTheme` into application prompt functions so tests and
+commands can choose the terminal boundary. `.prompt()` takes no arguments:
 
 ```dart
-import 'dart:io';
-
 import 'package:mamba/mamba.dart';
 
-Future<String> askProjectName(CliIO io) => ClixInput(
-  prompt: 'Project name',
-  defaultValue: 'my_app',
-  validator: (value) => RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(value)
-      ? null
-      : 'Use lowercase letters, numbers, and underscores; start with a letter.',
-).interact(io);
+Future<PromptResult<String>> askProjectName(StructuralTheme theme) =>
+    theme
+        .textInput(
+          'Project name',
+          initialValue: 'my_app',
+          required: true,
+          validate: (value) =>
+              RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(value)
+              ? null
+              : 'Use lowercase letters, numbers, and underscores; start with a letter.',
+        )
+        .prompt();
 ```
 
-Clix trims line input. Enter returns the configured default, or an empty string
-without a default. A validator returns `null` for accepted input or an error
-message to display before retrying. This differs from Mamba's argv strings,
-which preserve supplied whitespace unless a declaration rejects the content.
+A validator returns `null` for accepted input or an error message to display
+before retrying. `initialValue` is the answer supplied by bare Enter. These are
+Trelis prompt semantics, independent of Mamba's argv validation.
 
 ## Yes/no confirmations
 
-`Confirm` is re-exported under its original Clix name:
-
 ```dart
-Future<bool> confirmDeployment(CliIO io) => Confirm(
-  prompt: 'Deploy now?',
-  defaultValue: false,
-).interact(io);
+Future<PromptResult<bool>> confirmDeployment(StructuralTheme theme) =>
+    theme.confirm('Deploy now?', initialValue: false).prompt();
 ```
 
-In Clix 1.2, `y` and `yes` (case-insensitive, after trimming) mean yes; an empty
-line uses the configured default. Other answers mean no rather than retrying.
-Use a default of `false` for a potentially destructive action. Mamba's setup
-prompts default to install yes and Git no.
+Use `initialValue: false` for a potentially destructive action. Only
+`Accepted<bool>` supplies an answer; cancellation, interruption, EOF, and
+unavailability are separate outcomes. Mamba's own setup prompts abort project
+creation for those non-accepted outcomes.
 
-## Line-based selection and directory browsing
+## Selection and directory browsing
 
-Mamba supplies two adapters built on Clix line input. They are not native
-Clix raw-key widgets:
-
-```dart
-Future<String?> chooseEnvironment(CliIO io) => ClixSelector(
-  prompt: 'Environment',
-  options: ['development', 'staging', 'production'],
-).interact(io);
-```
-
-Enter a displayed number to select, or text to filter all original choices
-case-insensitively, then select a number. A blank or whitespace-only line
-cancels and returns `null`. An empty option list also returns `null`.
+Choices pair the typed value returned by Trelis with the label shown to the
+reader:
 
 ```dart
-Future<String?> chooseDirectory(Directory start, CliIO io) =>
-    ClixDirectoryPicker(
-      prompt: 'Project directory',
-      startDirectory: start,
-    ).interact(io);
+Future<PromptResult<String>> chooseEnvironment(StructuralTheme theme) =>
+    theme
+        .select<String>('Environment', [
+          Choice('development', 'Development'),
+          Choice('staging', 'Staging'),
+          Choice('production', 'Production'),
+        ])
+        .prompt();
 ```
 
-The picker starts at `startDirectory`, or the process's current directory when
-omitted. It offers the current directory, its parent, and sorted child
-directories. Selecting the current directory returns its absolute path; a
-blank answer returns `null`. It selects directories, not files.
+```dart
+Future<PromptResult<String>> chooseDirectory(
+  StructuralTheme theme, {
+  String? base,
+}) => theme.directoryPicker('Project directory', base: base).prompt();
+```
 
-Native Clix `Select`, `Search`, and other prompt types are also re-exported,
-but generated selectors and pickers use these line-based adapters instead.
+In automatic mode Trelis uses rich interaction when the selected output and
+input support it, and linear interaction otherwise. Linear interaction is still
+interactive and may use advertised commands such as `/cancel`; it is not a
+noninteractive mode.
 
 ## Progress
 
-Clix starts a `Spinner` when it is constructed. Mamba's `whileRunning`
-extension returns the work's result, completes on success, reports failure
-and rethrows on error, and calls `stop()` in `finally` when the work settles:
+A spinner is a live feedback handle. Start it through the theme, then use its
+`run` convenience method so success and failure finish the spinner before the
+work result or error is returned:
 
 ```dart
-Future<T> withProgress<T>(Future<T> Function() work) =>
-    Spinner('Working', type: SpinnerType.line).whileRunning(work);
+Future<T> withProgress<T>(
+  StructuralTheme theme,
+  Future<T> Function() work,
+) async {
+  final spinner = await theme.spinner('Working').start();
+  return spinner.run(work);
+}
 ```
 
-`SpinnerType.line` uses ASCII frames, not escape-free output. Independent
-spinners do not coordinate cursor or output ownership; scoped cleanup is not a
-process-termination guarantee. Keep progress output separate from
-machine-readable output in automation; a fake executor does not suppress it.
+Prefer one shared theme for prompts and feedback that appear together. Keep
+progress output separate from machine-readable output in automation; a fake
+executor does not suppress component effects.
 
 ## Scaffold reusable components
 
@@ -119,59 +117,74 @@ mamba component indicator report
 Each command writes a plain class under `lib/components/<name>.dart`, importing
 `package:mamba/mamba.dart`. Await the instance's `render()` method; components
 are not callable functions and are not automatically registered commands.
-Selectors require an `options` list. Prompt, selector, and picker components
-return `String?`, using `null` for a blank-line cancellation. The generated
-text prompt has no default or validator; add those when the application needs
-them. Indicator components expose `render<T>(Future<T> Function() work)`.
+
+Generated constructors accept an optional `StructuralTheme`. When omitted they
+use `mambaTerminalTheme()`, Mamba's adaptive default: native Trelis I/O for a
+terminal and scripted linear I/O for piped standard input. Prompt, selector,
+and picker components return `Future<PromptResult<...>>` unchanged. Selector
+components are generic and require `List<Choice<T>> choices`; picker components
+expose `String? base`. Indicator components expose
+`Future<T> render<T>(Future<T> Function() work)`.
 
 ## Testing and automation boundaries
 
-`Executor.fake()` detaches Mamba's process-delivery boundary only. It neither
-intercepts terminal interactions inside commands nor provides answers for
-Clix. Inject prompt services into commands and pass a test-owned `CliIO` to
-`.interact()` when testing the prompts themselves:
+Use `IoRecipe.scripted` to give a test-owned theme explicit input and output.
+Scripted input is still parsed as terminal input, including validation,
+commands, and EOF; it is not a supplied-answer shortcut:
 
 ```dart
+import 'dart:async';
+
 import 'package:mamba/mamba.dart';
 import 'package:test/test.dart';
 
-final class ScriptedIO implements CliIO {
-  new(List<String> answers) : _answers = List.of(answers);
-
-  final List<String> _answers;
+({StructuralTheme theme, StringBuffer output}) scriptedPromptTheme(
+  String input,
+) {
   final output = StringBuffer();
-
-  @override
-  bool get isTTY => false;
-  @override
-  String readLine() => _answers.removeAt(0);
-  @override
-  void write(String text) => output.write(text);
-  @override
-  void writeln([String text = '']) => output.writeln(text);
+  return (
+    theme: RailTheme(
+      io: IoRecipe.scripted(
+        input: Stream.value(input),
+        output: output,
+        supportsRich: false,
+      ),
+    ),
+    output: output,
+  );
 }
 
 void main() {
-  test('selector filters then chooses a displayed number', () async {
-    final io = ScriptedIO(['stag', '1']);
-    final answer = await ClixSelector(
-      prompt: 'Environment',
-      options: ['development', 'staging', 'production'],
-    ).interact(io);
-    expect(answer, 'staging');
-    expect(io.output.toString(), contains('1. staging'));
+  test('selector accepts a linear numbered answer', () async {
+    final io = scriptedPromptTheme('2\r');
+    final result = await io.theme
+        .select<String>('Environment', [
+          Choice('development', 'Development'),
+          Choice('staging', 'Staging'),
+        ])
+        .prompt();
+
+    expect(result, isA<Accepted<String>>());
+    expect((result as Accepted<String>).value, 'staging');
+  });
+
+  test('the linear cancel command reports cancellation', () async {
+    final io = scriptedPromptTheme('/cancel\r');
+    final result = await io.theme.textInput('Project name').prompt();
+    expect(result, isA<Cancelled<String>>());
   });
 }
 ```
 
-Gate application prompts when automation requires deterministic behavior.
-`mamba create` has its own EOF-checking setup I/O: closed input fails rather
-than accepting defaults. Direct Clix `ConsoleIO` turns EOF into an empty string,
-so that setup failure guarantee does not apply to arbitrary application prompts;
-inject stricter I/O if needed. Available piped lines can answer the setup
-confirmations; nonterminal input is not universally rejected. Line-based input
-is not a promise of append-only or ANSI-free output: Clix still emits styled
-prompt confirmations and cursor-up/clear-line controls, even with non-TTY I/O.
-Default help's automatic `NO_COLOR`/nonterminal policy does not apply to these
-widgets. See the [terminal guarantees guide](../terminal-guarantees/) for the
-source-checked dependency versions and password, spinner, and EOF limitations.
+`Executor.fake()` detaches Mamba's process-delivery boundary only. It neither
+intercepts terminal interactions inside commands nor supplies prompt answers.
+Inject prompt services or a `StructuralTheme` into commands and use scripted
+themes in tests.
+
+For real piped input, prefer `mambaTerminalTheme()` or generated component
+defaults rather than constructing `RailTheme()` directly. Trelis's native
+recipe reports `Unavailable` when console input is not interactive; Mamba's
+factory instead binds piped standard input to a scripted linear recipe so lines
+can answer prompts. Closed input reaches EOF and produces `InputEnded`.
+Applications that require different automation behavior should inject their own
+theme or I/O recipe explicitly.

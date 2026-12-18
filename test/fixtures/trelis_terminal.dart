@@ -6,7 +6,15 @@ import 'package:mamba/mamba.dart';
 import 'package:mamba/mamba_cli.dart';
 
 void emitResult(Object? value) =>
-    stdout.writeln('CLIX_RESULT=${jsonEncode(value)}');
+    stdout.writeln('TRELIS_RESULT=${jsonEncode(value)}');
+
+Object? promptOutcome<T>(PromptResult<T> result) => switch (result) {
+  Accepted<T>(:final value) => value,
+  Cancelled<T>() => 'cancelled',
+  Interrupted<T>() => 'interrupted',
+  InputEnded<T>() => 'input-ended',
+  Unavailable<T>(:final reason) => 'unavailable: $reason',
+};
 
 final class RecordingScaffolder implements ProjectScaffolder {
   @override
@@ -45,27 +53,31 @@ Future<void> main(List<String> arguments) async {
         exitCode = result.exitCode;
       }
     case 'input':
-      emitResult(await ClixInput(prompt: 'Clix input').interact());
-    case 'selector':
       emitResult(
-        await ClixSelector(
-          prompt: 'Clix selection',
-          options: ['Alpha', 'Alpine', 'Beta'],
-        ).interact(),
+        promptOutcome(
+          await mambaTerminalTheme().textInput('Trelis input').prompt(),
+        ),
       );
-    case 'picker':
-      emitResult(
-        await ClixDirectoryPicker(
-          prompt: 'Clix directory',
-          startDirectory: Directory(arguments[1]),
-        ).interact(),
-      );
+    case 'inputs':
+      emitResult([
+        promptOutcome(
+          await mambaTerminalTheme().textInput('First input').prompt(),
+        ),
+        promptOutcome(
+          await mambaTerminalTheme().textInput('Second input').prompt(),
+        ),
+      ]);
     case 'spinner':
-      emitResult(await Spinner('Clix spinner').whileRunning(() async => 17));
+      final spinner = await mambaTerminalTheme()
+          .spinner('Trelis spinner')
+          .start();
+      emitResult(await spinner.run(() async => 17));
     case 'spinner-error':
       try {
-        await Spinner('Clix spinner')
-            .whileRunning<int>(() async => throw StateError('work failed'));
+        final spinner = await mambaTerminalTheme()
+            .spinner('Trelis spinner')
+            .start();
+        await spinner.run<int>(() async => throw StateError('work failed'));
       } on StateError catch (error) {
         emitResult(error.message);
       }

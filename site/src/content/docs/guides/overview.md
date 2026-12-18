@@ -122,6 +122,16 @@ through the top-level accessor handle; it returns an immutable nested map.
 Register a `Variadic` to validate values after `--`. Mamba passes those values
 to `run` as `args`; they are deliberately separate from declaration value reads.
 
+## Interactive prompts
+
+Mamba re-exports Trelis, its terminal prompting toolkit, so applications can
+ask questions and report progress without a separate dependency. Components
+are created through a `StructuralTheme` and resolve to explicit
+`PromptResult<T>` outcomes rather than nullable values. The
+`mamba component` scaffold generates reusable prompt, selector, picker, and
+indicator components. Read the [prompts guide](../prompts/) for usage and
+automation boundaries.
+
 ## Testing
 
 Use the fake executor to invoke commands without writing to process streams.

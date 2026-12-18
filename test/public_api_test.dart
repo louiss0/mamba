@@ -49,11 +49,29 @@ void main() {
     mamba.PairString, mamba.OrString, mamba.SelectionString,
     mamba.SectionTitleString, mamba.EntryDescriptionString,
     mamba.CompletionCommand, mamba.CompletionFileWriter, mamba.ShellCompletion,
-    mamba.ClixInput, mamba.ClixSelector, mamba.ClixDirectoryPicker,
-    mamba.Prompt, mamba.Confirm, mamba.Spinner, mamba.SpinnerType,
+    mamba.Accepted, mamba.Cancelled, mamba.InputEnded, mamba.Interrupted,
+    mamba.Unavailable, mamba.PromptResult, mamba.Choice, mamba.PromptMode,
+    mamba.PlainTheme, mamba.RailTheme, mamba.AsciiTheme, mamba.DoubleTheme,
+    mamba.ChevronTheme, mamba.ColonTheme, mamba.BoxTheme, mamba.BracketTheme,
+    mamba.BlockTheme, mamba.BranchTheme, mamba.RoundTheme, mamba.LineTheme,
+    mamba.MinimalTheme, mamba.FormTheme, mamba.LedgerTheme,
+    mamba.StructuralTheme, mamba.ThemePrompt, mamba.ThemeFeedback,
+    mamba.ThemeLiveFeedback, mamba.ThemeLiveFeedbackControl,
+    mamba.ThemeSpinnerControl, mamba.ThemeProgressControl,
+    mamba.ThemeMultiSpinnerControl, mamba.IoRecipe, mamba.OutputProfile,
+    mamba.OutputGeometry, mamba.CapabilitySupport, mamba.ColorDepth,
+    mamba.GlyphSet, mamba.AmbiguousWidth, mamba.InteractionPreferences,
+    mamba.ScreenReaderObservation, mamba.ScreenReaderPreference,
+    mamba.ColorPreferences, mamba.ColorRoleOverrides, mamba.ComponentColors,
+    mamba.ResolvedColors, mamba.ColorTheme, mamba.ColorThemes,
+    mamba.TerminalColor, mamba.BackgroundObservation,
+    mamba.BackgroundPreference, mamba.BackgroundVariant,
+    mamba.FeedbackClock, mamba.FeedbackTimer, mamba.FeedbackOutcome,
+    mamba.FeedbackState, mamba.TaskActivity, mamba.TextKind,
     mamba.Chalk, mamba.YamlWriter,
   ];
   print(types.length);
+  print(mamba.mambaTerminalTheme);
 }
 String? optional(mamba.ValueOf reader, mamba.StringOption input) => reader(input);
 String? path(mamba.ValueOf reader, mamba.FilePathOption input) => reader(input);
@@ -64,8 +82,6 @@ List<String> defaulted(mamba.ValueOf reader,
     mamba.DefaultedRepeatableOption<String> input) => reader(input);
 Map<String, String> selected(mamba.ValueOf reader,
     mamba.SelectedOptions<String> input) => reader(input);
-Future<T> spin<T>(mamba.Spinner spinner, Future<T> Function() work) =>
-    spinner.whileRunning(work);
 final class Greet extends mamba.Command {
   new() : super(options: [label]);
   static final label = mamba.StringOption.withDefault('label', defaultValue: 'world');

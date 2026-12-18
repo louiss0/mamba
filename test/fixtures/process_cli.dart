@@ -1,6 +1,10 @@
 import 'dart:io';
 
-import 'package:mamba/mamba.dart';
+import 'package:chalkdart/chalk.dart';
+import 'package:mamba/command.dart';
+import 'package:mamba/context.dart';
+import 'package:mamba/errors.dart';
+import 'package:mamba/executor.dart';
 
 final class InputCommand extends Command with HookRunner {
   String? _input;

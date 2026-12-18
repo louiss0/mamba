@@ -27,8 +27,8 @@ CLI's syntax and the code that implements it.
 - Generate Bash, Zsh, Fish, PowerShell, and Carapace completions.
 - Scaffold Dart CLI projects, executables, commands, classes, services, and tests
   with `mamba`.
-- Build interactive prompts and progress indicators with the re-exported Clix
-  toolkit and Mamba's line-based component adapters.
+- Build interactive prompts and progress indicators with the re-exported Trelis
+  toolkit and Mamba's generated component wrappers.
 
 ## Installation
 
@@ -170,7 +170,7 @@ behavior, including `dart format` subprocesses. Run `mamba class --help` and
 ### Interactive components
 
 `mamba component <kind> <name>` writes `lib/components/<name>.dart`: a plain
-class that encapsulates one Clix-backed interaction behind one async `render`
+class that encapsulates one Trelis interaction behind one async `render`
 method. The kinds are `prompt`, `selector`, `picker`, and `indicator`:
 
 ```sh
@@ -182,44 +182,39 @@ mamba component indicator report
 
 ```dart
 final class AskComponent {
-  const AskComponent({this.label = 'Project name'});
+  AskComponent({this.label = 'Project name', StructuralTheme? theme})
+    : theme = theme ?? mambaTerminalTheme();
 
   final String label;
+  final StructuralTheme theme;
 
-  Future<String?> render() async {
-    final value = await ClixInput(prompt: label).interact();
-    return value.isEmpty ? null : value;
-  }
+  Future<PromptResult<String>> render() => theme.textInput(label).prompt();
 }
 
 // Use await AskComponent().render(); the component is not callable.
 ```
 
-Clix is Mamba's official toolkit for interactive prompts. It is intentionally
-re-exported from `package:mamba/mamba.dart`, with its text prompt named
-`ClixInput` to keep `Input` available for Mamba's typed declarations. No separate
-Clix dependency or import is needed for these exports. See the
+Trelis is Mamba's toolkit for interactive prompts. Its core API is intentionally
+re-exported from `package:mamba/mamba.dart`; most applications need no separate
+Trelis dependency or import. See the
 [prompts guide](https://mamba-docs.onrender.com/guides/prompts/) for direct
-prompts, confirmations, components, progress, and testing. Text input and
-confirmations use ordinary line input. A selector takes an `options` field: enter a number to
-choose, or text to filter before choosing a number. The directory picker uses
-the same numbered interaction to enter a child, visit the parent, or confirm the
-current directory. A blank answer cancels prompts, selectors, and pickers.
+prompts, confirmations, components, progress, and testing. Components are
+created through a `StructuralTheme` and return explicit `PromptResult<T>`
+outcomes: accepted, cancelled, interrupted, input-ended, or unavailable.
 
-`ClixSelector` and `ClixDirectoryPicker` are Mamba's line-based adapters, not
-native Clix widgets. They avoid raw-key menus; native Clix `Select` and `Search`
-remain available through the export, but are not used by the generated components.
+Generated constructors accept an optional `StructuralTheme`. When omitted they
+use `mambaTerminalTheme()`, Mamba's adaptive default: native Trelis I/O for a
+terminal and scripted linear I/O for piped standard input. Selector components
+are generic over `List<Choice<T>>`; picker components expose `String? base`.
+Prompt, selector, and picker render methods return Trelis outcomes unchanged
+rather than converting cancellation to `null`.
 
-The indicator is generic: `Future<T> render<T>(Future<T> Function() work)` awaits
-the work behind a Clix `Spinner`. Mamba's `whileRunning` extension completes on
-success, reports failure, and calls `stop()` in `finally` when the work settles.
-Clix starts a spinner when it is constructed; `SpinnerType.line` offers ASCII
-frames, not escape-free output. See
-[terminal interaction guarantees](https://mamba-docs.onrender.com/guides/terminal-guarantees/)
-for the source-checked Clix/Chalk versions, password and EOF limitations, and
-independent-spinner coordination limits. Line input and injected I/O do not
-promise append-only output, a nonterminal fallback, or accessibility
-certification; automatic help presentation does not wrap these widgets.
+The indicator is generic: `Future<T> render<T>(Future<T> Function() work)`
+starts a Trelis spinner and uses its `run` lifecycle, so success and failure
+finish feedback before the work result or error is returned. See the
+[prompts guide](https://mamba-docs.onrender.com/guides/prompts/) for
+piped-input behavior and automation boundaries. Automatic help presentation
+does not wrap these widgets.
 
 ## Quick start
 
@@ -719,7 +714,7 @@ color/80 without process detection. Grammar fragments and long single tokens
 are kept intact even when wider than the requested prose width.
 
 Custom formatters remain authoritative and can delegate to a formatter with
-explicit settings. These settings do not change Clix widgets, Chalk global
+explicit settings. These settings do not change Trelis components, Chalk global
 state, command output, or diagnostics. See the
 [help formatter guide](https://mamba-docs.onrender.com/guides/help-formatter/)
 for capability injection, authored structure, and plain fragment helpers.
@@ -840,9 +835,10 @@ It uses explicit export lists for ordinary application authoring:
 - `MambaPreparedFlags`, `MambaPreparedOptions`, `MambaEnumValue`, and the built-in completion command;
 - `HelpFormatter`, `MambaHelpFormatter`, `HelpPresentation`, `HelpTerminalCapabilities`,
   their plain/color fragments, and `MambaColors`;
-- `ClixInput`, `ClixSelector`, `ClixDirectoryPicker`, and `ClixSpinnerWork`;
-- intentional Clix (excluding its colliding `Input` name), Chalk, and YAML
-  convenience exports.
+- `mambaTerminalTheme` plus curated Trelis structural themes, prompt outcomes,
+  choices, I/O recipes, interaction preferences, feedback controls, and color
+  customization types;
+- intentional Chalk and YAML convenience exports.
 
 Optional and advanced features require dedicated imports, in addition to the
 main entry point when command authoring types are needed:

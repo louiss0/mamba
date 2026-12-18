@@ -2946,7 +2946,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
   });
 
   test(
-    'scaffolding component creates a prompt that awaits Clix line input',
+    'scaffolding component creates a prompt that returns a Trelis outcome',
     () async {
       final directory = tempDirectory();
       final result = await Executor('tool', 'Tool.', '1.0.0', [
@@ -2958,8 +2958,8 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         File('${directory.path}/lib/components/ask.dart').readAsStringSync(),
         allOf(
           contains('final class AskComponent'),
-          contains('Future<String?> render() async'),
-          contains('ClixInput(prompt: label).interact()'),
+          contains('Future<PromptResult<String>> render()'),
+          contains('theme.textInput(label).prompt()'),
         ),
       );
     },
@@ -2976,9 +2976,9 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       expect(
         File('${directory.path}/lib/components/choose.dart').readAsStringSync(),
         allOf(
-          contains('required this.options'),
-          contains('Future<String?> render() async'),
-          contains('ClixSelector('),
+          contains('required this.choices'),
+          contains('Future<PromptResult<T>> render()'),
+          contains('theme.select<T>(label, choices).prompt()'),
         ),
       );
     },
@@ -2996,8 +2996,8 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       expect(
         File('${directory.path}/lib/components/target.dart').readAsStringSync(),
         allOf(
-          contains('Future<String?> render() async'),
-          contains('ClixDirectoryPicker(prompt: label).interact()'),
+          contains('Future<PromptResult<String>> render()'),
+          contains('theme.directoryPicker(label, base: base).prompt()'),
         ),
       );
     },
@@ -3016,8 +3016,8 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         File('${directory.path}/lib/components/report.dart').readAsStringSync(),
         allOf(
           contains('Future<T> render<T>(Future<T> Function() work)'),
-          contains('Spinner(label, type: type)'),
-          contains('spinner().whileRunning(work)'),
+          contains('theme.spinner(label).start()'),
+          contains('spinner.run(work)'),
         ),
       );
     },

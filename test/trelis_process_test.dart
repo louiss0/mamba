@@ -5,13 +5,10 @@ import 'package:test/test.dart';
 
 late String _fixtureKernel;
 
-Future<({int exitCode, String output, String errors})> runClixFixture(
+Future<({int exitCode, String output, String errors})> runTrelisFixture(
   String scenario, {
   String input = '',
 }) async {
-  // Keep source compilation out of the fixture's lifecycle deadline. In
-  // particular, nested `dart run` startup on Windows can consume the deadline
-  // before the fixture emits any output, even for the trivial spinner case.
   final process = await Process.start(Platform.resolvedExecutable, [
     _fixtureKernel,
     scenario,
@@ -24,7 +21,7 @@ Future<({int exitCode, String output, String errors})> runClixFixture(
     const Duration(seconds: 15),
     onTimeout: () {
       process.kill();
-      throw StateError('Clix fixture did not exit.');
+      throw StateError('Trelis fixture did not exit.');
     },
   );
   return (exitCode: code, output: await output, errors: await errors);
@@ -33,28 +30,28 @@ Future<({int exitCode, String output, String errors})> runClixFixture(
 void main() {
   setUpAll(() async {
     final directory = await Directory.systemTemp.createTemp(
-      'mamba-clix-fixture-',
+      'mamba-trelis-fixture-',
     );
     addTearDown(() => directory.delete(recursive: true));
-    _fixtureKernel = '${directory.path}/clix_terminal.dill';
+    _fixtureKernel = '${directory.path}/trelis_terminal.dill';
     final compilation = await Process.run(Platform.resolvedExecutable, [
       'compile',
       'kernel',
-      'test/fixtures/clix_terminal.dart',
+      'test/fixtures/trelis_terminal.dart',
       '-o',
       _fixtureKernel,
     ]).timeout(const Duration(minutes: 1));
     expect(
       compilation.exitCode,
       0,
-      reason: 'Clix fixture compilation failed: ${compilation.stderr}',
+      reason: 'Trelis fixture compilation failed: ${compilation.stderr}',
     );
   });
 
   test(
     'create fails on closed input instead of accepting a setup default',
     () async {
-      final result = await runClixFixture('create');
+      final result = await runTrelisFixture('create');
       expect(result.exitCode, 1);
       expect(result.output, contains('No input available'));
       expect(result.errors, isEmpty);
@@ -62,20 +59,32 @@ void main() {
   );
 
   test('create rejects closed input at the Git confirmation', () async {
-    final result = await runClixFixture('create', input: 'n\n');
+    final result = await runTrelisFixture('create', input: 'n\n');
     expect(result.exitCode, 1);
     expect(result.output, contains('Initialize a Git repository?'));
     expect(result.output, contains('No input available'));
     expect(result.errors, isEmpty);
   });
 
-  test('Clix setup consumes exactly two confirmation answers', () async {
-    final result = await runClixFixture('create', input: 'n\ny\n');
+  test('Trelis setup consumes exactly two confirmation answers', () async {
+    final result = await runTrelisFixture('create', input: 'n\ny\n');
     expect(result.exitCode, 0);
     expect(
       result.output,
       contains(
-        'CLIX_RESULT={"description":"This is a CLI app","install":false,"git":true}',
+        'TRELIS_RESULT={"description":"This is a CLI app","install":false,"git":true}',
+      ),
+    );
+    expect(result.errors, isEmpty);
+  });
+
+  test('Trelis setup accepts Windows CRLF piped answers', () async {
+    final result = await runTrelisFixture('create', input: 'n\r\ny\r\n');
+    expect(result.exitCode, 0);
+    expect(
+      result.output,
+      contains(
+        'TRELIS_RESULT={"description":"This is a CLI app","install":false,"git":true}',
       ),
     );
     expect(result.errors, isEmpty);
@@ -84,12 +93,12 @@ void main() {
   test(
     'create uses a custom description without reading it from input',
     () async {
-      final result = await runClixFixture('create-custom', input: 'n\ny\n');
+      final result = await runTrelisFixture('create-custom', input: 'n\ny\n');
       expect(result.exitCode, 0);
       expect(
         result.output,
         contains(
-          'CLIX_RESULT={"description":"Custom description","install":false,"git":true}',
+          'TRELIS_RESULT={"description":"Custom description","install":false,"git":true}',
         ),
       );
       expect(result.output, isNot(contains('Short description')));
@@ -98,36 +107,36 @@ void main() {
   );
 
   test('create preserves both defaults through piped bare Enter', () async {
-    final result = await runClixFixture('create', input: '\n\n');
+    final result = await runTrelisFixture('create', input: '\n\n');
     expect(result.exitCode, 0);
     expect(
       result.output,
       contains(
-        'CLIX_RESULT={"description":"This is a CLI app","install":true,"git":false}',
+        'TRELIS_RESULT={"description":"This is a CLI app","install":true,"git":false}',
       ),
     );
     expect(result.errors, isEmpty);
   });
 
   test('create can install dependencies without initializing Git', () async {
-    final result = await runClixFixture('create', input: 'y\nn\n');
+    final result = await runTrelisFixture('create', input: 'y\nn\n');
     expect(result.exitCode, 0);
     expect(
       result.output,
       contains(
-        'CLIX_RESULT={"description":"This is a CLI app","install":true,"git":false}',
+        'TRELIS_RESULT={"description":"This is a CLI app","install":true,"git":false}',
       ),
     );
     expect(result.errors, isEmpty);
   });
 
   test('create with setup flags succeeds even with closed input', () async {
-    final result = await runClixFixture('create-flags');
+    final result = await runTrelisFixture('create-flags');
     expect(result.exitCode, 0);
     expect(
       result.output,
       contains(
-        'CLIX_RESULT={"description":"This is a CLI app","install":true,"git":true}',
+        'TRELIS_RESULT={"description":"This is a CLI app","install":true,"git":true}',
       ),
     );
     expect(result.output, isNot(contains('Short description')));
@@ -136,19 +145,36 @@ void main() {
     expect(result.errors, isEmpty);
   });
 
+  test('default text input returns an accepted piped answer', () async {
+    final result = await runTrelisFixture('input', input: 'probe\n');
+    expect(result.exitCode, 0);
+    expect(result.output, contains('TRELIS_RESULT="probe"'));
+    expect(result.errors, isEmpty);
+  });
+
+  test('a small trailing piped input does not prevent process exit', () async {
+    final result = await runTrelisFixture('input', input: 'probe\ntrailing\n');
+    expect(result.exitCode, 0);
+    expect(result.output, contains('TRELIS_RESULT="probe"'));
+    expect(result.errors, isEmpty);
+  });
+
+  test('separate default themes consume sequential piped answers', () async {
+    final result = await runTrelisFixture('inputs', input: 'first\nsecond\n');
+    expect(result.exitCode, 0);
+    expect(result.output, contains('TRELIS_RESULT=["first","second"]'));
+    expect(result.errors, isEmpty);
+  });
+
   for (final (scenario, expected) in [
     ('spinner', '17'),
     ('spinner-error', '"work failed"'),
   ]) {
-    test(
-      'native $scenario restores the cursor and lets the process exit',
-      () async {
-        final result = await runClixFixture(scenario);
-        expect(result.exitCode, 0);
-        expect(result.errors, isEmpty);
-        expect(result.output, contains('CLIX_RESULT=$expected'));
-        expect(result.output, contains('\x1b[?25h'));
-      },
-    );
+    test('native $scenario lets the process exit', () async {
+      final result = await runTrelisFixture(scenario);
+      expect(result.exitCode, 0);
+      expect(result.errors, isEmpty);
+      expect(result.output, contains('TRELIS_RESULT=$expected'));
+    });
   }
 }

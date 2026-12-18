@@ -4,31 +4,78 @@ import 'package:mamba/mamba.dart';
 import 'package:test/test.dart';
 
 import 'prompts.dart';
-import 'prompts_test.dart' show ScriptedIO;
+import 'prompts_test.dart' show scriptedPromptTheme;
+
+T accepted<T>(PromptResult<T> result) => switch (result) {
+  Accepted<T>(:final value) => value,
+  _ => throw StateError('Expected an accepted prompt result, got $result.'),
+};
 
 void main() {
-  test('text uses Enter defaults and trims supplied values', () async {
-    expect(await askProjectName(ScriptedIO([''])), 'my_app');
-    expect(await askProjectName(ScriptedIO(['  hello_app  '])), 'hello_app');
+  test('text uses Enter initial values', () async {
+    final io = scriptedPromptTheme('\r');
+    expect(accepted(await askProjectName(io.theme)), 'my_app');
   });
+
   test('invalid text retries until the validator accepts', () async {
-    final io = ScriptedIO(['Invalid', 'valid_app']);
-    expect(await askProjectName(io), 'valid_app');
+    final clearInitial = List.filled('my_app'.length, '\x7f').join();
+    final clearInvalid = List.filled('Invalid'.length, '\x7f').join();
+    final io = scriptedPromptTheme(
+      '$clearInitial'
+      'Invalid\r'
+      '$clearInvalid'
+      'valid_app\r',
+    );
+    expect(accepted(await askProjectName(io.theme)), 'valid_app');
     expect(io.output.toString(), contains('Use lowercase letters'));
   });
-  test('confirmation uses its default and accepts explicit yes', () async {
-    expect(await confirmDeployment(ScriptedIO([''])), isFalse);
-    expect(await confirmDeployment(ScriptedIO([' YES '])), isTrue);
-    expect(await confirmDeployment(ScriptedIO(['maybe'])), isFalse);
+
+  test('confirmation uses its initial value and accepts explicit yes', () async {
+    expect(
+      accepted(await confirmDeployment(scriptedPromptTheme('\r').theme)),
+      isFalse,
+    );
+    expect(
+      accepted(await confirmDeployment(scriptedPromptTheme('y\r').theme)),
+      isTrue,
+    );
   });
-  test('line selector cancellation and empty choices return null', () async {
-    expect(await chooseEnvironment(ScriptedIO(['  '])), isNull);
-    expect(await ClixSelector(prompt: 'Empty', options: []).interact(ScriptedIO([])), isNull);
+
+  test('selector returns the typed choice value or cancellation', () async {
+    expect(
+      accepted(await chooseEnvironment(scriptedPromptTheme('2\r').theme)),
+      'staging',
+    );
+    expect(
+      await chooseEnvironment(scriptedPromptTheme('/cancel\r').theme),
+      isA<Cancelled<String>>(),
+    );
   });
-  test('picker selects an absolute directory or cancels', () async {
+
+  test('picker selects an absolute directory or reports cancellation', () async {
     final root = Directory.systemTemp.createTempSync('mamba-doc-picker-');
     addTearDown(() => root.deleteSync(recursive: true));
-    expect(await chooseDirectory(root, ScriptedIO(['1'])), root.absolute.path);
-    expect(await chooseDirectory(root, ScriptedIO([''])), isNull);
+    final selected = accepted(
+      await chooseDirectory(
+        scriptedPromptTheme('/select\r\r').theme,
+        base: root.path,
+      ),
+    );
+    expect(
+      Directory(selected).resolveSymbolicLinksSync(),
+      root.resolveSymbolicLinksSync(),
+    );
+    expect(
+      await chooseDirectory(
+        scriptedPromptTheme('/cancel\r').theme,
+        base: root.path,
+      ),
+      isA<Cancelled<String>>(),
+    );
+  });
+
+  test('spinner work returns its value', () async {
+    final io = scriptedPromptTheme('');
+    expect(await withProgress(io.theme, () async => 17), 17);
   });
 }

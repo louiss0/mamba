@@ -1,4 +1,5 @@
-import 'package:mamba/mamba.dart';
+import 'package:mamba/executor.dart';
+import 'package:mamba/manual_command.dart';
 
 Future<void> main(List<String> args) => Executor(
   'probe',

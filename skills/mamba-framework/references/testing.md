@@ -62,7 +62,11 @@ Fake execution does not intercept application-owned file/network calls,
 prompts, or progress. Inject those services through command constructors or
 callbacks, then assert the calls and returned result. `standardInput` only
 supplies the selected command pre-hook's buffered input; it is not a terminal
-prompt-answer mechanism.
+prompt-answer mechanism. For Trelis prompting, inject a `StructuralTheme`
+built with `IoRecipe.scripted`—generated components already accept one—or a
+narrower application-owned prompt service, and assert the explicit
+`PromptResult` outcome rather than only accepted values. See
+[Prompt components](prompt-components.md) for the scripted-theme harness.
 
 ## Assert the result contract
 

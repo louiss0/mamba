@@ -1,6 +1,6 @@
 ---
 title: Upgrade to Mamba 2
-description: Migrate executor-owned completion and manual-generation integrations
+description: Migrate executor-owned integrations and Trelis terminal prompting
 ---
 
 Mamba 2 makes completion and manual generation executor-owned integrations.
@@ -63,6 +63,67 @@ commands should be final:
 Use `base` only when the class is itself intended for further inheritance.
 Interface-only test doubles can no longer implement `Command`; use a small real
 subclass or exercise behavior through `Executor.fake()`.
+
+## Replace Clix prompting with Trelis
+
+Mamba 2 removes Clix entirely. The dependency, `ClixInput`, `ClixSelector`,
+`ClixDirectoryPicker`, `ClixSpinnerWork`, `CliIO`/`CliTheme` injection, and the
+old line-based adapter types have no compatibility aliases. Trelis is the
+terminal prompting toolkit, and Mamba re-exports its curated core API.
+
+Components are created through a `StructuralTheme`; interactive handles use
+`.prompt()` with no runtime arguments and return `PromptResult<T>` instead of a
+bare value or `null` cancellation sentinel:
+
+```diff
+-final answer = await ClixInput(prompt: 'Project name').interact();
++final result = await theme.textInput('Project name').prompt();
++if (result case Accepted<String>(:final value)) {
++  // Use value.
++}
+```
+
+Handle all five outcomes that matter to the application: `Accepted`,
+`Cancelled`, `Interrupted`, `InputEnded`, and `Unavailable`.
+
+Common replacements are:
+
+| Mamba 1 / Clix | Mamba 2 / Trelis |
+| --- | --- |
+| `ClixInput(...).interact(io)` | `theme.textInput(...).prompt()` |
+| `Confirm(...).interact(io)` | `theme.confirm(...).prompt()` |
+| `ClixSelector(options: strings)` | `theme.select<T>(label, List<Choice<T>>)` |
+| `ClixDirectoryPicker(...)` | `theme.directoryPicker(label, base: base)` |
+| `Spinner(...).whileRunning(work)` | `(await theme.spinner(label).start()).run(work)` |
+| injected `CliIO`/`CliTheme` | injected `StructuralTheme`, commonly using `IoRecipe.scripted` in tests |
+
+Trelis automatic interaction may use rich presentation when supported. Linear
+interaction is still interactive and uses commands such as `/cancel`; it is not
+the old numbered line-input adapter contract.
+
+## Update generated components
+
+Regenerate prompt, selector, picker, and indicator components or update them by
+hand. Generated constructors now accept `StructuralTheme? theme` and default to
+`mambaTerminalTheme()`; because that default theme is constructed when omitted,
+the generated constructors are no longer `const`. Prompt, selector, and picker
+render methods return
+`Future<PromptResult<...>>`; they no longer return `String?` or convert blank
+answers to cancellation. Selectors are generic and accept
+`List<Choice<T>> choices`; pickers expose `String? base`.
+
+`mambaTerminalTheme()` preserves piped-answer automation: it selects native
+Trelis I/O for terminal stdin and scripted linear I/O for piped or redirected
+stdin. A direct default `RailTheme()` does not provide that adaptation and can
+report `Unavailable` for noninteractive console input.
+
+## Review setup prompt doubles
+
+`mamba create` still accepts `InstallPrompt` and `GitPrompt` test/application
+seams, but its default implementations are private Trelis confirmations. Only
+`Accepted<bool>` supplies an answer. Cancellation, interruption, EOF, and
+unavailability abort project creation with `MambaException`. Blank answers keep
+the previous defaults: install yes, Git no.
 
 ## Review integration customization
 

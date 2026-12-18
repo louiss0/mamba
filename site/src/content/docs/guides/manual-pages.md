@@ -162,6 +162,98 @@ the scope where they are declared. See the
 [manual documentation reference](/reference/manual-documentation/) for the
 complete declaration vocabulary.
 
+## Advanced: write a custom formatter
+
+Implement `ManPageFormatter` when neither bundled macro language fits — for
+example to emit HTML, Markdown, or a vendor-specific manual format. The
+contract is one pure method: consume the registry integration snapshot and
+return every page without touching the filesystem. Root selection, collision
+preflight, and writing remain `ManualCommand`'s responsibility.
+
+```dart
+import 'package:mamba/errors.dart';
+import 'package:mamba/mamba.dart';
+import 'package:mamba/registry.dart';
+
+/// Emits one minimal `man(7)` page for the application and every command.
+final class CompactManualFormatter implements ManPageFormatter {
+  const new();
+
+  @override
+  List<GeneratedManualPage> format(RegistryRecord registry) {
+    final pages = [
+      _page([registry.name], registry.shortDescription),
+      ..._commandPages(registry.commands ?? const [], [registry.name]),
+    ];
+    final paths = <String>{};
+    for (final page in pages) {
+      if (!paths.add(page.path)) {
+        throw MambaRegistryError(
+          'Manual page ${page.path} is generated more than once.',
+        );
+      }
+    }
+    return pages;
+  }
+
+  Iterable<GeneratedManualPage> _commandPages(
+    List<RegistryCommand> commands,
+    List<String> path,
+  ) sync* {
+    for (final command in commands) {
+      final commandPath = [...path, command.name];
+      yield _page(commandPath, command.shortDescription);
+      yield* _commandPages(command.commands ?? const [], commandPath);
+    }
+  }
+
+  GeneratedManualPage _page(List<String> path, String summary) {
+    final name = path.join('-');
+    return GeneratedManualPage(
+      'man1/$name.1',
+      '.TH ${name.toUpperCase()} 1\n'
+      '.SH NAME\n'
+      '$name \\- $summary\n',
+    );
+  }
+}
+```
+
+The registry record is a snapshot of the validated command surface, not live
+declaration handles. `package:mamba/registry.dart` defines its shape;
+`package:mamba/mamba.dart` exports the formatter contract itself. The rules
+that make a formatter well-behaved inside the integration:
+
+- **Page paths are manual-root-relative** and include their section folder,
+  such as `man1/my-cli-cache-clear.1`. Command hierarchy is encoded with
+  hyphens because the tree is flat within each section folder.
+- **Paths must be unique.** Detect duplicates and fail before returning them;
+  the integration treats collisions with existing files as errors, so a
+  formatter that emits duplicates makes every run fail.
+- **Generation is deterministic and pure.** Do not read the environment,
+  clock, or filesystem inside `format`. Pass publication metadata such as
+  dates through the formatter's constructor, as the bundled formatters do.
+- **Obtain records through `CommandRegistry.toRecord()`** rather than
+  constructing record values by hand. Consumers assume valid spellings,
+  constraints, and paths.
+
+This minimal example uses identity and summaries only. A production formatter
+can consume the full surface — input contracts, exit statuses, examples,
+authored non-command pages, propagated environment-variable and file
+documentation — inventoried field by field in the
+[manual generation reference](/reference/manual-generation/#registry-data-consumed-by-manual-generation).
+Because `format` is pure, tests need no filesystem: build a `CommandRegistry`
+from representative commands, call `toRecord()`, format it, and assert exact
+paths and contents.
+
+Supply the formatter through the integration as usual:
+
+```dart
+final customManual = ManualCommand.preset(
+  formatter: const CompactManualFormatter(),
+);
+```
+
 ## Advanced: customize the integration
 
 `ManualCommand` is a `base` class. Subclass it when metadata or behavior must
