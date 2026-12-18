@@ -7,16 +7,6 @@ import 'package:test/test.dart';
 
 import 'fixtures.dart';
 
-final class _TwoSectionFormatter implements ManPageFormatter {
-  const new();
-
-  @override
-  List<GeneratedManualPage> format(registry) => const [
-    GeneratedManualPage('man1/probe.1', '.TH PROBE 1\n'),
-    GeneratedManualPage('man5/probe-format.5', '.TH PROBE-FORMAT 5\n'),
-  ];
-}
-
 void main() {
   group('ManualCommand', () {
     test('writes the manual tree below an explicit output root', () async {
@@ -38,6 +28,127 @@ void main() {
         File('${directory.path}/man1/probe-manual.1').readAsStringSync(),
         contains('.TH PROBE-MANUAL 1'),
       );
+    });
+
+    test(
+      'selects the manual page format from the host operating system',
+      () async {
+        final directory = tempDirectory('mamba_manual_os_format_');
+        final result = await Executor(
+          'probe',
+          'Probe tool.',
+          '1.0.0',
+          [],
+          manualCommand: ManualCommand.preset(),
+        ).fake().execute(['manual', '--output-root', directory.path]);
+
+        expect(result, isA<MambaSuccessResult>());
+        final page = File('${directory.path}/man1/probe.1').readAsStringSync();
+        if (Platform.isMacOS) {
+          expect(page, contains('.Dt PROBE 1'));
+        } else {
+          expect(page, contains('.TH PROBE 1'));
+        }
+      },
+    );
+
+    test('writes mdoc pages when the format option selects mdoc', () async {
+      final directory = tempDirectory('mamba_manual_mdoc_');
+      final result =
+          await Executor(
+            'probe',
+            'Probe tool.',
+            '1.0.0',
+            [],
+            manualCommand: ManualCommand.preset(),
+          ).fake().execute([
+            'manual',
+            '--output-root',
+            directory.path,
+            '--format',
+            'mdoc',
+          ]);
+
+      expect(result, isA<MambaSuccessResult>());
+      final page = File('${directory.path}/man1/probe.1').readAsStringSync();
+      expect(page, contains('.Dt PROBE 1'));
+      expect(page, isNot(contains('.TH PROBE 1')));
+    });
+
+    test('writes man pages when the format option selects man', () async {
+      final directory = tempDirectory('mamba_manual_man_');
+      final result =
+          await Executor(
+            'probe',
+            'Probe tool.',
+            '1.0.0',
+            [],
+            manualCommand: ManualCommand.preset(),
+          ).fake().execute([
+            'manual',
+            '--output-root',
+            directory.path,
+            '--format',
+            'man',
+          ]);
+
+      expect(result, isA<MambaSuccessResult>());
+      final page = File('${directory.path}/man1/probe.1').readAsStringSync();
+      expect(page, contains('.TH PROBE 1'));
+    });
+
+    test('renders publication metadata in man page headers', () async {
+      final directory = tempDirectory('mamba_manual_metadata_');
+      final result =
+          await Executor(
+            'probe',
+            'Probe tool.',
+            '1.0.0',
+            [],
+            manualCommand: ManualCommand.preset(
+              date: '2026-12-18',
+              source: 'probe 1.0.0',
+              manualTitle: 'Probe User Manual',
+            ),
+          ).fake().execute([
+            'manual',
+            '--output-root',
+            directory.path,
+            '--format',
+            'man',
+          ]);
+
+      expect(result, isA<MambaSuccessResult>());
+      expect(
+        File('${directory.path}/man1/probe.1').readAsStringSync(),
+        contains('.TH PROBE 1 "2026-12-18" "probe 1.0.0" "Probe User Manual"'),
+      );
+    });
+
+    test('renders publication metadata in mdoc page headers', () async {
+      final directory = tempDirectory('mamba_manual_mdoc_metadata_');
+      final result =
+          await Executor(
+            'probe',
+            'Probe tool.',
+            '1.0.0',
+            [],
+            manualCommand: ManualCommand.preset(
+              date: '2026-12-18',
+              source: 'probe 1.0.0',
+            ),
+          ).fake().execute([
+            'manual',
+            '--output-root',
+            directory.path,
+            '--format',
+            'mdoc',
+          ]);
+
+      expect(result, isA<MambaSuccessResult>());
+      final page = File('${directory.path}/man1/probe.1').readAsStringSync();
+      expect(page, contains('.Dd 2026-12-18'));
+      expect(page, contains('.Os probe 1.0.0'));
     });
 
     test(
@@ -422,7 +533,14 @@ void main() {
         'Probe tool.',
         '1.0.0',
         [],
-        manualCommand: ManualCommand(formatter: const _TwoSectionFormatter()),
+        manualCommand: ManualCommand.preset(),
+        authoredPages: const [
+          AuthoredManualPage(
+            name: 'probe-format',
+            section: ManualSection.fileFormats,
+            shortDescription: 'Probe file format.',
+          ),
+        ],
       ).fake().execute(['manual', '--output-root', directory.path]);
 
       expect(result, isA<MambaFailureResult>());

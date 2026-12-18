@@ -8,6 +8,15 @@ import 'package:mamba/src/manual_input_contracts.dart';
 import 'package:mamba/src/manual_relationships.dart';
 import 'package:mamba/src/registry_inputs.dart';
 
+/// The manual page formats mamba can generate.
+enum ManualPageFormat {
+  /// Traditional `man(7)` pages rendered by groff and mandoc.
+  man,
+
+  /// Semantic `mdoc(7)` pages rendered natively by mandoc.
+  mdoc,
+}
+
 /// One generated manual page and its manual-tree-relative path.
 final class GeneratedManualPage {
   const new(this.path, this.contents);

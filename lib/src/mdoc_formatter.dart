@@ -1,6 +1,6 @@
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
-import 'package:mamba/manual_formatter.dart';
+import 'package:mamba/src/manual_formatter.dart';
 import 'package:mamba/parser.dart';
 import 'package:mamba/registry.dart';
 import 'package:mamba/src/alias_labels.dart';

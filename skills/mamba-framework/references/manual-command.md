@@ -43,18 +43,22 @@ my-cli manual --output-root ./dist/man --force
 Omit `--output-root` only when operating-system default probing is desired.
 Prefer explicit roots in tests, packaging, and repeatable build scripts.
 
-## Choose a formatter
+## Select the page format
 
-The default formatter emits traditional `man(7)` source. Choose
-`MambaMdocPageFormatter` for semantic `mdoc(7)` source:
+Mamba owns manual-page formatting: macOS generates semantic `mdoc(7)` source
+and every other platform generates traditional `man(7)` source. End users can
+override the selection per invocation with `--format man` or `--format mdoc`.
+Publication metadata is supplied through the constructor:
 
 ```dart
 final manual = ManualCommand.preset(
-  formatter: const MambaMdocPageFormatter(source: 'my-cli 1.0.0'),
+  date: '2026-01-31',
+  source: 'my-cli 1.0.0',
+  manualTitle: 'My CLI User Manual',
 );
 ```
 
-Supply the configured object through `manualCommand` as usual. Both formatters
+Supply the configured object through `manualCommand` as usual. Both formats
 use the same validated registry record and manual-tree layout.
 
 ## Author documentation metadata

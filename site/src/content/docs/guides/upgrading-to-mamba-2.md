@@ -135,6 +135,28 @@ commands.
 A subclass may select a different integration name. Natural root collision
 validation then uses that selected name.
 
+## Replace custom manual formatters
+
+The public manual-formatter API is removed. `ManPageFormatter`,
+`MambaManPageFormatter`, `MambaMdocPageFormatter`, `GeneratedManualPage`, and
+the `formatter` constructor parameters no longer exist; mamba owns manual-page
+formatting end to end. The generated `manual` command selects `mdoc` on macOS
+and `man` on every other platform, and end users override the selection per
+invocation with `--format man` or `--format mdoc`.
+
+Publication metadata moves to the `ManualCommand` constructor:
+
+```diff
+-ManualCommand.preset(
+-  formatter: const MambaMdocPageFormatter(source: 'my-cli 1.0.0'),
+-)
++ManualCommand.preset(source: 'my-cli 1.0.0')
+```
+
+Applications that implemented `ManPageFormatter` for a different output
+language should generate that output from their own registry snapshot instead;
+`CommandRegistry.toRecord()` remains public.
+
 ## Review default command paths
 
 The root `defaultCommandPath` may select integration command paths. Group

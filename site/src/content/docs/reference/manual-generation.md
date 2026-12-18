@@ -1,6 +1,6 @@
 ---
 title: Manual generation
-description: Reference for manual-generation integrations, manual trees, formatters, and filesystem behavior
+description: Reference for manual-generation integrations, manual trees, formats, and filesystem behavior
 ---
 
 Manual generation produces manual pages from a registry record. The
@@ -69,49 +69,46 @@ reference, or additional section.
 Authored pages describe non-command topics such as configuration formats or
 overview documentation. Duplicate generated page paths are registry errors.
 
-## Formatter API
+## Format selection
 
-`ManPageFormatter` is the public formatting contract:
+Mamba owns manual-page formatting. Applications cannot supply their own
+formatters; the integration chooses between two built-in macro languages:
 
-```dart
-abstract class ManPageFormatter {
-  List<GeneratedManualPage> format(RegistryRecord registry);
-}
-```
-
-`format` is pure generation: it returns pages without touching the filesystem.
-Each `GeneratedManualPage` contains:
-
-| Field | Meaning |
-| --- | --- |
-| `path` | Portable forward-slash path below the manual root, such as `man1/my-cli.1`. |
-| `contents` | Complete manual-page source text. |
-
-Mamba exports two implementations from the main application library:
-
-| Formatter | Macro language | Publication metadata |
+| Format | Macro language | Rendered by |
 | --- | --- | --- |
-| `MambaManPageFormatter` | Traditional `man(7)` | Optional `date`, `source`, and `manualTitle` rendered in `.TH`. |
-| `MambaMdocPageFormatter` | Semantic `mdoc(7)` | Optional `date` rendered by `.Dd` and `source` rendered by `.Os`. |
+| `man` | Traditional `man(7)` | groff, mandoc, and man-db everywhere |
+| `mdoc` | Semantic `mdoc(7)` | mandoc natively (the macOS and BSD system viewer) |
+
+When `--format` is omitted, the format is selected from the host operating
+system: macOS generates `mdoc`, and every other platform generates
+`man(7)`, the only format with reliable renderer coverage on Linux and
+Windows. An end user can override the selection per invocation:
+
+```console
+$ my-cli manual --format mdoc
+```
+
+### Publication metadata
+
+Generated page headers carry optional publication metadata supplied through the
+`ManualCommand` constructor:
+
+| Parameter | Rendered as |
+| --- | --- |
+| `date` | The revision date in `.TH` (`man`) or `.Dd` (`mdoc`), conventionally ISO `YYYY-MM-DD`. |
+| `source` | The source or package version in `.TH` (`man`) or `.Os` (`mdoc`). |
+| `manualTitle` | The manual title in `.TH` (`man` only; ignored for `mdoc`). |
 
 ```dart
-final traditional = ManualCommand.preset(
-  formatter: const MambaManPageFormatter(
-    date: '2026-01-31',
-    manualTitle: 'My CLI User Manual',
-  ),
-);
-
-final semantic = ManualCommand.preset(
-  formatter: const MambaMdocPageFormatter(
-    date: '2026-01-31',
-    source: 'my-cli 2.0.0',
-  ),
+final manual = ManualCommand.preset(
+  date: '2026-01-31',
+  source: 'my-cli 2.0.0',
+  manualTitle: 'My CLI User Manual',
 );
 ```
 
-When a source is absent, both implementations derive one from the registry as
-`<application> <version>` when a version exists. `MambaMdocPageFormatter` uses
+When a source is absent, both formats derive one from the registry as
+`<application> <version>` when a version exists. The `mdoc` format uses
 `$Mdocdate$` when no date is supplied. Publication metadata must be single-line.
 
 ## Generated content
@@ -222,20 +219,6 @@ then removes a unique temporary probe file. It does not create the manual root
 merely to test writability.
 
 :::
-
-## Direct formatter use
-
-A formatter can be used independently of filesystem delivery when a registry
-record is already available:
-
-```dart
-List<GeneratedManualPage> formatPages(RegistryRecord registryRecord) =>
-  const MambaManPageFormatter().format(registryRecord);
-```
-
-The formatter does not select roots, create directories, preflight collisions,
-or write files. In ordinary application customization, pass the formatter to
-`ManualCommand` rather than replacing the integration's filesystem behavior.
 
 ## Registry data consumed by manual generation
 

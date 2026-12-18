@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:mamba/integrations.dart';
-import 'package:mamba/manual_formatter.dart';
-import 'package:mamba/mdoc_formatter.dart';
+import 'package:mamba/src/manual_formatter.dart';
+import 'package:mamba/src/mdoc_formatter.dart';
 import 'package:mamba/registry.dart';
 
 import '../fixtures/rig/rig.dart';

@@ -4,6 +4,13 @@
 
 ### Breaking
 
+- Remove the public manual-formatter API. `ManPageFormatter`,
+  `MambaManPageFormatter`, `MambaMdocPageFormatter`, `GeneratedManualPage`,
+  and the `formatter` constructor parameters are gone; mamba owns manual-page
+  formatting end to end. The generated `manual` command now accepts
+  `--format man|mdoc`, defaulting to `mdoc` on macOS and `man` elsewhere.
+  Publication metadata moves to `ManualCommand` constructor parameters `date`,
+  `source`, and `manualTitle`.
 - Replace Clix with Trelis as the terminal prompting toolkit. Remove the Clix
   dependency and all `ClixInput`, `ClixSelector`, `ClixDirectoryPicker`,
   `ClixSpinnerWork`, `CliIO`, and `CliTheme` exports/adapters without

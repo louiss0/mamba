@@ -2,7 +2,8 @@ import 'dart:io';
 
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
-import 'package:mamba/manual_formatter.dart';
+import 'package:mamba/src/manual_formatter.dart';
+import 'package:mamba/src/mdoc_formatter.dart';
 import 'package:mamba/src/integration_command.dart';
 import 'package:path/path.dart' as p;
 
@@ -11,18 +12,30 @@ import 'package:path/path.dart' as p;
 /// Supply an instance through `Executor.manualCommand`. The executor installs it
 /// as a canonical root command and assigns the validated root registry snapshot.
 base class ManualCommand extends IntegrationCommand {
-  /// The formatter used to produce generated pages.
-  final ManPageFormatter formatter;
+  /// The revision date rendered in generated page headers, or `null` to omit it.
+  final String? date;
+
+  /// The source or package version rendered in generated page headers.
+  final String? source;
+
+  /// The manual title rendered in `man(7)` page headers; ignored for `mdoc`.
+  final String? manualTitle;
 
   /// Creates a manual-generation command.
-  new({ManPageFormatter? formatter, super.longDescription, super.aliases})
-    : formatter = formatter ?? const MambaManPageFormatter(),
-      super(options: [outputRootInput], flags: [forceInput]);
+  new({
+    this.date,
+    this.source,
+    this.manualTitle,
+    super.longDescription,
+    super.aliases,
+  }) : super(options: [outputRootInput, formatInput], flags: [forceInput]);
 
   /// Adds the standard `manpages` alias and default long help description.
-  new preset({ManPageFormatter? formatter})
+  new preset({String? date, String? source, String? manualTitle})
     : this(
-        formatter: formatter,
+        date: date,
+        source: source,
+        manualTitle: manualTitle,
         longDescription: 'Generate manual pages into a manual root.',
         aliases: const [Alias('manpages')],
       );
@@ -31,6 +44,14 @@ base class ManualCommand extends IntegrationCommand {
   static final outputRootInput = StringOption(
     'output-root',
     description: 'Manual root containing man1, man5, and man7 folders.',
+  );
+
+  /// Overrides the manual page format selected from the host operating system.
+  static final formatInput = ChoiceOption<ManualPageFormat>(
+    'format',
+    choices: ManualPageFormat.values,
+    description:
+        'Manual page format; defaults to mdoc on macOS and man elsewhere.',
   );
 
   /// Replaces files at exact generated page paths.
@@ -55,7 +76,7 @@ base class ManualCommand extends IntegrationCommand {
         : (root: explicitRoot, warning: null);
     final root = resolution.root;
     final force = valueOf(forceInput);
-    final pages = formatter.format(registryRecord);
+    final pages = _formatterFor(valueOf(formatInput)).format(registryRecord);
     final targets = [
       for (final page in pages) (file: File('$root/${page.path}'), page: page),
     ];
@@ -107,6 +128,27 @@ base class ManualCommand extends IntegrationCommand {
     // Fallback warnings only arise from default-root probing, which is
     // exercised in compiled child processes outside the parent VM collector.
     return '$message\nWarning: $warning'; // coverage:ignore-line
+  }
+
+  ManPageFormatter _formatterFor(ManualPageFormat? explicit) {
+    final format =
+        explicit ??
+        // The macOS auto-detection branch cannot execute on a Linux or Windows
+        // CI host.
+        (Platform.isMacOS
+            ? ManualPageFormat.mdoc
+            : ManualPageFormat.man); // coverage:ignore-line
+    return switch (format) {
+      ManualPageFormat.man => MambaManPageFormatter(
+        date: date,
+        source: source,
+        manualTitle: manualTitle,
+      ),
+      ManualPageFormat.mdoc => MambaMdocPageFormatter(
+        date: date,
+        source: source,
+      ),
+    };
   }
 
   // Windows, macOS, and Linux default-root and permission-fallback branches

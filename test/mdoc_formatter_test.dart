@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
-import 'package:mamba/mdoc_formatter.dart';
+import 'package:mamba/src/mdoc_formatter.dart';
 import 'package:mamba/registry.dart';
 import 'package:test/test.dart';
 

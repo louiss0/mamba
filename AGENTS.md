@@ -46,8 +46,6 @@ Every Dart file directly under `lib/` owns a matching test file under `test/`: `
 | `lib/mamba.dart` | `test/mamba_test.dart` |
 | `lib/mamba_cli.dart` | `test/mamba_cli_test.dart` |
 | `lib/manual_command.dart` | `test/manual_command_test.dart` |
-| `lib/manual_formatter.dart` | `test/manual_formatter_test.dart` |
-| `lib/mdoc_formatter.dart` | `test/mdoc_formatter_test.dart` |
 | `lib/parser.dart` | `test/parser_test.dart` |
 | `lib/prepared_flags.dart` | `test/prepared_flags_test.dart` |
 | `lib/processed_standard_input.dart` | `test/processed_standard_input_test.dart` |

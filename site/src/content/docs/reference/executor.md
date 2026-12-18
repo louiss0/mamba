@@ -259,7 +259,7 @@ The default canonical invocation paths are:
 | `manualCommand` | `manual` | [Manual generation](/reference/manual-generation/) |
 
 Integration input contracts are fixed. `CompletionCommand` owns its shell,
-path, and force declarations; `ManualCommand` owns its output-root and force
+path, and force declarations; `ManualCommand` owns its output-root, format, and force
 declarations. Subclasses may customize metadata and execution behavior, but
 constructor parameters do not replace those input declarations.
 
