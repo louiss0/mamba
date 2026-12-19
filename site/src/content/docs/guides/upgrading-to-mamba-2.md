@@ -1,11 +1,17 @@
 ---
 title: Upgrade to Mamba 2
-description: Migrate executor-owned integrations and Trelis terminal prompting
+description: Migrate executor-owned integrations, Trelis terminal prompting,
+  and simpler scaffolding
 ---
 
-Mamba 2 makes completion and manual generation executor-owned integrations.
-`CompletionCommand` and `ManualCommand` are no longer ordinary `Command`
-implementations and cannot be registered in command arrays or nested groups.
+Mamba 2 has three breaking themes: completion and manual generation become
+executor-owned integrations, Trelis replaces Clix for terminal prompting, and
+the scaffolding tool drops its parse-aware append intelligence along with the
+`analyzer` and `dart_style` dependencies.
+
+For integrations, `CompletionCommand` and `ManualCommand` are no longer
+ordinary `Command` implementations and cannot be registered in command arrays
+or nested groups.
 
 ## Move integrations out of command arrays
 
@@ -117,31 +123,50 @@ Trelis I/O for terminal stdin and scripted linear I/O for piped or redirected
 stdin. A direct default `RailTheme()` does not provide that adaptation and can
 report `Unavailable` for noninteractive console input.
 
-## Expect simpler scaffolding
+## Adjust scaffolding workflows
 
 Mamba 2 removes the `analyzer` and `dart_style` dependencies. Consumers
 previously resolved both packages — and `analyzer`'s notoriously tight version
 constraints — even though only the scaffolding tool used them. The scaffolder
-now writes its templates as-is and leaves parsing and formatting to your own
-tools:
+now writes its templates as-is: no parsing, no validation, no formatting.
+Three workflows change as a result.
 
-- `--append` on `mamba command`, `class`, and `service` is plain concatenation.
-  It no longer parses the existing file, so it cannot reject duplicate
-  top-level names, `part` layouts, or syntactically invalid input. Review the
-  combined file yourself.
-- `mamba test` always creates a fresh suite file and refuses one that already
-  exists; the file argument and `--append` flag are gone. To cover a command
-  added to a shared library file, extend its existing suite by hand.
-- `mamba command <name> <file> --append --test` no longer merges the new
-  command's group into an existing suite. When the suite file already exists
-  the command is still scaffolded and test creation is skipped with a notice;
-  add the new command's tests manually.
-- Generated files are no longer run through `dart format`. The templates are
-  laid out the way the formatter writes them, but long interpolated names can
-  overflow the line limit; run `dart format` as part of your own workflow.
-- The `SourceFormatter` injection seam and `SystemSourceFormatter` are removed
-  from the public API along with the syntax-validation helpers that were never
-  published.
+**Review appended files yourself.** `--append` on `mamba command`, `class`,
+and `service` is plain concatenation. Mamba 1 parsed the target file first and
+rejected duplicate top-level names, `part` layouts, and syntactically invalid
+input; Mamba 2 appends without looking. After appending, run your own checks:
+
+```sh
+mamba command user lib/admin.dart --append
+dart format lib/admin.dart
+dart analyze
+```
+
+**Extend existing test suites by hand.** `mamba test` loses its file argument
+and `--append` flag; it always creates a fresh suite and refuses one that
+already exists:
+
+```diff
+-mamba test user lib/admin.dart --append
++# Open test/admin_test.dart and copy an existing group as the starting point.
+```
+
+The same applies to `mamba command <name> <file> --append --test`: it no longer
+merges the new command's group into an existing suite. The command is still
+scaffolded, test creation is skipped with a notice, and you add the new
+command's tests manually. A suite that does not yet exist is still created
+fresh with behavior tests for the scaffolded command.
+
+**Format generated code in your own workflow.** Generated files no longer pass
+through `dart format`. The templates are laid out the way the formatter writes
+them, but long interpolated names can overflow the line limit. If your CI
+checks formatting, run `dart format` once after scaffolding — as most projects
+already do on save or pre-commit.
+
+The `SourceFormatter` injection seam and `SystemSourceFormatter` are removed
+from the public API. If you injected a formatter into scaffolding commands —
+typically in tests — delete the parameter; the constructors no longer accept
+it.
 
 ## Review setup prompt doubles
 
