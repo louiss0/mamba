@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dart_style/dart_style.dart';
 import 'package:mamba/command.dart';
 import 'package:mamba/errors.dart';
 import 'package:mamba/src/input_validation.dart';
@@ -32,12 +31,9 @@ enum const DeclarationKind(final String spelling, final String modifier)
 /// Writes ordinary Dart declarations without starting a child process.
 final class DeclarationScaffolder(
   final Directory root, {
-  String Function(String source)? formatSource,
   void Function(File file, List<int> bytes)? writeFile,
 }) {
   final void Function(File, List<int>) _write = writeFile ?? _writeBytes;
-  final String Function(String) _format =
-      formatSource ?? DartFormatter(languageVersion: Version(3, 13, 0)).format;
 
   String scaffold(
     String name, {
@@ -94,17 +90,13 @@ final class DeclarationScaffolder(
     final typeName = scaffoldPascalCase(fileName);
     final declaration =
         '${service ? 'interface class' : kind.modifier} const $typeName();\n';
-    final proposed = append
-        ? appendScaffoldDeclaration(
-            file.readAsStringSync(),
-            declaration,
-            file.path,
-          )
+    // Appending is plain concatenation: no parsing, collision detection, or
+    // formatting. Formatting belongs to the reader's own tools.
+    final source = append
+        ? '${file.readAsStringSync()}\n$declaration'
         : declaration;
-    validateScaffoldSource(proposed, file.path, requireModernLanguage: true);
-    final source = _format(proposed);
-    validateScaffoldSource(source, file.path, requireModernLanguage: true);
     final outputs = <File, String>{file: source};
+    var skippedExistingTest = false;
     if (test) {
       final libraryPath = p
           .relative(file.path, from: p.absolute(root.path, 'lib'))
@@ -116,13 +108,6 @@ final class DeclarationScaffolder(
           '${p.withoutExtension(libraryPath)}_test.dart',
         ),
       );
-      if (!append &&
-          FileSystemEntity.typeSync(testFile.path, followLinks: false) !=
-              FileSystemEntityType.notFound) {
-        throw MambaException(
-          'Cannot create $name: the test file already exists.',
-        );
-      }
       final resolvedTestRoot = p.join(
         _resolvedPath(p.absolute(root.path)),
         'test',
@@ -135,57 +120,38 @@ final class DeclarationScaffolder(
           'The test destination must stay inside the package test/ directory.',
         );
       }
-      final existingTest = append && testFile.existsSync()
-          ? testFile.readAsStringSync()
-          : null;
-      final sourceUri =
-          'package:$packageName/${scaffoldPackageUriPath(libraryPath)}';
-      final sourcePrefix = existingTest == null
-          ? 'scaffold'
-          : scaffoldTestSourcePrefix(
-              existingTest,
-              testFile.path,
-              uri: sourceUri,
-              names: {typeName},
-            );
-      final imports = [
-        ScaffoldTestImport(sourceUri, {typeName}, prefix: sourcePrefix),
-        ScaffoldTestImport('package:test/test.dart', {'group', 'test'}),
-      ]..sort((a, b) => a.uri.compareTo(b.uri));
-      final group =
-          '  group($sourcePrefix.$typeName, () {\n'
-          "    test('add behavior tests', () {},\n"
-          "      skip: 'Replace this placeholder with behavior tests.');\n"
-          '  });\n';
-      final directives = imports
-          .map(
-            (request) =>
-                scaffoldImportDirective(request.uri, prefix: request.prefix),
-          )
-          .join('\n');
-      final proposedTest = existingTest != null
-          ? appendScaffoldTestGroup(
-              existingTest,
-              group,
-              testFile.path,
-              imports: imports,
-            )
-          : '$directives\n\nvoid main() {\n$group}\n';
-      validateScaffoldSource(
-        proposedTest,
-        testFile.path,
-        requireModernLanguage: true,
-      );
-      final formattedTest = _format(proposedTest);
-      validateScaffoldSource(
-        formattedTest,
-        testFile.path,
-        requireModernLanguage: true,
-      );
-      outputs[testFile] = formattedTest;
+      // Suites are never extended: an existing test file is left to its
+      // owner, who adds behavior tests for the new declaration manually.
+      final testFileExists =
+          FileSystemEntity.typeSync(testFile.path, followLinks: false) !=
+          FileSystemEntityType.notFound;
+      if (testFileExists && !append) {
+        throw MambaException(
+          'Cannot create $name: the test file already exists.',
+        );
+      }
+      if (testFileExists) {
+        skippedExistingTest = true;
+      } else {
+        final sourceUri =
+            'package:$packageName/${scaffoldPackageUriPath(libraryPath)}';
+        final group =
+            '  group(scaffold.$typeName, () {\n'
+            "    test('add behavior tests', () {},\n"
+            "      skip: 'Replace this placeholder with behavior tests.');\n"
+            '  });\n';
+        final directives = [
+          scaffoldImportDirective(sourceUri, prefix: 'scaffold'),
+          scaffoldImportDirective('package:test/test.dart'),
+        ].join('\n');
+        outputs[testFile] = '$directives\n\nvoid main() {\n$group}\n';
+      }
     }
     _commit(outputs);
-    return '${append ? 'Appended' : 'Created'} ${service ? 'service' : 'class'} in ${file.path}.';
+    final testNotice = skippedExistingTest
+        ? ' The test file already exists; add behavior tests for $typeName manually.'
+        : '';
+    return '${append ? 'Appended' : 'Created'} ${service ? 'service' : 'class'} in ${file.path}.$testNotice';
   }
 
   void _commit(Map<File, String> outputs) {

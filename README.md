@@ -101,11 +101,15 @@ matching suite at the same time:
 mamba command greet --test
 mamba command admin --group --test
 mamba command user lib/admin.dart --append --test
-mamba test role lib/admin.dart --append
+mamba test role
 ```
 
-Appended commands and suites share mirrored files: `lib/admin.dart` maps to
-`test/admin_test.dart`. Generated tests use `Executor.fake()`. For an action,
+An appended command shares its mirrored suite file: `lib/admin.dart` maps to
+`test/admin_test.dart`. `--append` is plain concatenation — the scaffolder does
+not parse the existing file, so review the result for duplicate or misplaced
+declarations yourself. When the mirrored suite already exists, test creation
+is skipped with a notice and the new command's tests are added by hand; suites
+are never edited after creation. Generated tests use `Executor.fake()`. For an action,
 `mamba command greet --test` checks help and parser rejection, plus live success
 with trimmed output and run-phase validation of empty or whitespace-only values
 for the known generated skeleton. Group scaffolds keep generic help and
@@ -121,8 +125,7 @@ scaffolding options.
 
 Use `mamba class` and `mamba service` from a Dart package root containing a
 valid `pubspec.yaml` and package name. They do not search parent directories.
-The target package must declare Dart language version 3.13 or newer; append
-targets must also have a compatible file-level language override, if present.
+The target package must declare Dart language version 3.13 or newer.
 These commands do not edit SDK constraints or dependencies or install packages.
 
 ```sh
@@ -153,19 +156,18 @@ there is no service container, registration, or lifecycle management.
 The optional file positional and `--append` require one another and an existing
 eligible `.dart` file. `--directory` cannot be used with append. Neither command
 overwrites existing files or offers `--force`. With `--test`, suites mirror the
-source path (for example, `test/src/services/auth_service_test.dart`) and append
-groups to that library's suite. Each group contains a deliberately **skipped
+source path (for example, `test/src/services/auth_service_test.dart`) and are
+created fresh; an existing suite is left untouched and test creation is skipped
+with a notice. Each group contains a deliberately **skipped
 behavior-test placeholder** to replace, not a passing type-existence assertion.
 Add `package:test` yourself first. Standalone `mamba test` remains command-only.
 
-All scaffolds use in-process `analyzer` parsing for syntax checks, including
-safe source/test append handling; this does not resolve dependencies or prove
-that a package compiles. Unsafe append structures, syntax errors, and
-conflicting top-level names are rejected. Only the new class/service generators
-also format in-process with `dart_style` and run no subprocesses. Existing
-generators keep their CLI interfaces, naming, output locations, and formatter
-behavior, including `dart format` subprocesses. Run `mamba class --help` and
-`mamba service --help` for their command options.
+Scaffolding writes templates as-is: no parsing, no formatting, no subprocesses.
+Append is plain concatenation, so syntactically invalid input, conflicting
+top-level names, and unusual layouts are the owner's to review. The templates
+are laid out the way `dart format` writes them, but long interpolated names can
+overflow the line limit; format generated code with your own tooling. Run
+`mamba class --help` and `mamba service --help` for their command options.
 
 ### Interactive components
 

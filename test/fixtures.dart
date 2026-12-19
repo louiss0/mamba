@@ -145,16 +145,6 @@ Future<void> expectAnalysis(
   }
 }
 
-final class FakeSourceFormatter implements SourceFormatter {
-  final formatted = <String>[];
-
-  @override
-  void formatSource(String path) => formatted.add(path);
-}
-
-/// The shared formatter instance so a test can read what was formatted.
-final sourceFormatter = FakeSourceFormatter();
-
 /// A [DirectoryProjectScaffolder] wired to fakes, for tests that only care
 /// about the files a scaffold writes.
 DirectoryProjectScaffolder realScaffolding(
@@ -163,7 +153,6 @@ DirectoryProjectScaffolder realScaffolding(
 }) => DirectoryProjectScaffolder(
   parent,
   processRunner: processRunner ?? FakeProjectProcessRunner(),
-  sourceFormatter: sourceFormatter,
 );
 
 final class FakeProjectScaffolder implements ProjectScaffolder {

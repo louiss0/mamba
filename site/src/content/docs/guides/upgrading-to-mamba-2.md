@@ -117,6 +117,32 @@ Trelis I/O for terminal stdin and scripted linear I/O for piped or redirected
 stdin. A direct default `RailTheme()` does not provide that adaptation and can
 report `Unavailable` for noninteractive console input.
 
+## Expect simpler scaffolding
+
+Mamba 2 removes the `analyzer` and `dart_style` dependencies. Consumers
+previously resolved both packages — and `analyzer`'s notoriously tight version
+constraints — even though only the scaffolding tool used them. The scaffolder
+now writes its templates as-is and leaves parsing and formatting to your own
+tools:
+
+- `--append` on `mamba command`, `class`, and `service` is plain concatenation.
+  It no longer parses the existing file, so it cannot reject duplicate
+  top-level names, `part` layouts, or syntactically invalid input. Review the
+  combined file yourself.
+- `mamba test` always creates a fresh suite file and refuses one that already
+  exists; the file argument and `--append` flag are gone. To cover a command
+  added to a shared library file, extend its existing suite by hand.
+- `mamba command <name> <file> --append --test` no longer merges the new
+  command's group into an existing suite. When the suite file already exists
+  the command is still scaffolded and test creation is skipped with a notice;
+  add the new command's tests manually.
+- Generated files are no longer run through `dart format`. The templates are
+  laid out the way the formatter writes them, but long interpolated names can
+  overflow the line limit; run `dart format` as part of your own workflow.
+- The `SourceFormatter` injection seam and `SystemSourceFormatter` are removed
+  from the public API along with the syntax-validation helpers that were never
+  published.
+
 ## Review setup prompt doubles
 
 `mamba create` still accepts `InstallPrompt` and `GitPrompt` test/application

@@ -32,13 +32,13 @@ void main() {
   test('test command rejects malformed pubspec yaml', () async {
     final directory = tempDirectory();
     File('${directory.path}/pubspec.yaml').writeAsStringSync('name: [broken\n');
-    final sourceFile = File('${directory.path}/lib/admin.dart')
+    File('${directory.path}/lib/admin.dart')
       ..createSync(recursive: true)
       ..writeAsStringSync('final class AdminCommand {}\n');
 
     final result = await Executor('tool', 'Tool.', '1.0.0', [
       ScaffoldTestCommand(directory),
-    ]).fake().execute(['test', 'admin', sourceFile.path, '--append']);
+    ]).fake().execute(['test', 'admin']);
 
     expect(result, isA<MambaFailureResult>());
     expect(
@@ -106,535 +106,6 @@ void main() {
           isNot(contains('cli-maker')),
         ),
       );
-    });
-  });
-  group('syntax review regressions', () {
-    test(
-      'same source URI in multiple namespaces reuses a safe compatible prefix',
-      () async {
-        final directory = _declarationPackage();
-        File('${directory.path}/lib/src/models.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('class Existing {}\n');
-        final suite = File('${directory.path}/test/src/models_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(
-            "import 'package:demo/src/models.dart';\n"
-            "import 'package:demo/src/models.dart' as models;\n"
-            "import 'package:demo/src/models.dart' as otherModels;\n"
-            "import 'package:test/test.dart' show group, test;\n"
-            "import 'package:test/test.dart' as checks;\n"
-            'void main() { group(Existing, () {}); group(otherModels.Existing, () {}); }\n',
-          );
-        final result =
-            await Executor('tool', 'Tool.', '1.0.0', [
-              ScaffoldClassCommand(directory),
-            ]).fake().execute([
-              'class',
-              'timeout',
-              'lib/src/models.dart',
-              '--append',
-              '--test',
-            ]);
-        expect(result, isA<MambaSuccessResult>());
-        expect(result.exitCode, 0);
-        final output = suite.readAsStringSync();
-        expect(output, contains('group(models.Timeout,'));
-        expect(output, contains('group(otherModels.Existing,'));
-        expect(output, contains('group(Existing,'));
-        expect(output, isNot(contains(' as scaffold')));
-        expect(
-          RegExp('package:demo/src/models.dart').allMatches(output).length,
-          3,
-        );
-        expect(RegExp('package:test/test.dart').allMatches(output).length, 2);
-      },
-    );
-
-    test(
-      'new test calls reject only incompatible test import arrangements',
-      () async {
-        for (final testImport in [
-          "import 'package:test/test.dart' as checks;",
-          "import 'package:test/test.dart' deferred as checks;",
-          "import 'package:test/test.dart' if (dart.library.io) 'other.dart';",
-          "import 'other.dart' if (dart.library.io) 'package:test/test.dart';",
-        ]) {
-          final directory = _declarationPackage();
-          const originalSource = 'const original = 1;\n';
-          final source = File('${directory.path}/lib/src/models.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(originalSource);
-          final originalSuite = '$testImport\nvoid main() {}\n';
-          final suite = File('${directory.path}/test/src/models_test.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(originalSuite);
-          final result =
-              await Executor('tool', 'Tool.', '1.0.0', [
-                ScaffoldClassCommand(directory),
-              ]).fake().execute([
-                'class',
-                'timeout',
-                'lib/src/models.dart',
-                '--append',
-                '--test',
-              ]);
-          expect(
-            result,
-            _scaffoldFailure(
-              'class',
-              allOf(
-                contains('models_test.dart:'),
-                contains('required import package:test/test.dart'),
-                contains('unconditional, unprefixed, and expose group, test'),
-              ),
-            ),
-            reason: testImport,
-          );
-          expect(source.readAsStringSync(), originalSource);
-          expect(suite.readAsStringSync(), originalSuite);
-        }
-      },
-    );
-
-    test(
-      'existing unprefixed source references survive a fresh qualified group',
-      () async {
-        final directory = _declarationPackage();
-        File('${directory.path}/lib/src/models.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('class Existing {}\n');
-        final suite = File('${directory.path}/test/src/models_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(
-            "import 'package:demo/src/models.dart';\n"
-            "import 'package:test/test.dart';\n"
-            'void main() { group(Existing, () {}); }\n',
-          );
-        final result =
-            await Executor('tool', 'Tool.', '1.0.0', [
-              ScaffoldClassCommand(directory),
-            ]).fake().execute([
-              'class',
-              'timeout',
-              'lib/src/models.dart',
-              '--append',
-              '--test',
-            ]);
-        expect(result, isA<MambaSuccessResult>());
-        expect(result.exitCode, 0);
-        final output = suite.readAsStringSync();
-        expect(output, contains("import 'package:demo/src/models.dart';"));
-        expect(
-          output,
-          contains("import 'package:demo/src/models.dart' as scaffold;"),
-        );
-        expect(output, contains('group(Existing,'));
-        expect(output, contains('group(scaffold.Timeout,'));
-      },
-    );
-
-    test('class append adds a fresh alias when existing source namespaces cannot be reused', () async {
-      for (final sourceImport in [
-        "import 'package:demo/src/models.dart';",
-        "import 'package:demo/src/models.dart' as models show Other;",
-        "import 'package:demo/src/models.dart' as models hide Timeout;",
-        "import 'package:demo/src/models.dart' deferred as models;",
-        "import 'package:demo/src/models.dart' if (dart.library.io) 'other.dart' as models;",
-        "import 'other.dart' if (dart.library.io) 'package:demo/src/models.dart' as models;",
-        "import 'package:demo/src/models.dart' as models;\nimport 'other.dart' as models;",
-        "import 'package:demo/src/models.dart' as models;\nimport 'package:demo/src/models.dart' as models;",
-        "import 'package:demo/src/models.dart' as models;\nconst models = 1;",
-        "import 'package:demo/src/models.dart' as models;\nvoid helper() { final models = 1; }",
-      ]) {
-        final directory = _declarationPackage();
-        const originalSource = 'const original = 1;\n';
-        final source = File('${directory.path}/lib/src/models.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(originalSource);
-        final originalSuite = '$sourceImport\nvoid main() {}\n';
-        final suite = File('${directory.path}/test/src/models_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(originalSuite);
-        final result =
-            await Executor('tool', 'Tool.', '1.0.0', [
-              ScaffoldClassCommand(directory),
-            ]).fake().execute([
-              'class',
-              'timeout',
-              'lib/src/models.dart',
-              '--append',
-              '--test',
-            ]);
-        expect(
-          result,
-          isA<MambaSuccessResult>().having(
-            (result) => result.exitCode,
-            'exit code',
-            0,
-          ),
-          reason: sourceImport,
-        );
-        final output = suite.readAsStringSync();
-        expect(output, contains('group(scaffold.Timeout,'));
-        expect(
-          output,
-          contains("import 'package:demo/src/models.dart' as scaffold;"),
-        );
-        expect(
-          source.readAsStringSync(),
-          contains('final class const Timeout();'),
-        );
-        expect(
-          output.replaceAll(RegExp(r'\s+'), ' '),
-          contains(sourceImport.replaceAll(RegExp(r'\s+'), ' ')),
-        );
-      }
-    });
-
-    test(
-      'new placeholders reject restricted test imports missing required names',
-      () async {
-        for (final restriction in [
-          'show group',
-          'show test',
-          'hide group',
-          'hide test',
-          'show group, test hide test',
-        ]) {
-          final directory = _declarationPackage();
-          const originalSource = 'const original = 1;\n';
-          final source = File('${directory.path}/lib/src/models.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(originalSource);
-          final originalSuite =
-              "import 'package:test/test.dart' $restriction;\nvoid main() {}\n";
-          final suite = File('${directory.path}/test/src/models_test.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(originalSuite);
-          final result =
-              await Executor('tool', 'Tool.', '1.0.0', [
-                ScaffoldClassCommand(directory),
-              ]).fake().execute([
-                'class',
-                'timeout',
-                'lib/src/models.dart',
-                '--append',
-                '--test',
-              ]);
-          expect(
-            result,
-            _scaffoldFailure(
-              'class',
-              allOf(
-                contains('models_test.dart:'),
-                contains('required import package:test/test.dart'),
-                contains('expose group, test'),
-              ),
-            ),
-            reason: restriction,
-          );
-          expect(source.readAsStringSync(), originalSource);
-          expect(suite.readAsStringSync(), originalSuite);
-        }
-      },
-    );
-
-    test(
-      'command tests accept imports restricted to all required names',
-      () async {
-        final directory = _declarationPackage();
-        final source = File('${directory.path}/lib/admin.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('class UserCommand {}\n');
-        final suite = File('${directory.path}/test/admin_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(
-            "import 'package:demo/admin.dart' show UserCommand;\n"
-            "import 'package:mamba/executor.dart' show Executor, MambaSuccessResult, MambaFailureResult, MambaExecutionPhase;\n"
-            "import 'package:test/test.dart' show group, test, expect, isA hide Timeout;\n"
-            "void main() { group('existing', () {}); }\n",
-          );
-        final result = await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
-        ]).fake().execute(['test', 'user', source.path, '--append']);
-        expect(result, isA<MambaSuccessResult>());
-        expect(result.exitCode, 0);
-        final output = suite.readAsStringSync();
-        expect(output, contains("group('test',"));
-        expect(output, contains("group('user',"));
-        expect(output, contains("group('existing',"));
-        expect(output, contains('isA<MambaSuccessResult>()'));
-        expect(output, contains('isA<MambaFailureResult>()'));
-        expect(RegExp('package:demo/admin.dart').allMatches(output).length, 1);
-        expect(
-          RegExp('package:mamba/executor.dart').allMatches(output).length,
-          1,
-        );
-        expect(RegExp('package:test/test.dart').allMatches(output).length, 1);
-      },
-    );
-
-    test(
-      'command tests reject restrictions hiding any name they require',
-      () async {
-        for (final (uri, name) in [
-          ('package:demo/admin.dart', 'UserCommand'),
-          ('package:mamba/executor.dart', 'Executor'),
-          ('package:mamba/executor.dart', 'MambaSuccessResult'),
-          ('package:mamba/executor.dart', 'MambaFailureResult'),
-          ('package:mamba/executor.dart', 'MambaExecutionPhase'),
-          ('package:test/test.dart', 'group'),
-          ('package:test/test.dart', 'test'),
-          ('package:test/test.dart', 'expect'),
-          ('package:test/test.dart', 'isA'),
-        ]) {
-          final directory = _declarationPackage();
-          const originalSource = 'class UserCommand {}\n';
-          final source = File('${directory.path}/lib/admin.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(originalSource);
-          final originalSuite = "import '$uri' hide $name;\nvoid main() {}\n";
-          final suite = File('${directory.path}/test/admin_test.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(originalSuite);
-          final result = await Executor('tool', 'Tool.', '1.0.0', [
-            ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
-          ]).fake().execute(['test', 'user', source.path, '--append']);
-          expect(
-            result,
-            _scaffoldFailure(
-              'test',
-              allOf(
-                contains('admin_test.dart:'),
-                contains('required import $uri'),
-                contains(name),
-              ),
-            ),
-            reason: '$uri hide $name',
-          );
-          expect(source.readAsStringSync(), originalSource);
-          expect(suite.readAsStringSync(), originalSuite);
-        }
-      },
-    );
-
-    test(
-      'existing source prefixes cannot shadow generated test calls',
-      () async {
-        for (final prefix in ['group', 'test']) {
-          final directory = _declarationPackage();
-          const originalSource = 'const original = 1;\n';
-          final source = File('${directory.path}/lib/src/models.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(originalSource);
-          final originalSuite =
-              "import 'package:demo/src/models.dart' as $prefix;\n"
-              "import 'package:test/test.dart';\n"
-              'void main() {}\n';
-          final suite = File('${directory.path}/test/src/models_test.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(originalSuite);
-          final result =
-              await Executor('tool', 'Tool.', '1.0.0', [
-                ScaffoldClassCommand(directory),
-              ]).fake().execute([
-                'class',
-                'timeout',
-                'lib/src/models.dart',
-                '--append',
-                '--test',
-              ]);
-          expect(
-            result,
-            _scaffoldFailure(
-              'class',
-              allOf(
-                contains('models_test.dart:'),
-                contains('required import package:test/test.dart'),
-                contains('conflicts with'),
-              ),
-            ),
-            reason: prefix,
-          );
-          expect(source.readAsStringSync(), originalSource);
-          expect(suite.readAsStringSync(), originalSuite);
-        }
-      },
-    );
-
-    test(
-      'append reuses a compatible existing restricted source prefix',
-      () async {
-        for (final restriction in ['show Timeout', 'hide Unrelated']) {
-          final directory = _declarationPackage();
-          File('${directory.path}/lib/src/models.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync('const original = 1;\n');
-          final suite = File('${directory.path}/test/src/models_test.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(
-              "import 'package:demo/src/models.dart' as models $restriction;\n"
-              "import 'package:test/test.dart' show group, test;\n"
-              "void main() { group('existing', () {}); }\n",
-            );
-          final result =
-              await Executor('tool', 'Tool.', '1.0.0', [
-                ScaffoldClassCommand(directory),
-              ]).fake().execute([
-                'class',
-                'timeout',
-                'lib/src/models.dart',
-                '--append',
-                '--test',
-              ]);
-          expect(
-            result,
-            isA<MambaSuccessResult>().having(
-              (result) => result.exitCode,
-              'exit code',
-              0,
-            ),
-            reason: restriction,
-          );
-          final output = suite.readAsStringSync();
-          expect(output, contains('group(models.Timeout,'));
-          expect(output, contains("group('existing',"));
-          expect(
-            RegExp('package:demo/src/models.dart').allMatches(output).length,
-            1,
-          );
-          expect(RegExp('package:test/test.dart').allMatches(output).length, 1);
-          expect(output, isNot(contains(' as scaffold')));
-        }
-      },
-    );
-
-    test(
-      'new source prefix avoids imported top-level and local names',
-      () async {
-        final directory = _declarationPackage();
-        File('${directory.path}/lib/src/models.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('const original = 1;\n');
-        final suite = File('${directory.path}/test/src/models_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(
-            "import 'dart:math' as scaffold;\n"
-            'const scaffold2 = 2;\n'
-            'void main() { final scaffold3 = scaffold.max(scaffold2, 3); }\n',
-          );
-        final result =
-            await Executor('tool', 'Tool.', '1.0.0', [
-              ScaffoldClassCommand(directory),
-            ]).fake().execute([
-              'class',
-              'timeout',
-              'lib/src/models.dart',
-              '--append',
-              '--test',
-            ]);
-        expect(result, isA<MambaSuccessResult>());
-        expect(result.exitCode, 0);
-        final output = suite.readAsStringSync();
-        expect(
-          output,
-          contains("import 'package:demo/src/models.dart' as scaffold4;"),
-        );
-        expect(output, contains('group(scaffold4.Timeout,'));
-        expect(
-          output,
-          contains('final scaffold3 = scaffold.max(scaffold2, 3);'),
-        );
-      },
-    );
-
-    test(
-      'new placeholders accept test imports hiding irrelevant names',
-      () async {
-        final directory = _declarationPackage();
-        File('${directory.path}/lib/src/models.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('const original = 1;\n');
-        final suite = File('${directory.path}/test/src/models_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(
-            "import 'package:test/test.dart' hide Timeout, expect, isA;\n"
-            'void main() {}\n',
-          );
-        final result =
-            await Executor('tool', 'Tool.', '1.0.0', [
-              ScaffoldClassCommand(directory),
-            ]).fake().execute([
-              'class',
-              'timeout',
-              'lib/src/models.dart',
-              '--append',
-              '--test',
-            ]);
-        expect(result, isA<MambaSuccessResult>());
-        expect(result.exitCode, 0);
-        final output = suite.readAsStringSync();
-        expect(output, contains('group(scaffold.Timeout,'));
-        expect(RegExp('package:test/test.dart').allMatches(output).length, 1);
-      },
-    );
-
-    test(
-      'repeated append reuses its source prefix without duplicate imports',
-      () async {
-        final directory = _declarationPackage();
-        File('${directory.path}/lib/src/models.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('const original = 1;\n');
-        final executor = Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldClassCommand(directory),
-        ]).fake();
-        for (final name in ['timeout', 'session']) {
-          final result = await executor.execute([
-            'class',
-            name,
-            'lib/src/models.dart',
-            '--append',
-            '--test',
-          ]);
-          expect(
-            result,
-            isA<MambaSuccessResult>().having(
-              (value) => value.exitCode,
-              'exit code',
-              0,
-            ),
-          );
-        }
-        final suite = File('${directory.path}/test/src/models_test.dart')
-            .readAsStringSync();
-        expect(suite, contains('group(scaffold.Timeout,'));
-        expect(suite, contains('group(scaffold.Session,'));
-        expect(
-          RegExp('package:demo/src/models.dart').allMatches(suite).length,
-          1,
-        );
-        expect(RegExp('package:test/test.dart').allMatches(suite).length, 1);
-      },
-    );
-
-    test('timeout declaration is referenced through a source prefix', () async {
-      final directory = _declarationPackage();
-      final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldClassCommand(directory),
-      ]).fake().execute(['class', 'timeout', '--test']);
-      expect(result, isA<MambaSuccessResult>());
-      expect(result.exitCode, 0);
-      final suite = File('${directory.path}/test/src/timeout_test.dart')
-          .readAsStringSync();
-      expect(
-        suite,
-        contains("import 'package:demo/src/timeout.dart' as scaffold;"),
-      );
-      expect(suite, contains('group(scaffold.Timeout,'));
-      expect(suite, contains('skip:'));
-      expect(suite, isNot(contains('group(Timeout,')));
     });
   });
 
@@ -800,6 +271,35 @@ void main() {
       );
     });
 
+    test('a partial new test write removes both newly created files', () async {
+      final directory = _declarationPackage();
+      final result = await Executor('tool', 'Tool.', '1.0.0', [
+        ScaffoldServiceCommand(
+          directory,
+          writeFile: (file, bytes) {
+            file.writeAsBytesSync(bytes);
+            if (file.path.endsWith('_test.dart')) {
+              throw FileSystemException('partial test write', file.path);
+            }
+          },
+        ),
+      ]).fake().execute(['service', 'auth', '--test']);
+      expect(
+        result,
+        _scaffoldFailure('service', contains('partial test write')),
+      );
+      expect(
+        File('${directory.path}/lib/src/services/auth_service.dart')
+            .existsSync(),
+        isFalse,
+      );
+      expect(
+        File('${directory.path}/test/src/services/auth_service_test.dart')
+            .existsSync(),
+        isFalse,
+      );
+    });
+
     test(
       'rollback failures are reported while other files are restored',
       () async {
@@ -807,9 +307,6 @@ void main() {
         File('${directory.path}/lib/src/auth.dart')
           ..createSync(recursive: true)
           ..writeAsStringSync('const original = 1;\n');
-        final suite = File('${directory.path}/test/src/auth_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('void main() {}\n');
         var failed = false;
         final result =
             await Executor('tool', 'Tool.', '1.0.0', [
@@ -848,62 +345,24 @@ void main() {
             ),
           ),
         );
-        expect(suite.readAsStringSync(), 'void main() {}\n');
+        expect(
+          File('${directory.path}/test/src/auth_test.dart').existsSync(),
+          isFalse,
+        );
       },
     );
 
-    test('a partial new test write removes both newly created files', () async {
+    test('an existing suite skips test creation with a notice', () async {
       final directory = _declarationPackage();
-      final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldServiceCommand(
-          directory,
-          writeFile: (file, bytes) {
-            file.writeAsBytesSync(bytes);
-            if (file.path.endsWith('_test.dart')) {
-              throw FileSystemException('partial test write', file.path);
-            }
-          },
-        ),
-      ]).fake().execute(['service', 'auth', '--test']);
-      expect(
-        result,
-        _scaffoldFailure('service', contains('partial test write')),
-      );
-      expect(
-        File('${directory.path}/lib/src/services/auth_service.dart')
-            .existsSync(),
-        isFalse,
-      );
-      expect(
-        File('${directory.path}/test/src/services/auth_service_test.dart')
-            .existsSync(),
-        isFalse,
-      );
-    });
-
-    test('a partial test write restores both existing files', () async {
-      final directory = _declarationPackage();
-      const originalSource = 'const original = 1;\n';
-      const originalTest = 'void main() {}\n';
-      final source = File('${directory.path}/lib/src/auth.dart')
+      File('${directory.path}/lib/src/auth.dart')
         ..createSync(recursive: true)
-        ..writeAsStringSync(originalSource);
+        ..writeAsStringSync('const original = 1;\n');
       final suite = File('${directory.path}/test/src/auth_test.dart')
         ..createSync(recursive: true)
-        ..writeAsStringSync(originalTest);
-      var failed = false;
+        ..writeAsStringSync('void main() {}\n');
       final result =
           await Executor('tool', 'Tool.', '1.0.0', [
-            ScaffoldClassCommand(
-              directory,
-              writeFile: (file, bytes) {
-                file.writeAsBytesSync(bytes);
-                if (file.path.endsWith('auth_test.dart') && !failed) {
-                  failed = true;
-                  throw FileSystemException('partial test write', file.path);
-                }
-              },
-            ),
+            ScaffoldClassCommand(directory),
           ]).fake().execute([
             'class',
             'token',
@@ -911,108 +370,24 @@ void main() {
             '--append',
             '--test',
           ]);
-      expect(result, _scaffoldFailure('class', contains('partial test write')));
-      expect(source.readAsStringSync(), originalSource);
-      expect(suite.readAsStringSync(), originalTest);
-    });
 
-    test('append test groups share the mirrored suite and preserve trailing helpers', () async {
-      final directory = _declarationPackage();
-      final source = File('${directory.path}/lib/src/models/auth.dart')
-        ..createSync(recursive: true)
-        ..writeAsStringSync('const original = 1;\n');
-      final suite = File('${directory.path}/test/src/models/auth_test.dart')
-        ..createSync(recursive: true)
-        ..writeAsStringSync(
-          'library;\nvoid main() { /* existing setup */ }\nvoid helper() { print("}"); }\n',
-        );
-      final executor = Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldClassCommand(directory),
-      ]).fake();
-      for (final name in ['token', 'session']) {
-        expect(
-          await executor.execute([
-            'class',
-            name,
-            'lib/src/models/auth.dart',
-            '--append',
-            '--test',
-          ]),
-          isA<MambaSuccessResult>().having(
-            (result) => result.exitCode,
-            'exit code',
-            0,
-          ),
-        );
-      }
-      final result = suite.readAsStringSync();
       expect(
         result,
-        allOf([
-          contains("import 'package:demo/src/models/auth.dart' as scaffold;"),
-          contains("import 'package:test/test.dart';"),
-          contains('/* existing setup */'),
-          contains('group(scaffold.Token,'),
-          contains('group(scaffold.Session,'),
-          contains('void helper()'),
-        ]),
+        isA<MambaSuccessResult>().having(
+          (value) => value.output,
+          'output',
+          allOf(
+            contains('Appended class'),
+            contains('add behavior tests for Token manually'),
+          ),
+        ),
       );
+      expect(suite.readAsStringSync(), 'void main() {}\n');
       expect(
-        result.indexOf('group(scaffold.Session,'),
-        lessThan(result.indexOf('void helper()')),
-      );
-      expect(
-        RegExp("import 'package:test/test.dart';").allMatches(result).length,
-        1,
-      );
-      expect(
-        source.readAsStringSync(),
-        allOf(contains('const original = 1;'), contains('const Session();')),
+        File('${directory.path}/lib/src/auth.dart').readAsStringSync(),
+        contains('final class const Token();'),
       );
     });
-
-    test(
-      'append rejects invalid syntax parts and duplicate names unchanged',
-      () async {
-        for (final (original, diagnostic) in [
-          ('const Token = 1;\n', 'top-level name Token already exists.'),
-          ('void Token() {}\n', 'top-level name Token already exists.'),
-          ('class Broken {\n', 'invalid Dart syntax at '),
-          ("part 'other.dart';\n", 'part and part of layouts are unsupported.'),
-          ('part of other;\n', 'part and part of layouts are unsupported.'),
-        ]) {
-          final directory = _declarationPackage();
-          final source = File('${directory.path}/lib/src/auth.dart')
-            ..createSync(recursive: true)
-            ..writeAsStringSync(original);
-          final result =
-              await Executor('tool', 'Tool.', '1.0.0', [
-                ScaffoldClassCommand(directory),
-              ]).fake().execute([
-                'class',
-                'token',
-                'lib/src/auth.dart',
-                '--append',
-                '--test',
-              ]);
-          expect(
-            result,
-            _scaffoldFailure(
-              'class',
-              diagnostic == 'invalid Dart syntax at '
-                  ? allOf(
-                      contains('auth.dart: invalid Dart syntax at '),
-                      contains("Expected to find '}'."),
-                    )
-                  : 'Cannot append to ${p.normalize(source.path)}: $diagnostic',
-            ),
-            reason: original,
-          );
-          expect(source.readAsStringSync(), original);
-          expect(Directory('${directory.path}/test').existsSync(), isFalse);
-        }
-      },
-    );
 
     test(
       'failed test write restores the original appended source bytes',
@@ -1253,7 +628,7 @@ void main() {
             contains('## When writing new commands'),
             contains('test -> command -> service'),
             contains('mamba command <name> --test'),
-            contains('mamba test <name> <file> --append'),
+            contains('mamba test <name>` for a command in its own library'),
             contains('Executor.fake().execute'),
             contains('mamba service <name> --test'),
             contains('mamba class <name> --test'),
@@ -1312,74 +687,6 @@ void main() {
       },
     );
 
-    test(
-      'append rejects an old test-file language override before writing',
-      () async {
-        final directory = _declarationPackage();
-        final source = File('${directory.path}/lib/src/auth.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('const original = 1;\n');
-        const suiteContents = '// @dart=3.12\nvoid main() {}\n';
-        final suite = File('${directory.path}/test/src/auth_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(suiteContents);
-        final result =
-            await Executor('tool', 'Tool.', '1.0.0', [
-              ScaffoldClassCommand(directory),
-            ]).fake().execute([
-              'class',
-              'token',
-              'lib/src/auth.dart',
-              '--append',
-              '--test',
-            ]);
-
-        expect(
-          result,
-          _scaffoldFailure(
-            'class',
-            allOf(
-              startsWith('Cannot scaffold '),
-              endsWith('auth_test.dart: the file must use Dart 3.13 or newer.'),
-            ),
-          ),
-        );
-        expect(source.readAsStringSync(), 'const original = 1;\n');
-        expect(suite.readAsStringSync(), suiteContents);
-      },
-    );
-
-    test(
-      'formatting failure happens before either output is written',
-      () async {
-        final directory = _declarationPackage();
-        final result = await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldClassCommand(
-            directory,
-            formatSource: (source) {
-              if (source.contains('void main()')) {
-                throw FormatException('formatter unavailable');
-              }
-              return source;
-            },
-          ),
-        ]).fake().execute(['class', 'token', '--test']);
-
-        expect(
-          result,
-          _scaffoldFailure('class', contains('formatter unavailable')),
-        );
-        expect(
-          File('${directory.path}/lib/src/token.dart').existsSync(),
-          isFalse,
-        );
-        expect(
-          File('${directory.path}/test/src/token_test.dart').existsSync(),
-          isFalse,
-        );
-      },
-    );
-
     test('test generation cannot escape through a symbolic link', () async {
       final directory = _declarationPackage();
       final outside = tempDirectory();
@@ -1400,29 +707,6 @@ void main() {
         File('${directory.path}/lib/src/token.dart').existsSync(),
         isFalse,
       );
-    });
-
-    test('append respects a source language-version override', () async {
-      final directory = _declarationPackage();
-      const original = '// @dart=3.12\nconst original = 1;\n';
-      final source = File('${directory.path}/lib/src/auth.dart')
-        ..createSync(recursive: true)
-        ..writeAsStringSync(original);
-      final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldClassCommand(directory),
-      ]).fake().execute(['class', 'token', 'lib/src/auth.dart', '--append']);
-
-      expect(
-        result,
-        _scaffoldFailure(
-          'class',
-          allOf(
-            contains('auth.dart: invalid Dart syntax at '),
-            contains("'primary-constructors' language feature"),
-          ),
-        ),
-      );
-      expect(source.readAsStringSync(), original);
     });
 
     test(
@@ -1451,45 +735,6 @@ void main() {
           isFalse,
         );
         expect(blocker.readAsStringSync(), 'not a directory');
-      },
-    );
-
-    test(
-      'unsupported appended test suite leaves both original files unchanged',
-      () async {
-        final directory = _declarationPackage();
-        final source = File('${directory.path}/lib/src/auth.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('const original = 1;\n');
-        final suite = File('${directory.path}/test/src/auth_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('void main() => print("custom suite");\n');
-        final result =
-            await Executor('tool', 'Tool.', '1.0.0', [
-              ScaffoldClassCommand(directory),
-            ]).fake().execute([
-              'class',
-              'token',
-              'lib/src/auth.dart',
-              '--append',
-              '--test',
-            ]);
-
-        expect(
-          result,
-          _scaffoldFailure(
-            'class',
-            allOf(
-              startsWith('Cannot append to '),
-              endsWith('auth_test.dart: expected a block-bodied test main().'),
-            ),
-          ),
-        );
-        expect(source.readAsStringSync(), 'const original = 1;\n');
-        expect(
-          suite.readAsStringSync(),
-          'void main() => print("custom suite");\n',
-        );
       },
     );
 
@@ -1735,296 +980,6 @@ void main() {
     });
   });
 
-  group('syntax-aware existing scaffolds', () {
-    test('test append rejects malformed unsupported or part suites unchanged', () async {
-      for (final (original, diagnostic) in [
-        ('void main() {\n', 'invalid Dart syntax at '),
-        ('void main() => print(1);\n', 'expected a block-bodied test main().'),
-        (
-          'void helper() {}\n',
-          'not a test suite; expected one block-bodied test main().',
-        ),
-        (
-          'void main() {}\nvoid main() {}\n',
-          'not a test suite; expected one block-bodied test main().',
-        ),
-        (
-          'Iterable<int> main() sync* { yield 1; }\n',
-          'expected a block-bodied test main().',
-        ),
-        (
-          "part 'other.dart';\nvoid main() {}\n",
-          'part and part of layouts are unsupported.',
-        ),
-        (
-          "part of 'parent.dart';\nvoid main() {}\n",
-          'part and part of layouts are unsupported.',
-        ),
-      ]) {
-        final directory = tempDirectory();
-        File('${directory.path}/pubspec.yaml')
-            .writeAsStringSync('name: demo\n');
-        final source = File('${directory.path}/lib/admin.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('class AdminCommand {}\n');
-        final suite = File('${directory.path}/test/admin_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(original);
-        final result =
-            await Executor('tool', 'Tool.', '1.0.0', [
-              ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
-            ]).fake().execute([
-              'command',
-              'user',
-              source.path,
-              '--append',
-              '--test',
-            ]);
-
-        expect(
-          result,
-          _scaffoldFailure(
-            'command',
-            diagnostic == 'invalid Dart syntax at '
-                ? allOf(
-                    contains('admin_test.dart: invalid Dart syntax at '),
-                    contains("Expected to find '}'."),
-                  )
-                : 'Cannot append to ${p.join(directory.path, 'test', 'admin_test.dart')}: $diagnostic',
-          ),
-          reason: original,
-        );
-        expect(suite.readAsStringSync(), original);
-        expect(source.readAsStringSync(), 'class AdminCommand {}\n');
-      }
-    });
-    test('command append rejects malformed syntax and language overrides unchanged', () async {
-      for (final (original, diagnostic) in [
-        ('class AdminCommand {', "Expected to find '}'."),
-        ("const text = 'unterminated;\n", "Expected to find ';'."),
-        (
-          '// @dart=2.19\nclass AdminCommand {}\n',
-          "'class-modifiers' language feature",
-        ),
-      ]) {
-        final directory = tempDirectory();
-        final source = File('${directory.path}/lib/admin.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(original);
-        final result = await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
-        ]).fake().execute(['command', 'user', source.path, '--append']);
-
-        expect(
-          result,
-          _scaffoldFailure(
-            'command',
-            allOf(
-              contains('admin.dart: invalid Dart syntax at '),
-              contains(diagnostic),
-            ),
-          ),
-          reason: original,
-        );
-        expect(source.readAsStringSync(), original);
-      }
-    });
-    test('test append rejects incompatible required imports unchanged', () async {
-      for (final (directive, requiredImport) in [
-        ("import 'package:test/test.dart' as tests;", 'package:test/test.dart'),
-        (
-          "import 'package:test/test.dart' show test;",
-          'package:test/test.dart',
-        ),
-        (
-          "import 'package:mamba/executor.dart' hide Executor;",
-          'package:mamba/executor.dart',
-        ),
-        (
-          "import 'package:demo/admin.dart' as commands;",
-          'package:demo/admin.dart',
-        ),
-        (
-          "import 'package:test/test.dart' if (dart.library.io) 'other.dart';",
-          'package:test/test.dart',
-        ),
-      ]) {
-        final directory = tempDirectory();
-        File('${directory.path}/pubspec.yaml')
-            .writeAsStringSync('name: demo\n');
-        final source = File('${directory.path}/lib/admin.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('class UserCommand {}\n');
-        final original = '$directive\nvoid main() {}\n';
-        final suite = File('${directory.path}/test/admin_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(original);
-        final result = await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
-        ]).fake().execute(['test', 'user', source.path, '--append']);
-
-        expect(
-          result,
-          _scaffoldFailure(
-            'test',
-            allOf([
-              contains(
-                'Cannot append to ${p.join(directory.path, 'test', 'admin_test.dart')}: ',
-              ),
-              contains('required import $requiredImport'),
-              contains('unconditional'),
-              contains('unprefixed'),
-              contains('expose'),
-            ]),
-          ),
-          reason: directive,
-        );
-        expect(suite.readAsStringSync(), original);
-        expect(source.readAsStringSync(), 'class UserCommand {}\n');
-      }
-    });
-    test(
-      'test append inserts inside main before a trailing helper function',
-      () async {
-        final directory = tempDirectory();
-        File('${directory.path}/pubspec.yaml')
-            .writeAsStringSync('name: demo\n');
-        final file = File('${directory.path}/lib/admin.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('class UserCommand {}\n');
-        final suite = File('${directory.path}/test/admin_test.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(
-            "import 'package:test/test.dart';\n\n"
-            "void main() {\n  group('existing', () {});\n}\n\n"
-            "void helper() { print('leave me alone'); }\n",
-          );
-        final result = await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
-        ]).fake().execute(['test', 'user', file.path, '--append']);
-
-        expect(result, isA<MambaSuccessResult>());
-        expect(result.exitCode, 0);
-        final output = suite.readAsStringSync();
-        expect(output, contains("group('existing', () {});"));
-        expect(
-          output,
-          contains(
-            "\n  });\n}\n\nvoid helper() { print('leave me alone'); }\n",
-          ),
-        );
-        expect(output, contains("import 'package:demo/admin.dart';"));
-        expect(output, contains("import 'package:mamba/executor.dart';"));
-        expect(
-          "import 'package:test/test.dart';".allMatches(output),
-          hasLength(1),
-        );
-      },
-    );
-    test('command append rejects all conflicting top-level declaration kinds', () async {
-      for (final source in [
-        'class UserCommand {}\n',
-        'enum UserCommand { value }\n',
-        'mixin UserCommand {}\n',
-        'typedef UserCommand = void Function();\n',
-        'typedef void UserCommand();\n',
-        'void UserCommand() {}\n',
-        'int get UserCommand => 1;\n',
-        'set UserCommand(int value) {}\n',
-        'extension UserCommand on int {}\n',
-        'extension type UserCommand(int value) {}\n',
-        'final other = 1, UserCommand = 2;\n',
-      ]) {
-        final directory = tempDirectory();
-        final file = File('${directory.path}/lib/admin.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(source);
-        final result = await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
-        ]).fake().execute(['command', 'user', file.path, '--append']);
-
-        expect(
-          result,
-          _scaffoldFailure(
-            'command',
-            'Cannot append to ${file.path}: top-level name UserCommand already exists.',
-          ),
-          reason: source,
-        );
-        expect(file.readAsStringSync(), source);
-      }
-    });
-    test('command append rejects part layouts without changing source', () async {
-      for (final source in [
-        "part 'child.dart';\n",
-        "part of 'parent.dart';\n",
-      ]) {
-        final directory = tempDirectory();
-        final file = File('${directory.path}/lib/admin.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(source);
-        final result = await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
-        ]).fake().execute(['command', 'user', file.path, '--append']);
-
-        expect(
-          result,
-          _scaffoldFailure(
-            'command',
-            'Cannot append to ${file.path}: part and part of layouts are unsupported.',
-          ),
-          reason: source,
-        );
-        expect(file.readAsStringSync(), source);
-      }
-    });
-    test(
-      'test generation rejects malformed source without creating a suite',
-      () async {
-        final directory = tempDirectory();
-        File('${directory.path}/pubspec.yaml')
-            .writeAsStringSync('name: demo\n');
-        final file = File('${directory.path}/lib/user.dart')
-          ..createSync(recursive: true)
-          ..writeAsStringSync('class UserCommand {');
-        final result = await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
-        ]).fake().execute(['test', 'user']);
-
-        expect(
-          result,
-          _scaffoldFailure(
-            'test',
-            allOf(
-              contains('user.dart: invalid Dart syntax at '),
-              contains("Expected to find '}'."),
-            ),
-          ),
-        );
-        expect(Directory('${directory.path}/test').existsSync(), isFalse);
-        expect(file.readAsStringSync(), 'class UserCommand {');
-      },
-    );
-    test('command append rejects a conflicting top-level name unchanged', () async {
-      final directory = tempDirectory();
-      final file = File('${directory.path}/lib/admin.dart')
-        ..createSync(recursive: true)
-        ..writeAsStringSync('const UserCommand = 1;\n');
-      final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
-      ]).fake().execute(['command', 'user', file.path, '--append']);
-
-      expect(
-        result,
-        _scaffoldFailure(
-          'command',
-          'Cannot append to ${file.path}: top-level name UserCommand already exists.',
-        ),
-      );
-      expect(file.readAsStringSync(), 'const UserCommand = 1;\n');
-    });
-  });
-
   test('project command scaffolds the requested application', () async {
     final directory = tempDirectory();
     final projectScaffolder = FakeProjectScaffolder();
@@ -2155,11 +1110,6 @@ void main() {
     expect(
       File('${projectDirectory.path}/CLAUDE.md').readAsStringSync(),
       '@AGENTS.md\n',
-    );
-    expect(
-      sourceFormatter.formatted,
-      contains(allOf(endsWith('demo.dart'), isNot(contains('.md')))),
-      reason: 'the generated executable is formatted, the documents are not',
     );
   });
 
@@ -2526,7 +1476,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
   test('binary command scaffolds a process-facing executor', () async {
     final directory = tempDirectory();
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldBinaryCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldBinaryCommand(directory),
     ]).fake().execute(['binary', 'demo']);
 
     expect(result.exitCode, 0);
@@ -2546,7 +1496,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       ..createSync(recursive: true)
       ..writeAsStringSync('existing');
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldBinaryCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldBinaryCommand(directory),
     ]).fake().execute(['binary', 'demo']);
 
     expect(result, isA<MambaFailureResult>());
@@ -2555,16 +1505,19 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
   });
 
   group('scaffolded package imports', () {
-    test('test command URI-encodes package import segments', () async {
+    test('test creation URI-encodes package import segments', () async {
       final directory = tempDirectory();
       File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
       final source = File('${directory.path}/lib/dir#hash/greet.dart')
         ..createSync(recursive: true)
-        ..writeAsStringSync('final class GreetCommand {}\n');
+        ..writeAsStringSync("import 'package:mamba/mamba.dart';\n");
 
-      final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
-      ]).fake().execute(['test', 'greet', source.path, '--append']);
+      final result = await Executor(
+        'tool',
+        'Tool.',
+        '1.0.0',
+        [ScaffoldCommand(directory)],
+      ).fake().execute(['command', 'greet', source.path, '--append', '--test']);
 
       expect(result.exitCode, 0);
       expect(
@@ -2581,7 +1534,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
 
       final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+        ScaffoldCommand(directory),
       ]).fake().execute(['command', 'auth_token', '--test']);
 
       expect(result.exitCode, 0);
@@ -2602,7 +1555,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       final directory = tempDirectory();
 
       final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldComponentCommand(directory, sourceFormatter: sourceFormatter),
+        ScaffoldComponentCommand(directory),
       ]).fake().execute(['component', 'prompt', 'auth_token']);
 
       expect(result.exitCode, 0);
@@ -2624,7 +1577,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       ..createSync(recursive: true)
       ..writeAsStringSync('final class GreetCommand {}\n');
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldTestCommand(directory),
     ]).fake().execute(['test', 'greet']);
 
     expect(result.exitCode, 0);
@@ -2651,7 +1604,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       ..createSync(recursive: true)
       ..writeAsStringSync('existing');
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldTestCommand(directory),
     ]).fake().execute(['test', 'greet']);
 
     expect(result, isA<MambaFailureResult>());
@@ -2659,77 +1612,17 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     expect(testFile.readAsStringSync(), 'existing');
   });
 
-  test(
-    'test command appends a suite for a command in an existing file',
-    () async {
-      final directory = tempDirectory();
-      File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
-      final sourceFile = File('${directory.path}/lib/admin.dart')
-        ..createSync(recursive: true)
-        ..writeAsStringSync(
-          'final class AdminCommand {}\nfinal class UserCommand {}\n',
-        );
-      final executor = Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
-      ]).fake();
-      await executor.execute(['test', 'admin']);
-
-      final result = await executor.execute([
-        'test',
-        'user',
-        sourceFile.path,
-        '--append',
-      ]);
-
-      expect(
-        result.exitCode,
-        0,
-        reason: result is MambaFailureResult ? result.message : null,
-      );
-      final testSource = File('${directory.path}/test/admin_test.dart')
-          .readAsStringSync();
-      expect(testSource, contains("group('admin'"));
-      expect(testSource, contains("group('user'"));
-      expect('void main() {'.allMatches(testSource), hasLength(1));
-    },
-  );
-
-  test('test command validates append arguments', () async {
-    final directory = tempDirectory();
-    final sourcePath = '${directory.path}/lib/admin.dart';
-    final executor = Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
-    ]).fake();
-    final cases = [
-      (
-        arguments: ['test', 'user', '--append'],
-        message: '--append requires a file argument.',
-      ),
-      (
-        arguments: ['test', 'user', sourcePath],
-        message: 'The file argument requires --append.',
-      ),
-    ];
-
-    for (final testCase in cases) {
-      final result = await executor.execute(testCase.arguments);
-
-      expect(result, isA<MambaFailureResult>());
-      expect((result as MambaFailureResult).message, testCase.message);
-    }
-  });
-
-  test('test command rejects a dot-dot source path outside lib', () async {
+  test('command test creation rejects a source path outside lib', () async {
     final directory = tempDirectory();
     File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
     Directory('${directory.path}/lib').createSync();
     final source = File('${directory.path}/outside.dart')
-      ..writeAsStringSync('final class UserCommand {}\n');
+      ..writeAsStringSync("import 'package:mamba/mamba.dart';\n");
     final traversal = '${directory.path}/lib/../outside.dart';
 
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
-    ]).fake().execute(['test', 'user', traversal, '--append']);
+      ScaffoldCommand(directory),
+    ]).fake().execute(['command', 'user', traversal, '--append', '--test']);
 
     expect(result, isA<MambaFailureResult>());
     expect(
@@ -2737,13 +1630,13 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       contains('the command file must be under lib'),
     );
     expect(File('${directory.path}/outside_test.dart').existsSync(), isFalse);
-    expect(source.readAsStringSync(), 'final class UserCommand {}\n');
+    expect(source.readAsStringSync(), "import 'package:mamba/mamba.dart';\n");
   });
 
   test('scaffolding command uses typed positional handle', () async {
     final directory = tempDirectory();
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldCommand(directory),
     ]).fake().execute(['command', 'demo']);
     expect(result.exitCode, 0);
     expect(
@@ -2762,7 +1655,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     final directory = tempDirectory();
     File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldCommand(directory),
     ]).fake().execute(['command', 'greet', '--test']);
 
     expect(result.exitCode, 0);
@@ -2810,7 +1703,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         '    path: ${_packageRoot().path}\n',
       );
       final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+        ScaffoldCommand(directory),
       ]).fake().execute(['command', 'greet', '--test']);
 
       expect(result.exitCode, 0);
@@ -2825,7 +1718,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         ],
       ]) {
         final generated = await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+          ScaffoldCommand(directory),
         ]).fake().execute(arguments);
         expect(generated, isA<MambaSuccessResult>());
         expect(generated.exitCode, 0);
@@ -2877,8 +1770,6 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         'rejects empty input in run',
         'rejects whitespace input in run',
         'test admin shows help',
-        'test user processes a nonblank value',
-        'test user rejects whitespace input in run',
       ]) {
         expect(
           run.stdout,
@@ -2914,8 +1805,20 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     },
   );
 
+  test('scaffolding command removes the new command when its test cannot be created', () async {
+    final directory = tempDirectory();
+    File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
+    File('${directory.path}/test').writeAsStringSync('blocker');
+    final result = await Executor('tool', 'Tool.', '1.0.0', [
+      ScaffoldCommand(directory),
+    ]).fake().execute(['command', 'greet', '--test']);
+
+    expect(result, isA<MambaFailureResult>());
+    expect(File('${directory.path}/lib/greet.dart').existsSync(), isFalse);
+  });
+
   test(
-    'scaffolding command leaves no command when its test cannot be created',
+    'scaffolding command skips test creation when its suite already exists',
     () async {
       final directory = tempDirectory();
       File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
@@ -2923,11 +1826,15 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         ..createSync(recursive: true)
         ..writeAsStringSync('existing');
       final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+        ScaffoldCommand(directory),
       ]).fake().execute(['command', 'greet', '--test']);
 
-      expect(result, isA<MambaFailureResult>());
-      expect(File('${directory.path}/lib/greet.dart').existsSync(), isFalse);
+      expect(result, isA<MambaSuccessResult>());
+      expect(
+        (result as MambaSuccessResult).output,
+        contains('add tests for GreetCommand manually'),
+      );
+      expect(File('${directory.path}/lib/greet.dart').existsSync(), isTrue);
       expect(testFile.readAsStringSync(), 'existing');
     },
   );
@@ -2935,7 +1842,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
   test('scaffolding command creates a group command when requested', () async {
     final directory = tempDirectory();
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldCommand(directory),
     ]).fake().execute(['command', 'demo', '--group']);
 
     expect(result.exitCode, 0);
@@ -2950,7 +1857,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     () async {
       final directory = tempDirectory();
       final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldComponentCommand(directory, sourceFormatter: sourceFormatter),
+        ScaffoldComponentCommand(directory),
       ]).fake().execute(['component', 'prompt', 'ask']);
 
       expect(result.exitCode, 0);
@@ -2970,7 +1877,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     () async {
       final directory = tempDirectory();
       await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldComponentCommand(directory, sourceFormatter: sourceFormatter),
+        ScaffoldComponentCommand(directory),
       ]).fake().execute(['component', 'selector', 'choose']);
 
       expect(
@@ -2989,7 +1896,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     () async {
       final directory = tempDirectory();
       final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldComponentCommand(directory, sourceFormatter: sourceFormatter),
+        ScaffoldComponentCommand(directory),
       ]).fake().execute(['component', 'picker', 'target']);
 
       expect(result.exitCode, 0);
@@ -3008,7 +1915,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     () async {
       final directory = tempDirectory();
       final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldComponentCommand(directory, sourceFormatter: sourceFormatter),
+        ScaffoldComponentCommand(directory),
       ]).fake().execute(['component', 'indicator', 'report']);
 
       expect(result.exitCode, 0);
@@ -3026,7 +1933,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
   test('scaffolding component offers every kind as a subcommand', () async {
     final directory = tempDirectory();
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldComponentCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldComponentCommand(directory),
     ]).fake().execute(['component', '--help']);
 
     expect(
@@ -3048,7 +1955,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
         ..createSync(recursive: true);
       File('${componentDirectory.path}/ask.dart').writeAsStringSync('mine');
       final result = await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldComponentCommand(directory, sourceFormatter: sourceFormatter),
+        ScaffoldComponentCommand(directory),
       ]).fake().execute(['component', 'prompt', 'ask']);
 
       expect(result, isA<MambaFailureResult>());
@@ -3063,7 +1970,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     final directory = tempDirectory();
     File('${directory.path}/pubspec.yaml').writeAsStringSync('name: demo\n');
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldCommand(directory),
     ]).fake().execute(['command', 'admin', '--group', '--test']);
 
     expect(result.exitCode, 0);
@@ -3087,7 +1994,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     final file = File('${directory.path}/lib/demo.dart')
       ..createSync(recursive: true);
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldCommand(directory),
     ]).fake().execute(['command', 'demo']);
 
     expect(result.exitCode, 1);
@@ -3112,7 +2019,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       );
 
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldCommand(directory),
     ]).fake().execute(['command', 'user', file.path, '--append']);
 
     expect(result.exitCode, 0);
@@ -3142,7 +2049,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
 
     final result =
         await Executor('tool', 'Tool.', '1.0.0', [
-          ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+          ScaffoldCommand(directory),
         ]).fake().execute([
           'command',
           'user',
@@ -3170,7 +2077,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     final directory = tempDirectory();
     final missingFile = '${directory.path}/lib/admin.dart';
     final executor = Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldCommand(directory),
     ]).fake();
     final cases = [
       (
@@ -3204,7 +2111,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
       ..writeAsStringSync('final class UserCommand {}\n');
 
     final result = await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldTestCommand(directory, sourceFormatter: sourceFormatter),
+      ScaffoldTestCommand(directory),
     ]).fake().execute(['test', 'user']);
 
     expect(result, isA<MambaSuccessResult>());
@@ -3229,7 +2136,7 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
 
     final projectDirectory = Directory('${directory.path}/zzztool');
     await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldCommand(projectDirectory, sourceFormatter: sourceFormatter),
+      ScaffoldCommand(projectDirectory),
     ]).fake().execute(['command', 'greet', '--test']);
 
     expect(
@@ -3277,7 +2184,6 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
     final projectScaffolder = DirectoryProjectScaffolder(
       directory,
       processRunner: FakeProjectProcessRunner(),
-      sourceFormatter: SystemSourceFormatter(),
     );
 
     projectScaffolder.scaffold(
@@ -3289,61 +2195,15 @@ Run `dart pub get` in $projectPath to install its dependencies.''');
 
     final projectDirectory = Directory('${directory.path}/demo');
     await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldCommand(
-        projectDirectory,
-        sourceFormatter: SystemSourceFormatter(),
-      ),
-      ScaffoldBinaryCommand(
-        projectDirectory,
-        sourceFormatter: SystemSourceFormatter(),
-      ),
+      ScaffoldCommand(projectDirectory),
+      ScaffoldBinaryCommand(projectDirectory),
     ]).fake().execute(['command', 'greet', '--test']);
     await Executor('tool', 'Tool.', '1.0.0', [
-      ScaffoldBinaryCommand(
-        projectDirectory,
-        sourceFormatter: SystemSourceFormatter(),
-      ),
+      ScaffoldBinaryCommand(projectDirectory),
     ]).fake().execute(['binary', 'helper']);
 
     expect(_unformattedPaths(projectDirectory), isEmpty);
   });
-
-  test(
-    'generated sources stay format clean at the edges of the line limit',
-    () async {
-      final directory = tempDirectory();
-      final projectScaffolder = DirectoryProjectScaffolder(
-        directory,
-        processRunner: FakeProjectProcessRunner(),
-        sourceFormatter: SystemSourceFormatter(),
-      );
-
-      projectScaffolder.scaffold(
-        'deploy_production_toolkit',
-        'A deliberately long description that pushes every generated line past '
-            'the eighty column limit the formatter wraps at.',
-        installDependencies: false,
-        initializeGitRepository: false,
-      );
-
-      final projectDirectory = Directory(
-        '${directory.path}/deploy_production_toolkit',
-      );
-      await Executor('tool', 'Tool.', '1.0.0', [
-        ScaffoldCommand(
-          projectDirectory,
-          sourceFormatter: SystemSourceFormatter(),
-        ),
-      ]).fake().execute([
-        'command',
-        'synchronise_deployments_across_regions',
-        '--group',
-        '--test',
-      ]);
-
-      expect(_unformattedPaths(projectDirectory), isEmpty);
-    },
-  );
 }
 
 Matcher _scaffoldFailure(

@@ -33,6 +33,22 @@
   linear I/O bound to piped/redirected stdin so piped answers can supply
   sequential prompts. A direct default Trelis theme does not provide that
   adaptation and reports `Unavailable` for noninteractive console input.
+- Remove the `analyzer` and `dart_style` dependencies. Both existed only for
+  the scaffolding tool's parse-aware append intelligence, yet every consumer
+  resolved them — including `analyzer`'s tight, conflict-prone version
+  constraints. The scaffolder now writes its templates as-is and leaves
+  parsing and formatting to the user's own tools. Consequences:
+  - `--append` on `mamba command`, `class`, and `service` is plain text
+    concatenation: no duplicate-name detection, no `part`-layout rejection, no
+    syntax validation of the combined output.
+  - `mamba test` loses its file argument and `--append` flag. It always
+    creates a fresh suite file and refuses one that already exists; extend
+    existing suites by hand.
+  - `mamba command <name> <file> --append --test` no longer merges a group
+    into an existing suite. An existing suite file skips test creation with a
+    notice instead of failing the scaffold.
+  - Generated files are no longer formatted; the `SourceFormatter` injection
+    seam and `SystemSourceFormatter` are removed from the public API.
 
 See the Mamba 2 upgrade guide for migration steps.
 

@@ -42,14 +42,6 @@ abstract interface class ProjectProcessRunner {
   void run(String executable, List<String> arguments, String workingDirectory);
 }
 
-/// Puts a generated Dart source into the shape `dart format` writes.
-///
-/// The generators interpolate values of unknown length into fixed positions, so
-/// only the formatter knows where the eighty column limit falls.
-abstract interface class SourceFormatter {
-  void formatSource(String path);
-}
-
 /// Asks whether a new project should have its dependencies installed.
 abstract interface class InstallPrompt {
   FutureOr<bool> confirmsInstallation();
@@ -175,9 +167,9 @@ the loop.
 
 1. **Scaffold the command seam.** From the package root, run
    `mamba command <name> --test`; add `--group` for a branch. To append to an
-   existing command library, run `mamba command <name> <file> --append --test`.
-   Use `mamba test <name>` for a command in its own library or
-   `mamba test <name> <file> --append` for a command in a shared library. Run
+   existing command library, run `mamba command <name> <file> --append --test`;
+   when its suite already exists, add the new command's tests to it by hand.
+   Use `mamba test <name>` for a command in its own library. Run
    `mamba <generator> --help` for exact syntax.
 2. **Red: write the failing command test.** Replace starter behavior in the
    generated or mirrored suite with one test at the command seam. Execute
@@ -212,16 +204,11 @@ behavior yourself. Replace examples, smoke tests, and skipped placeholders.
 ''';
 
 final class DirectoryProjectScaffolder implements ProjectScaffolder {
-  new(
-    this._parentDirectory, {
-    ProjectProcessRunner? processRunner,
-    SourceFormatter? sourceFormatter,
-  }) : _processRunner = processRunner ?? SystemProjectProcessRunner(),
-       _sourceFormatter = sourceFormatter ?? SystemSourceFormatter();
+  new(this._parentDirectory, {ProjectProcessRunner? processRunner})
+    : _processRunner = processRunner ?? SystemProjectProcessRunner();
 
   final Directory _parentDirectory;
   final ProjectProcessRunner _processRunner;
-  final SourceFormatter _sourceFormatter;
 
   @override
   void scaffold(
@@ -231,11 +218,6 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
     required bool initializeGitRepository,
   }) {
     _validateRuntimePackageName(packageName);
-    validateScaffoldSource(
-      _executableSource(packageName, shortDescription),
-      '${_parentDirectory.path}${Platform.pathSeparator}$packageName'
-      '${Platform.pathSeparator}bin${Platform.pathSeparator}$packageName.dart',
-    );
     final target = _createTarget(packageName);
 
     _createProjectFiles(target, packageName, shortDescription);
@@ -294,9 +276,6 @@ final class DirectoryProjectScaffolder implements ProjectScaffolder {
     File(
       '$projectRoot${Platform.pathSeparator}bin${Platform.pathSeparator}$packageName.dart',
     ).writeAsStringSync(_executableSource(packageName, shortDescription));
-    _sourceFormatter.formatSource(
-      '$projectRoot${Platform.pathSeparator}bin${Platform.pathSeparator}$packageName.dart',
-    );
 
     File('$projectRoot${Platform.pathSeparator}analysis_options.yaml')
         .writeAsStringSync(_analysisOptions);
@@ -354,15 +333,6 @@ final class SystemProjectProcessRunner implements ProjectProcessRunner {
     }
   }
   // coverage:ignore-end
-}
-
-final class SystemSourceFormatter implements SourceFormatter {
-  @override
-  void formatSource(String path) {
-    // A rewrite is the expected outcome, so its exit code is not a failure; only
-    // the formatter being unusable is.
-    Process.runSync('dart', ['format', path]);
-  }
 }
 
 Future<bool> _acceptedConfirmation(
@@ -510,9 +480,7 @@ final class CreateProjectCommand extends Command {
 
 /// Generates an executable backed by a process-facing Mamba executor.
 final class ScaffoldBinaryCommand extends Command {
-  new(this._parentDirectory, {SourceFormatter? sourceFormatter})
-    : _sourceFormatter = sourceFormatter ?? SystemSourceFormatter(),
-      super(mandatoryPositionals: [binaryName]);
+  new(this._parentDirectory) : super(mandatoryPositionals: [binaryName]);
 
   static final binaryName = NormalPositional(
     'name',
@@ -521,7 +489,6 @@ final class ScaffoldBinaryCommand extends Command {
   );
 
   final Directory _parentDirectory;
-  final SourceFormatter _sourceFormatter;
 
   @override
   String get name => 'binary';
@@ -542,10 +509,8 @@ final class ScaffoldBinaryCommand extends Command {
     }
 
     final source = _executableSource(name, 'A command-line application.');
-    validateScaffoldSource(source, file.path);
     file.parent.createSync(recursive: true);
     file.writeAsStringSync(source);
-    _sourceFormatter.formatSource(file.path);
 
     return 'Created executable in ${file.path}.';
   }
@@ -553,13 +518,7 @@ final class ScaffoldBinaryCommand extends Command {
 
 /// Generates a test suite for a scaffolded command.
 final class ScaffoldTestCommand extends Command {
-  new(this._parentDirectory, {SourceFormatter? sourceFormatter})
-    : _sourceFormatter = sourceFormatter ?? SystemSourceFormatter(),
-      super(
-        mandatoryPositionals: [commandName],
-        discretionaryPositionals: [sourcePath],
-        flags: [append],
-      );
+  new(this._parentDirectory) : super(mandatoryPositionals: [commandName]);
 
   static final commandName = NormalPositional(
     'name',
@@ -567,18 +526,7 @@ final class ScaffoldTestCommand extends Command {
     description: _runtimeNameGuidance,
   );
 
-  static final sourcePath = NormalPositional.optional(
-    'file',
-    regex: RegExp(r'.+'),
-  );
-
-  static final append = BooleanFlag(
-    'append',
-    description: 'Add a suite for a command in an existing source file.',
-  );
-
   final Directory _parentDirectory;
-  final SourceFormatter _sourceFormatter;
 
   @override
   String get name => 'test';
@@ -589,37 +537,25 @@ final class ScaffoldTestCommand extends Command {
   @override
   String run(ValueOf valueOf, List<String> args) {
     final name = valueOf(commandName);
-    final targetPath = valueOf(sourcePath);
-    final shouldAppend = valueOf(append);
-
-    if (targetPath != null && !shouldAppend) {
-      throw MambaException('The file argument requires --append.');
-    }
-    if (targetPath == null && shouldAppend) {
-      throw MambaException('--append requires a file argument.');
-    }
-
-    final sourceFile = targetPath == null
-        ? File(
-            '${_parentDirectory.path}${Platform.pathSeparator}lib'
-            '${Platform.pathSeparator}$name.dart',
-          )
-        : File(targetPath);
-
-    final testFile = _createTestSuiteFile(
-      name,
-      sourceFile,
-      appendToSuite: shouldAppend,
+    final sourceFile = File(
+      '${_parentDirectory.path}${Platform.pathSeparator}lib'
+      '${Platform.pathSeparator}$name.dart',
     );
-    return shouldAppend
-        ? 'Added test suite to ${testFile.path}.'
-        : 'Created test suite in ${testFile.path}.';
+
+    final testFile = _createTestSuiteFile(name, sourceFile);
+    return 'Created test suite in ${testFile?.path}.';
   }
 
-  File _createTestSuiteFile(
+  /// Writes a fresh suite for [name], or `null` when one already exists and
+  /// [tolerateExisting] permits skipping it.
+  ///
+  /// Suites are never extended: merging a group into an existing suite needs a
+  /// Dart parser, and scaffolding does not carry one. The suite owner adds
+  /// tests for further commands manually.
+  File? _createTestSuiteFile(
     String name,
     File sourceFile, {
-    required bool appendToSuite,
+    bool tolerateExisting = false,
     bool includeScaffoldBehavior = false,
   }) {
     if (!sourceFile.existsSync()) {
@@ -627,7 +563,6 @@ final class ScaffoldTestCommand extends Command {
         'Cannot create a test for $name: ${sourceFile.path} does not exist.',
       );
     }
-    validateScaffoldSource(sourceFile.readAsStringSync(), sourceFile.path);
     final pubspec = File(
       '${_parentDirectory.path}${Platform.pathSeparator}pubspec.yaml',
     );
@@ -684,7 +619,8 @@ final class ScaffoldTestCommand extends Command {
       '${_parentDirectory.path}${Platform.pathSeparator}test'
       '${Platform.pathSeparator}${testPath}_test.dart',
     );
-    if (!appendToSuite && testFile.existsSync()) {
+    if (testFile.existsSync()) {
+      if (tolerateExisting) return null;
       throw MambaException(
         'Cannot create $name: the test file already exists.',
       );
@@ -694,68 +630,92 @@ final class ScaffoldTestCommand extends Command {
     // Smoke tests apply to existing commands without inventing their inputs.
     // A newly generated action has a known example contract, so exercise its
     // run method too; an empty group has no application behavior to invent.
+    // The templates are laid out the way `dart format` writes them for short
+    // names; no formatter runs over the output, so unusually long names are
+    // left for the user's own formatting pass.
     final behaviorSuite = includeScaffoldBehavior
         ? '''
 
-    test('processes a nonblank value', () async {
-      final result = await Executor('test', 'Test.', '1.0.0', [
-        $className(),
-      ]).fake().execute(['$name', ' example ']);
-
-      expect(
-        result,
-        isA<MambaSuccessResult>()
-            .having((value) => value.exitCode, 'exit code', 0)
-            .having((value) => value.output, 'output', 'Completed $name: example.'),
-      );
-    });
-
-    for (final (label, input) in [('empty', ''), ('whitespace', '   ')]) {
-      test('rejects \$label input in run', () async {
+      test('processes a nonblank value', () async {
         final result = await Executor('test', 'Test.', '1.0.0', [
           $className(),
-        ]).fake().execute(['$name', input]);
+        ]).fake().execute(['$name', ' example ']);
 
-        expect(result, isA<MambaFailureResult>());
-        final failure = result as MambaFailureResult;
-        expect(failure.exitCode, 1);
-        expect(failure.message, 'Value must not be blank.');
-        expect(failure.output, null);
-        expect(failure.error.phase, MambaExecutionPhase.run);
-        expect(failure.error.commandPath, ['test', '$name']);
+        expect(
+          result,
+          isA<MambaSuccessResult>()
+              .having((value) => value.exitCode, 'exit code', 0)
+              .having(
+                (value) => value.output,
+                'output',
+                'Completed $name: example.',
+              ),
+        );
       });
-    }
+
+      for (final (label, input) in [('empty', ''), ('whitespace', '   ')]) {
+        test('rejects \$label input in run', () async {
+          final result = await Executor('test', 'Test.', '1.0.0', [
+            $className(),
+          ]).fake().execute(['$name', input]);
+
+          expect(result, isA<MambaFailureResult>());
+          final failure = result as MambaFailureResult;
+          expect(failure.exitCode, 1);
+          expect(failure.message, 'Value must not be blank.');
+          expect(failure.output, null);
+          expect(failure.error.phase, MambaExecutionPhase.run);
+          expect(failure.error.commandPath, ['test', '$name']);
+        });
+      }
 '''
         : '';
     final suite =
         "  group('test', () {\n"
         "    group('$name', () {\n"
-        "    test('shows help', () async {\n"
-        "      final result = await Executor('test', 'Test.', '1.0.0', [\n"
-        '        $className(),\n'
-        "      ]).fake().execute(['$name', '--help']);\n\n"
-        '      expect(\n'
-        '        result,\n'
-        '        isA<MambaSuccessResult>()\n'
-        "            .having((value) => value.exitCode, 'exit code', 0)\n"
-        "            .having((value) => value.output?.contains('$name'), 'help includes command', true),\n"
-        '      );\n'
-        '    });\n'
+        "      test('shows help', () async {\n"
+        "        final result = await Executor('test', 'Test.', '1.0.0', [\n"
+        '          $className(),\n'
+        "        ]).fake().execute(['$name', '--help']);\n"
         '\n'
-        "    test('rejects an input it does not declare', () async {\n"
-        "      final result = await Executor('test', 'Test.', '1.0.0', [\n"
-        '        $className(),\n'
-        "      ]).fake().execute(['$name', '--not-an-input']);\n\n"
-        '      expect(\n'
-        '        result,\n'
-        '        isA<MambaFailureResult>()\n'
-        "            .having((value) => value.exitCode, 'exit code', 1)\n"
-        "            .having((value) => value.message.contains('--not-an-input'), 'diagnostic names rejected input', true)\n"
-        "            .having((value) => value.output, 'output', null)\n"
-        "            .having((value) => value.error.phase, 'phase', MambaExecutionPhase.parse)\n"
-        "            .having((value) => value.error.commandPath, 'command path', ['test', '$name']),\n"
-        '      );\n'
-        '    });\n'
+        '        expect(\n'
+        '          result,\n'
+        '          isA<MambaSuccessResult>()\n'
+        "              .having((value) => value.exitCode, 'exit code', 0)\n"
+        '              .having(\n'
+        "                (value) => value.output?.contains('$name'),\n"
+        "                'help includes command',\n"
+        '                true,\n'
+        '              ),\n'
+        '        );\n'
+        '      });\n'
+        '\n'
+        "      test('rejects an input it does not declare', () async {\n"
+        "        final result = await Executor('test', 'Test.', '1.0.0', [\n"
+        '          $className(),\n'
+        "        ]).fake().execute(['$name', '--not-an-input']);\n"
+        '\n'
+        '        expect(\n'
+        '          result,\n'
+        '          isA<MambaFailureResult>()\n'
+        "              .having((value) => value.exitCode, 'exit code', 1)\n"
+        '              .having(\n'
+        "                (value) => value.message.contains('--not-an-input'),\n"
+        "                'diagnostic names rejected input',\n"
+        '                true,\n'
+        '              )\n'
+        "              .having((value) => value.output, 'output', null)\n"
+        '              .having(\n'
+        '                (value) => value.error.phase,\n'
+        "                'phase',\n"
+        '                MambaExecutionPhase.parse,\n'
+        '              )\n'
+        "              .having((value) => value.error.commandPath, 'command path', [\n"
+        "                'test',\n"
+        "                '$name',\n"
+        '              ]),\n'
+        '        );\n'
+        '      });\n'
         '$behaviorSuite'
         '    });\n'
         '  });\n';
@@ -772,39 +732,14 @@ final class ScaffoldTestCommand extends Command {
         : '// A floor, not coverage: these two tests hold for any command. Add a\n'
               '// valid invocation with observable output or effects, and a case for\n'
               '// each way this command is meant to reject an invocation.\n';
-    final source = appendToSuite && testFile.existsSync()
-        ? appendScaffoldTestGroup(
-            testFile.readAsStringSync(),
-            suite,
-            testFile.path,
-            imports: [
-              ScaffoldTestImport('package:$packageName/$libraryUriPath', {
-                className,
-              }),
-              ScaffoldTestImport('package:mamba/executor.dart', {
-                'Executor',
-                'MambaSuccessResult',
-                'MambaFailureResult',
-                'MambaExecutionPhase',
-              }),
-              ScaffoldTestImport('package:test/test.dart', {
-                'group',
-                'test',
-                'expect',
-                'isA',
-              }),
-            ],
-          )
-        : '${directives.map(scaffoldImportDirective).join('\n')}'
-              '\n\n'
-              '$guidance'
-              'void main() {\n'
-              '$suite}\n';
-    validateScaffoldSource(source, testFile.path);
+    final source =
+        '${directives.map(scaffoldImportDirective).join('\n')}'
+        '\n\n'
+        '$guidance'
+        'void main() {\n'
+        '$suite}\n';
     testFile.parent.createSync(recursive: true);
     testFile.writeAsStringSync(source);
-
-    _sourceFormatter.formatSource(testFile.path);
 
     return testFile;
   }
@@ -812,9 +747,8 @@ final class ScaffoldTestCommand extends Command {
 
 /// Generates a typed command skeleton.
 final class ScaffoldCommand extends Command {
-  new(this._parentDirectory, {SourceFormatter? sourceFormatter})
-    : _sourceFormatter = sourceFormatter ?? SystemSourceFormatter(),
-      super(
+  new(this._parentDirectory)
+    : super(
         mandatoryPositionals: [commandName],
         discretionaryPositionals: [fileName],
         flags: [group, append, test],
@@ -847,7 +781,6 @@ final class ScaffoldCommand extends Command {
   );
 
   final Directory _parentDirectory;
-  final SourceFormatter _sourceFormatter;
 
   @override
   String get name => 'command';
@@ -918,28 +851,27 @@ final class ScaffoldCommand extends Command {
 }
 ''';
 
+    // Appending is plain concatenation: no parsing, collision detection, or
+    // formatting. Formatting belongs to the reader's own tools.
     final previousSource = shouldAppend ? file.readAsStringSync() : null;
     final proposedSource = previousSource == null
         ? "import 'package:mamba/mamba.dart';\n\n$implementation"
-        : appendScaffoldDeclaration(previousSource, implementation, file.path);
-    validateScaffoldSource(proposedSource, file.path);
+        : '$previousSource\n$implementation';
+    var skippedTest = false;
     try {
       file.parent.createSync(recursive: true);
       file.writeAsStringSync(proposedSource);
 
       if (shouldCreateTest) {
-        ScaffoldTestCommand(
-          _parentDirectory,
-          sourceFormatter: _sourceFormatter,
-        )._createTestSuiteFile(
-          name,
-          file,
-          appendToSuite: shouldAppend,
-          includeScaffoldBehavior: !isGroup,
-        );
+        skippedTest =
+            ScaffoldTestCommand(_parentDirectory)._createTestSuiteFile(
+              name,
+              file,
+              tolerateExisting: true,
+              includeScaffoldBehavior: !isGroup,
+            ) ==
+            null;
       }
-
-      _sourceFormatter.formatSource(file.path);
     } on Object {
       if (previousSource == null) {
         if (file.existsSync()) file.deleteSync();
@@ -949,9 +881,12 @@ final class ScaffoldCommand extends Command {
       rethrow;
     }
 
+    final testNotice = skippedTest
+        ? ' The test file already exists; add tests for $className manually.'
+        : '';
     return shouldAppend
-        ? 'Appended command to ${file.path}.'
-        : 'Created command in ${file.path}.';
+        ? 'Appended command to ${file.path}.$testNotice'
+        : 'Created command in ${file.path}.$testNotice';
   }
 }
 
@@ -1027,15 +962,13 @@ final class _ComponentKind {
 
 /// Generates a concrete, fakeable service in `lib/src/services/`.
 final class ScaffoldServiceCommand extends Command {
-  /// Uses in-memory formatting and byte writes; adapters may replace either
-  /// system boundary without changing path validation or rollback.
+  /// Uses byte writes; adapters may replace the system boundary without
+  /// changing path validation or rollback.
   new(
     Directory parentDirectory, {
-    String Function(String source)? formatSource,
     void Function(File file, List<int> bytes)? writeFile,
   }) : _scaffolder = DeclarationScaffolder(
          parentDirectory,
-         formatSource: formatSource,
          writeFile: writeFile,
        ),
        super(
@@ -1064,15 +997,13 @@ final class ScaffoldServiceCommand extends Command {
 
 /// Generates an ordinary Dart class in an implementation library.
 final class ScaffoldClassCommand extends Command {
-  /// Uses in-memory formatting and byte writes; adapters may replace either
-  /// system boundary without changing path validation or rollback.
+  /// Uses byte writes; adapters may replace the system boundary without
+  /// changing path validation or rollback.
   new(
     Directory parentDirectory, {
-    String Function(String source)? formatSource,
     void Function(File file, List<int> bytes)? writeFile,
   }) : _scaffolder = DeclarationScaffolder(
          parentDirectory,
-         formatSource: formatSource,
          writeFile: writeFile,
        ),
        super(
@@ -1133,14 +1064,10 @@ final class ScaffoldClassCommand extends Command {
 /// The component is a plain class rather than a command: it owns one question
 /// or one piece of progress, and a command awaits it.
 final class ScaffoldComponentCommand extends GroupCommand {
-  new(Directory parentDirectory, {SourceFormatter? sourceFormatter})
+  new(Directory parentDirectory)
     : super([
         for (final kind in _ComponentKind.values)
-          _ScaffoldComponentKindCommand(
-            parentDirectory,
-            kind,
-            sourceFormatter: sourceFormatter,
-          ),
+          _ScaffoldComponentKindCommand(parentDirectory, kind),
       ]);
 
   @override
@@ -1151,9 +1078,8 @@ final class ScaffoldComponentCommand extends GroupCommand {
 }
 
 final class _ScaffoldComponentKindCommand extends Command {
-  new(this._parentDirectory, this.kind, {SourceFormatter? sourceFormatter})
-    : _sourceFormatter = sourceFormatter ?? SystemSourceFormatter(),
-      super(mandatoryPositionals: [componentName]);
+  new(this._parentDirectory, this.kind)
+    : super(mandatoryPositionals: [componentName]);
 
   static final componentName = NormalPositional(
     'name',
@@ -1162,7 +1088,6 @@ final class _ScaffoldComponentKindCommand extends Command {
 
   final Directory _parentDirectory;
   final _ComponentKind kind;
-  final SourceFormatter _sourceFormatter;
 
   @override
   String get name => kind.name;
@@ -1195,10 +1120,8 @@ final class _ScaffoldComponentKindCommand extends Command {
         '\n'
         '  ${kind.body}\n'
         '}\n';
-    validateScaffoldSource(source, file.path);
     file.parent.createSync(recursive: true);
     file.writeAsStringSync(source);
-    _sourceFormatter.formatSource(file.path);
 
     return 'Created ${kind.name} component in ${file.path}.';
   }
