@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:mamba/executor.dart';
 import 'package:mamba/mamba_cli.dart';
 
-const _mambaVersion = '1.0.1';
+const _mambaVersion = '2.0.0';
 
 Future<void> main(List<String> arguments) => Executor(
   'mamba',
