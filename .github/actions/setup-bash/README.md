@@ -12,9 +12,13 @@ Use it after checkout and before steps that run Bash or Bash completion tests:
 - run: bash --version
 ```
 
-On macOS it installs Homebrew Bash and prepends `$(brew --prefix bash)/bin`
-to the path of subsequent steps through `GITHUB_PATH`. It does not replace
-`/bin/bash`. On Linux it verifies the Bash already on `PATH`.
+On macOS it downloads the standalone micromamba binary, verifies it against
+the upstream release's own `.sha256` checksum asset — upstream republishes
+assets in place when its pipeline rebuilds, so a hardcoded hash cannot
+survive a legitimate re-release — and uses it to create a conda-forge
+environment with Bash and fish. The environment's `bin` directory is
+prepended to the path of subsequent steps through `GITHUB_PATH`. It does not
+replace `/bin/bash`. On Linux it verifies the Bash already on `PATH`.
 
 Bootstrapping and preflight use POSIX `sh`, so they do not depend on the
 unsupported system Bash's extended features. Preflight probes the `bash` that
